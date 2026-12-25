@@ -1,0 +1,33 @@
+# Secrets and local data
+.env
+*.key
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+backups/
+
+# User media
+storage/*
+!storage/.gitkeep
+
+# Local tools (FFmpeg binaries)
+tools/
+
+# Python
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.coverage
+
+# Frontend
+node_modules/
+frontend/dist/
+*.tsbuildinfo
+
+# Editors
+.idea/
+.DS_Store
