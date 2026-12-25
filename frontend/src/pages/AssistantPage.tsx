@@ -1,89 +1,58 @@
-/** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
-import { useQuery, useQueryClient } from '@tanstack/react-query'
+/** Local chat, or a guided hand-off to an AI outside the app. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+import { useQuery } from '@tanstack/react-query'
+import { Clapperboard, Cpu, Globe } from 'lucide-react'
 import { useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
+import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
-import { EmptyState, PageHeader, Panel, StatusBadge } from '@/components/ui/display'
-import { Field, Select } from '@/components/ui/form'
+import { PageHeader, Panel } from '@/components/ui/display'
+import { Segmented, Select } from '@/components/ui/form'
 import { AiWorkbench } from '@/features/ai/AiWorkbench'
+import { Chat } from '@/features/ai/Chat'
 import { ContextManager } from '@/features/ai/ContextManager'
-import { useAction, useZone } from '@/hooks/data'
+import { useAction, useStored } from '@/hooks/data'
 import { api } from '@/lib/api'
 import type { Content, Paged, Video } from '@/types'
-import { Bot } from 'lucide-react'
-
-interface Run {
-  id: number
-  mode: string
-  model: string
-  result: string
-  prompt: string
-  status: string
-  created_at: string
-}
 
 export default function AssistantPage() {
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
+  const [mode, setMode] = useStored<'local' | 'external'>('assistant-mode', 'local')
   const [videoId, setVideoId] = useState<number | null>(Number(params.get('video')) || null)
-  const client = useQueryClient()
-  const { at } = useZone()
   const videos = useQuery({ queryKey: ['videos', 'picker'], queryFn: () => api.get<Paged<Video>>('/videos', { page_size: 200 }) }).data?.items
-  const content = useQuery({
-    queryKey: ['content', videoId],
-    queryFn: () => api.post<Content>(`/videos/${videoId}/content`),
-    enabled: videoId !== null,
-  }).data
-  const runs = useQuery({ queryKey: ['runs', videoId], queryFn: () => api.get<Run[]>('/ai/runs', { video_id: videoId }) }).data
-  const save = useAction((fields: Partial<Content>) => api.patch<Content>(`/content/${content?.id}`, fields), {
-    success: 'Đã ghi vào nội dung video.',
-    refresh: ['content', 'videos'],
-  })
+  const content = useQuery({ queryKey: ['content', videoId], queryFn: () => api.post<Content>(`/videos/${videoId}/content`), enabled: videoId !== null }).data ?? null
+  const save = useAction((fields: Partial<Content>) => api.patch<Content>(`/content/${content?.id}`, fields), { refresh: ['content', 'videos', 'runs'] })
+  const apply = async (fields: Partial<Content>) => {
+    const before = Object.fromEntries(Object.keys(fields).map((key) => [key, content?.[key as keyof Content]])) as Partial<Content>
+    await save.mutateAsync(fields)
+    toast.success('Đã ghi vào nội dung video.', { duration: 12_000, action: { label: 'Hoàn tác', onClick: () => save.mutate(before) } })
+  }
+  const choose = (id: number | null) => {
+    setVideoId(id)
+    setParams((p) => (id ? p.set('video', String(id)) : p.delete('video'), p), { replace: true })
+  }
   return (
     <>
       <PageHeader
         title="AI Assistant"
-        note="Dựng prompt từ dữ liệu của bạn, chạy bằng AI bên ngoài hoặc Ollama trên máy. Không cần API trả phí."
-        actions={videoId && <Button asChild><Link to={`/studio/${videoId}`}>Tự nhập trong Studio</Link></Button>}
+        actions={
+          <>
+            {videoId && <Button asChild variant="ghost"><Link to={`/studio/${videoId}?panel=prompt`}><Clapperboard size={15} /> Mở trong Studio</Link></Button>}
+            <Select aria-label="Video làm việc" className="w-60" value={videoId ?? ''} onChange={(e) => choose(Number(e.target.value) || null)} options={[['', 'Không gắn với video'], ...(videos ?? []).map((v) => [v.id, v.name] as [number, string])]} />
+            <Segmented label="Nguồn AI" value={mode} onChange={setMode} options={[{ value: 'local', label: 'AI trên máy', icon: Cpu }, { value: 'external', label: 'AI bên ngoài', icon: Globe }]} />
+          </>
+        }
       />
-      <div className="grid items-start gap-5 xl:grid-cols-[1.5fr_1fr]">
-        <Panel>
-          <Field label="Video" className="mb-4" hint={videoId ? undefined : 'Chọn video để ghi kết quả vào nội dung. Bỏ trống nếu chỉ cần tạo văn bản.'}>
-            <Select value={videoId ?? ''} onChange={(e) => setVideoId(Number(e.target.value) || null)} options={[['', 'Không gắn với video'], ...(videos ?? []).map((v) => [v.id, v.name] as [number, string])]} />
-          </Field>
-          <AiWorkbench
-            key={videoId}
-            videoId={videoId}
-            content={videoId ? (content ?? null) : null}
-            onApply={videoId ? async (fields) => {
-              await save.mutateAsync(fields)
-              await client.invalidateQueries({ queryKey: ['runs'] })
-            } : undefined}
-          />
-        </Panel>
-        <div className="space-y-5">
+      {mode === 'local' ? (
+        <div className="space-y-4">
+          <Chat video={videos?.find((v) => v.id === videoId)} content={content} onApply={apply} />
           <Panel title="Ngữ cảnh"><ContextManager videoId={videoId ?? undefined} /></Panel>
-          <Panel title="Lần chạy gần đây" flush>
-            {runs?.length ? (
-              <ul className="divide-y">
-                {runs.map((run) => (
-                  <li key={run.id} className="px-4 py-3">
-                    <div className="flex justify-between gap-3 text-xs text-muted">
-                      <span>{run.mode === 'local' ? run.model : 'AI bên ngoài'}, {at(run.created_at)}</span>
-                      {run.mode === 'local' && <StatusBadge status={run.status} />}
-                    </div>
-                    <details className="mt-1">
-                      <summary className="cursor-pointer truncate">{(run.result || run.prompt).slice(0, 90)}</summary>
-                      <p className="mt-2 whitespace-pre-wrap text-xs text-muted [overflow-wrap:anywhere]">{run.result || run.prompt}</p>
-                    </details>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={Bot} title="Chưa có lần chạy nào" />
-            )}
-          </Panel>
         </div>
-      </div>
+      ) : (
+        <div className="space-y-4">
+          <Panel><AiWorkbench key={videoId} externalOnly videoId={videoId} content={content} onApply={videoId ? apply : undefined} /></Panel>
+          <Panel title="Ngữ cảnh"><ContextManager videoId={videoId ?? undefined} /></Panel>
+        </div>
+      )}
     </>
   )
 }

@@ -7,16 +7,16 @@ import { Tip } from '@/components/ui/overlay'
 import { cn } from '@/lib/utils'
 
 export const buttonStyles = cva(
-  'inline-flex shrink-0 items-center justify-center gap-2 whitespace-nowrap rounded-md font-medium transition-colors disabled:pointer-events-none disabled:opacity-50 [&_svg]:shrink-0',
+  'inline-flex shrink-0 select-none items-center justify-center gap-2 whitespace-nowrap rounded-lg font-medium transition-[background-color,border-color,color,transform] active:translate-y-px disabled:pointer-events-none disabled:opacity-45 [&_svg]:shrink-0',
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-accent-ink hover:bg-accent/90',
-        secondary: 'border bg-panel text-ink hover:bg-raised',
+        primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
+        secondary: 'border border-line-strong/70 bg-raised/60 text-ink hover:border-line-strong hover:bg-raised',
         ghost: 'text-muted hover:bg-raised hover:text-ink',
-        danger: 'border border-bad/40 text-bad hover:bg-bad/10',
+        danger: 'border border-bad/40 text-bad hover:border-bad/60 hover:bg-bad/10',
       },
-      size: { md: 'h-9 px-3.5 text-sm', sm: 'h-8 px-2.5 text-xs', icon: 'h-8 w-8' },
+      size: { md: 'h-9 px-3.5 text-sm', sm: 'h-8 gap-1.5 px-2.5 text-support', icon: 'h-8 w-8' },
     },
     defaultVariants: { variant: 'secondary', size: 'md' },
   },

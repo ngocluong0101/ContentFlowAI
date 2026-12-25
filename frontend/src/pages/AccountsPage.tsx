@@ -1,9 +1,11 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { ExternalLink, KeyRound, PlugZap, Settings2, ShieldQuestion, Unplug } from 'lucide-react'
+import { Ban, Check, ExternalLink, KeyRound, Minus, PlugZap, RefreshCw, Settings2, ShieldQuestion, Unplug } from 'lucide-react'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { PlatformIcon } from '@/components/PlatformIcon'
 import { Button } from '@/components/ui/button'
-import { EmptyState, ErrorState, Notice, PageHeader, Panel, RowsSkeleton, StatusBadge } from '@/components/ui/display'
+import { Avatar, Badge, EmptyState, ErrorState, Notice, PageHeader, Panel, Skeleton, StatusBadge } from '@/components/ui/display'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { Dialog, useConfirm } from '@/components/ui/overlay'
 import { useAccounts, useAction, useZone } from '@/hooks/data'
@@ -12,12 +14,14 @@ import { splitList } from '@/lib/utils'
 import type { Account, Platform } from '@/types'
 
 const REFRESH = ['accounts', 'health', 'dashboard']
+const GRID = 'grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]'
 
 export default function AccountsPage() {
   const { data, error, refetch } = useAccounts()
-  const { at } = useZone()
   const platforms = useQuery({ queryKey: ['platforms'], queryFn: () => api.get<Platform[]>('/platforms'), staleTime: Infinity }).data
-  const [connecting, setConnecting] = useState(false)
+  const [params, setParams] = useSearchParams()
+  const connecting = params.has('connect')
+  const setConnecting = (on: boolean) => setParams(on ? { connect: '1' } : {}, { replace: true })
   const [editing, setEditing] = useState<Account | null>(null)
   const confirm = useConfirm()
   const test = useAction((id: number) => api.post<Account>(`/accounts/facebook/${id}/test`), {
@@ -30,58 +34,107 @@ export default function AccountsPage() {
   return (
     <>
       <PageHeader title="Tài khoản kết nối" note="Ứng dụng chỉ dùng Graph API chính thức. Không dùng mật khẩu hay cookie." actions={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>} />
-      <div className="space-y-5">
-        <Panel title="Facebook Page" flush>
-          {error ? (
-            <ErrorState error={error} onRetry={() => void refetch()} />
-          ) : !data ? (
-            <RowsSkeleton rows={2} />
-          ) : data.items.length ? (
-            <ul className="divide-y">
-              {data.items.map((account) => (
-                <li key={account.id} className="flex flex-wrap items-start gap-4 px-4 py-4">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-raised font-semibold" aria-hidden>{account.name.slice(0, 1).toUpperCase()}</span>
-                  <div className="min-w-0 flex-1 space-y-1.5">
-                    <p className="flex flex-wrap items-center gap-x-3"><span className="font-medium">{account.name}</span><StatusBadge status={account.status} />{account.is_default && <span className="text-xs text-muted">Mặc định</span>}</p>
-                    {account.status !== 'disconnected' && (
-                      <p className="text-xs text-muted">Token {account.token_hint}, {account.token_expires_at ? `hết hạn ${at(account.token_expires_at)}` : 'không ghi hạn dùng'}, kiểm tra lần cuối {at(account.token_checked_at)}</p>
-                    )}
-                    {account.last_error && <p className="text-xs text-bad">{account.last_error}</p>}
-                    {account.missing_permissions.length > 0 && <Notice tone="warn" title="Thiếu quyền để đăng bài">{account.missing_permissions.join(', ')}</Notice>}
-                    {account.status !== 'disconnected' && (account.permissions === null ? (
-                      <p className="flex items-center gap-1.5 text-xs text-muted"><ShieldQuestion size={13} /> Chưa đọc được danh sách quyền của token.</p>
-                    ) : optional.filter((p) => !account.permissions!.includes(p)).map((p) => <p key={p} className="text-xs text-muted">Chưa có quyền {p} (cần để {purpose[p]}).</p>))}
-                  </div>
-                  <div className="flex flex-wrap gap-2">
-                    {account.status === 'disconnected' ? <Button size="sm" onClick={() => setConnecting(true)}>Kết nối lại</Button> : (
-                      <>
-                        <Button size="sm" loading={test.isPending && test.variables === account.id} onClick={() => test.mutate(account.id)}>Kiểm tra</Button>
-                        <Button size="sm" icon={Settings2} onClick={() => setEditing(account)}>Thiết lập</Button>
-                        <Button size="sm" variant="danger" icon={Unplug} onClick={() => void confirm({ title: `Ngắt kết nối “${account.name}”?`, body: 'Token trên máy bị xóa. Bài đang lên lịch cho Page này sẽ không được đăng. Lịch sử vẫn được giữ.', action: 'Ngắt kết nối', danger: true }).then((ok) => ok && disconnect.mutate(account.id))}>Ngắt</Button>
-                      </>
-                    )}
-                  </div>
-                </li>
-              ))}
-            </ul>
-          ) : (
-            <EmptyState icon={KeyRound} title="Chưa kết nối Page nào" action={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>}>Bạn cần một ứng dụng trên Meta for Developers và Page Access Token. Các bước có trong docs/FACEBOOK_SETUP.md.</EmptyState>
-          )}
-        </Panel>
-        <Panel title="Nền tảng khác" flush>
-          <ul className="divide-y">
-            {platforms?.filter((p) => !p.available).map((p) => (
-              <li key={p.id} className="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
-                <div className="min-w-0 flex-1"><p className="font-medium">{p.name} <span className="ml-2 text-xs font-normal text-muted">Chưa hỗ trợ đăng tự động</span></p><p className="mt-1 max-w-2xl text-xs leading-relaxed text-muted">{p.note}</p></div>
-                {p.docs_url && <Button asChild size="sm" variant="ghost"><a href={p.docs_url} target="_blank" rel="noreferrer"><ExternalLink size={14} /> Tài liệu chính thức</a></Button>}
-              </li>
+      <section aria-label="Facebook Page">
+        {error ? (
+          <Panel><ErrorState error={error} onRetry={() => void refetch()} /></Panel>
+        ) : !data ? (
+          <div className={GRID}><Skeleton className="h-72 rounded-xl" /><Skeleton className="h-72 rounded-xl" /></div>
+        ) : data.items.length ? (
+          <ul className={GRID}>
+            {data.items.map((account) => (
+              <AccountCard
+                key={account.id}
+                account={account}
+                required={data.required_permissions}
+                purpose={purpose}
+                testing={test.isPending && test.variables === account.id}
+                onTest={() => test.mutate(account.id)}
+                onEdit={() => setEditing(account)}
+                onConnect={() => setConnecting(true)}
+                onDisconnect={() => void confirm({ title: `Ngắt kết nối “${account.name}”?`, body: 'Token trên máy bị xóa. Bài đang lên lịch cho Page này sẽ không được đăng. Lịch sử vẫn được giữ.', action: 'Ngắt kết nối', danger: true }).then((ok) => ok && disconnect.mutate(account.id))}
+              />
             ))}
           </ul>
-        </Panel>
-      </div>
+        ) : (
+          <Panel><EmptyState icon={KeyRound} title="Chưa kết nối Page nào" action={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>}>Bạn cần một ứng dụng trên Meta for Developers và Page Access Token. Các bước có trong docs/FACEBOOK_SETUP.md.</EmptyState></Panel>
+        )}
+      </section>
+      <section className="mt-8">
+        <h2 className="mb-3 text-section font-semibold">Nền tảng khác</h2>
+        <ul className={GRID}>
+          {platforms?.filter((p) => !p.available).map((p) => (
+            <li key={p.id} className="flex flex-col rounded-xl border border-dashed border-line-strong p-5">
+              <p className="flex items-center gap-2.5"><PlatformIcon platform={p.id} className="h-7 w-7 rounded-lg text-sm" /><span className="flex-1 text-base font-semibold">{p.name}</span><Badge icon={Ban}>Chưa hỗ trợ</Badge></p>
+              <p className="mt-3 flex-1 text-support text-muted">{p.note}</p>
+              {p.docs_url && <a href={p.docs_url} target="_blank" rel="noreferrer" className="mt-3 inline-flex items-center gap-1.5 self-start text-support text-accent-soft hover:underline">Tài liệu chính thức <ExternalLink size={13} /></a>}
+            </li>
+          ))}
+        </ul>
+      </section>
       {connecting && <ConnectDialog required={data?.required_permissions ?? []} optional={optional} onClose={() => setConnecting(false)} />}
       {editing && <AccountDialog account={editing} onClose={() => setEditing(null)} />}
     </>
+  )
+}
+
+function AccountCard(props: { account: Account; required: string[]; purpose: Record<string, string>; testing: boolean; onTest: () => void; onEdit: () => void; onConnect: () => void; onDisconnect: () => void }) {
+  const { account } = props
+  const { at } = useZone()
+  const off = account.status === 'disconnected'
+  const permissions = [...props.required.map((name) => [name, 'đăng bài'] as const), ...Object.entries(props.purpose)]
+  return (
+    <li className="flex min-w-0 flex-col rounded-xl border bg-panel shadow-card">
+      <div className="flex items-start gap-3.5 p-5 pb-4">
+        <span className="relative">
+          <Avatar name={account.name} src={account.avatar_url} className="h-12 w-12 text-section" />
+          <PlatformIcon platform={account.platform} className="absolute -bottom-0.5 -right-0.5 h-[18px] w-[18px] ring-2 ring-panel" />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="truncate text-base font-semibold" title={account.name}>{account.name}</h2>
+          <p className="mt-0.5 truncate text-support tabular-nums text-muted">Page ID {account.external_id}</p>
+        </div>
+        <div className="flex flex-col items-end gap-1.5"><StatusBadge status={account.status} />{account.is_default && <Badge tone="accent">Mặc định</Badge>}</div>
+      </div>
+      <div className="flex-1 space-y-4 px-5 pb-5">
+        {account.last_error && <Notice tone="bad">{account.last_error}</Notice>}
+        {account.missing_permissions.length > 0 && <Notice tone="warn" title="Thiếu quyền để đăng bài">{account.missing_permissions.join(', ')}</Notice>}
+        {!off && (
+          <>
+            <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-support">
+              <dt className="text-muted">Kiểm tra lần cuối</dt><dd className="text-right tabular-nums">{account.token_checked_at ? at(account.token_checked_at) : 'Chưa kiểm tra'}</dd>
+              <dt className="text-muted">Token</dt><dd className="text-right font-mono text-xs leading-5">{account.token_hint}</dd>
+              <dt className="text-muted">Hạn dùng</dt><dd className="text-right tabular-nums">{account.token_expires_at ? at(account.token_expires_at) : 'Facebook không ghi'}</dd>
+            </dl>
+            {account.permissions === null ? (
+              <p className="flex items-center gap-1.5 text-support text-muted"><ShieldQuestion size={14} /> Chưa đọc được danh sách quyền của token.</p>
+            ) : (
+              <ul className="space-y-1.5 border-t pt-4" aria-label="Quyền truy cập">
+                {permissions.map(([name, use]) => {
+                  const ok = account.permissions!.includes(name)
+                  return (
+                    <li key={name} className="flex items-center gap-2 text-support">
+                      {ok ? <Check size={14} className="shrink-0 text-good" aria-label="Đã có" /> : <Minus size={14} className="shrink-0 text-warn" aria-label="Chưa có" />}
+                      <span className="min-w-0 truncate" title={name}>{name}</span>
+                      <span className="ml-auto whitespace-nowrap text-xs text-muted">{ok ? `để ${use}` : `cần để ${use}`}</span>
+                    </li>
+                  )
+                })}
+              </ul>
+            )}
+          </>
+        )}
+        {off && <p className="text-support text-muted">Token đã được xóa khỏi máy. Kết nối lại để đăng bài lên Page này.</p>}
+      </div>
+      <div className="flex flex-wrap gap-1 border-t p-2">
+        {off ? <Button size="sm" variant="ghost" icon={PlugZap} onClick={props.onConnect}>Kết nối lại</Button> : (
+          <>
+            <Button size="sm" variant="ghost" icon={RefreshCw} loading={props.testing} onClick={props.onTest}>Kiểm tra</Button>
+            <Button size="sm" variant="ghost" icon={Settings2} onClick={props.onEdit}>Thiết lập</Button>
+            <Button size="sm" variant="ghost" className="ml-auto text-bad hover:bg-bad/10 hover:text-bad" icon={Unplug} onClick={props.onDisconnect}>Ngắt kết nối</Button>
+          </>
+        )}
+      </div>
+    </li>
   )
 }
 

@@ -30,7 +30,7 @@ export function ContextManager({ videoId }: { videoId?: number }) {
   return (
     <div>
       <div className="mb-3 flex items-center justify-between gap-3">
-        <p className="text-xs text-muted">Nội dung ở đây chỉ được dùng làm dữ liệu tham khảo trong prompt.</p>
+        <p className="text-support text-muted">Nội dung ở đây chỉ được dùng làm dữ liệu tham khảo trong prompt.</p>
         <Button size="sm" icon={Plus} onClick={() => setDraft({ name: '', kind: 'manual', content: '', scope: videoId ? 'video' : 'library', video_id: videoId ?? null, account_id: null })}>
           Thêm
         </Button>
@@ -38,9 +38,9 @@ export function ContextManager({ videoId }: { videoId?: number }) {
       {!data ? (
         <RowsSkeleton rows={2} />
       ) : visible.length ? (
-        <ul className="divide-y rounded-md border">
+        <ul className="grid gap-2 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]">
           {visible.map((context) => (
-            <li key={context.id} className="flex items-start gap-2 px-3 py-2.5">
+            <li key={context.id} className="flex items-start gap-1 rounded-lg border bg-canvas/40 py-2.5 pl-3.5 pr-1.5">
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{context.name}</p>
                 <p className="text-xs text-muted">{CONTEXT_KINDS[context.kind]}, {scopeText(context)}</p>

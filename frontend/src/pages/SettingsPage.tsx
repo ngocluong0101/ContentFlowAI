@@ -1,7 +1,8 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { Archive, Brush, Download, Plus, Save, Trash2 } from 'lucide-react'
-import { useState } from 'react'
+import { Archive, Brush, Captions, Clock, Download, HardDrive, Plus, Save, Send, Server, ShoppingBag, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Link, useLocation } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
 import { ErrorState, Notice, PageHeader, Panel, RowsSkeleton } from '@/components/ui/display'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
@@ -41,10 +42,14 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
   )
   const zones = Intl.supportedValuesOf('timeZone')
   return (
-    <div className="mx-auto max-w-4xl">
-      <PageHeader title="Cài đặt" actions={<Button variant="primary" icon={Save} disabled={!dirty} loading={save.isPending} onClick={() => void submit()}>Lưu thay đổi</Button>} />
-      <div className="space-y-5">
-        <Panel title="Đăng bài">
+    <>
+      <PageHeader title="Cài đặt" actions={<><span className="text-support text-muted" role="status">{dirty ? 'Có thay đổi chưa lưu' : ''}</span><Button variant="primary" icon={Save} disabled={!dirty} loading={save.isPending} onClick={() => void submit()}>Lưu thay đổi</Button></>} />
+      <div className="grid items-start gap-6 lg:grid-cols-[13rem_minmax(0,52rem)]">
+      <nav aria-label="Mục cài đặt" className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-canvas px-1 py-1 [scrollbar-width:none] lg:flex-col">
+        {SECTIONS.map(([id, label, icon]) => <SectionLink key={id} id={id} label={label} icon={icon} />)}
+      </nav>
+      <div className="min-w-0 space-y-5">
+        <Panel id="publishing" title="Đăng bài">
           <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
               <Field label="Múi giờ"><Select value={values.timezone} onChange={(e) => set('timezone', e.target.value)} options={(zones.includes(values.timezone) ? zones : [values.timezone, ...zones]).map((z) => [z, z])} /></Field>
@@ -56,10 +61,10 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
           </div>
         </Panel>
         <SlotsPanel slots={values.posting_slots} onChange={(slots) => set('posting_slots', slots)} />
-        <Panel title="Affiliate">
+        <Panel id="affiliate" title="Affiliate">
           <Field label="Thông báo tiếp thị liên kết mặc định" hint="Đặt trước Affiliate Link trong mọi bài có gắn sản phẩm"><Textarea rows={2} maxLength={500} value={values.affiliate_disclosure} onChange={(e) => set('affiliate_disclosure', e.target.value)} /></Field>
         </Panel>
-        <Panel title="AI trên máy">
+        <Panel id="ai" title="AI trên máy">
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Địa chỉ Ollama"><Input value={values.ollama_url} onChange={(e) => set('ollama_url', e.target.value)} /></Field>
             <ModelField value={values.ollama_model} onChange={(v) => set('ollama_model', v)} />
@@ -68,7 +73,7 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
           </div>
         </Panel>
         <WhisperPanel model={values.whisper_model} onModel={(m) => set('whisper_model', m)} dirty={'whisper_model' in changes} />
-        <Panel title="Xử lý và lưu trữ">
+        <Panel id="storage" title="Xử lý và lưu trữ">
           <div className="grid gap-4 sm:grid-cols-2">
             {number('max_concurrent_tasks', 'Số video xử lý cùng lúc', 1, 4, 'Áp dụng sau khi khởi động lại worker')}
             {number('max_upload_mb', 'Dung lượng tệp tối đa (MB)', 10, 51200)}
@@ -77,15 +82,41 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
           </div>
         </Panel>
         <MaintenancePanel values={values} set={set} />
-        <Panel title="Môi trường">
-          <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-[12rem_1fr]">
+        <Panel id="environment" title="Môi trường">
+          <dl className="grid gap-x-6 gap-y-2.5 text-support sm:grid-cols-[12rem_1fr]">
             {([['Cơ sở dữ liệu', data.environment.database], ['Thư mục video', data.environment.storage_dir], ['Thư mục sao lưu', data.environment.backup_dir], ['Nơi cất token', data.environment.secret_store], ['Meta App ID và Secret', data.environment.facebook_app_configured ? 'Đã khai báo trong .env' : 'Chưa khai báo. Không đổi được token ngắn hạn sang dài hạn.']] as const).map(([k, v]) => (
               <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="[overflow-wrap:anywhere]">{v}</dd></div>
             ))}
           </dl>
         </Panel>
       </div>
-    </div>
+      </div>
+    </>
+  )
+}
+
+const SECTIONS: [string, string, LucideIcon][] = [
+  ['publishing', 'Đăng bài', Send],
+  ['slots', 'Khung giờ', Clock],
+  ['affiliate', 'Affiliate', ShoppingBag],
+  ['ai', 'AI trên máy', Sparkles],
+  ['whisper', 'Giọng nói', Captions],
+  ['storage', 'Lưu trữ', HardDrive],
+  ['backup', 'Sao lưu', Archive],
+  ['environment', 'Môi trường', Server],
+]
+const jump = (id: string) => document.getElementById(id)?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+
+function SectionLink({ id, label, icon: Icon }: { id: string; label: string; icon: LucideIcon }) {
+  const { hash } = useLocation()
+  const here = hash === `#${id}`
+  useEffect(() => {
+    if (here) jump(id)
+  }, [here, id])
+  return (
+    <Link to={`#${id}`} replace onClick={() => jump(id)} aria-current={here ? 'location' : undefined} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-support text-muted transition-colors hover:bg-raised/70 hover:text-ink', here && 'bg-raised font-medium text-ink')}>
+      <Icon size={15} /> {label}
+    </Link>
   )
 }
 
@@ -102,7 +133,7 @@ function ModelField({ value, onChange }: { value: string; onChange: (model: stri
 function SlotsPanel({ slots, onChange }: { slots: UserSettings['posting_slots']; onChange: (slots: UserSettings['posting_slots']) => void }) {
   const set = (index: number, change: Partial<UserSettings['posting_slots'][number]>) => onChange(slots.map((s, i) => (i === index ? { ...s, ...change } : s)))
   return (
-    <Panel title="Khung giờ dùng lại" actions={<Button size="sm" icon={Plus} onClick={() => onChange([...slots, { name: 'Buổi tối', time: '20:00', weekdays: [0, 1, 2, 3, 4, 5, 6] }])}>Thêm khung giờ</Button>}>
+    <Panel id="slots" title="Khung giờ dùng lại" actions={<Button size="sm" icon={Plus} onClick={() => onChange([...slots, { name: 'Buổi tối', time: '20:00', weekdays: [0, 1, 2, 3, 4, 5, 6] }])}>Thêm khung giờ</Button>}>
       {slots.length ? (
         <ul className="space-y-3">
           {slots.map((slot, index) => (
@@ -112,7 +143,7 @@ function SlotsPanel({ slots, onChange }: { slots: UserSettings['posting_slots'];
               <div className="flex gap-1" role="group" aria-label="Ngày trong tuần">
                 {WEEKDAYS.map((day, d) => {
                   const on = slot.weekdays.includes(d)
-                  return <button key={day} type="button" aria-pressed={on} onClick={() => (!on || slot.weekdays.length > 1) && set(index, { weekdays: on ? slot.weekdays.filter((x) => x !== d) : [...slot.weekdays, d].sort() })} className={cn('h-8 w-9 rounded border text-xs text-muted', on && 'border-accent bg-accent/15 font-medium text-accent-soft')}>{day}</button>
+                  return <button key={day} type="button" aria-pressed={on} onClick={() => (!on || slot.weekdays.length > 1) && set(index, { weekdays: on ? slot.weekdays.filter((x) => x !== d) : [...slot.weekdays, d].sort() })} className={cn('h-9 w-9 rounded-lg border text-xs text-muted transition-colors hover:border-line-strong', on && 'border-accent bg-accent/15 font-medium text-accent-soft')}>{day}</button>
                 })}
               </div>
               <IconButton label="Xóa khung giờ" icon={Trash2} onClick={() => onChange(slots.filter((_, i) => i !== index))} />
@@ -130,7 +161,7 @@ function WhisperPanel({ model, onModel, dirty }: { model: string; onModel: (mode
   const download = useAction(() => api.post('/whisper/download', { model, confirm: true }), { success: 'Đang tải mô hình. Theo dõi trong Hàng đợi, thẻ Xử lý video.', refresh: ['tasks', 'health'] })
   const chosen = whisper?.models.find((m) => m.name === model)
   return (
-    <Panel title="Nhận dạng giọng nói">
+    <Panel id="whisper" title="Nhận dạng giọng nói">
       {!whisper ? <RowsSkeleton rows={1} /> : (
         <div className="space-y-4">
           {!whisper.installed && <Notice title="Faster Whisper chưa được cài">Đây là thành phần tùy chọn. Cách cài có trong docs/INSTALL.md.</Notice>}
@@ -140,7 +171,7 @@ function WhisperPanel({ model, onModel, dirty }: { model: string; onModel: (mode
               <Button icon={Download} loading={download.isPending} disabled={dirty} onClick={() => void confirm({ title: `Tải mô hình ${model}?`, body: `Cần tải khoảng ${formatBytes(chosen.size_mb * 1024 * 1024)} từ Hugging Face. Sau đó nhận dạng chạy hoàn toàn trên máy.`, action: 'Tải mô hình' }).then((ok) => ok && download.mutate(undefined))}>Tải mô hình</Button>
             )}
           </div>
-          {dirty && <p className="text-xs text-muted">Lưu thay đổi trước khi tải mô hình mới.</p>}
+          {dirty && <p className="text-support text-muted">Lưu thay đổi trước khi tải mô hình mới.</p>}
         </div>
       )}
     </Panel>
@@ -152,7 +183,7 @@ function MaintenancePanel({ values, set }: { values: UserSettings; set: <K exten
   const backup = useAction(() => api.post<{ name: string }>('/backups'), { success: (b) => `Đã tạo ${b.name}.`, refresh: ['backups'] })
   const cleanup = useAction(() => api.post<{ files_removed: number; bytes_freed: number }>('/cleanup'), { success: (r) => `Đã xóa ${r.files_removed} tệp tạm, giải phóng ${formatBytes(r.bytes_freed)}.`, refresh: ['health'] })
   return (
-    <Panel title="Sao lưu và dọn dẹp">
+    <Panel id="backup" title="Sao lưu và dọn dẹp">
       <div className="space-y-4">
         <Switch label="Tự sao lưu hằng ngày" hint="Chỉ gồm cơ sở dữ liệu. Video và token không nằm trong bản sao lưu." checked={values.auto_backup} onChange={(v) => set('auto_backup', v)} />
         <Field label="Số bản sao lưu giữ lại" className="w-48"><Input type="number" min={1} max={60} value={values.backup_keep} onChange={(e) => set('backup_keep', Number(e.target.value))} /></Field>
@@ -160,7 +191,7 @@ function MaintenancePanel({ values, set }: { values: UserSettings; set: <K exten
           <Button icon={Archive} loading={backup.isPending} onClick={() => backup.mutate(undefined)}>Sao lưu ngay</Button>
           <Button icon={Brush} loading={cleanup.isPending} onClick={() => cleanup.mutate(undefined)}>Dọn tệp tạm</Button>
         </div>
-        {Boolean(backups?.length) && <ul className="divide-y text-xs text-muted">{backups!.slice(0, 7).map((b) => <li key={b.name} className="flex justify-between py-1.5"><span>{b.name}</span><span className="tabular-nums">{formatBytes(b.size)}</span></li>)}</ul>}
+        {Boolean(backups?.length) && <ul className="divide-y text-support text-muted">{backups!.slice(0, 7).map((b) => <li key={b.name} className="flex justify-between py-1.5"><span>{b.name}</span><span className="tabular-nums">{formatBytes(b.size)}</span></li>)}</ul>}
       </div>
     </Panel>
   )

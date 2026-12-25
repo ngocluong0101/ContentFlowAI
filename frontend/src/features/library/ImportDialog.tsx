@@ -1,7 +1,7 @@
 /** Pick files or a folder, review the list, then upload one by one. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQueryClient } from '@tanstack/react-query'
-import { FileVideo, FolderOpen, X } from 'lucide-react'
-import { useRef, useState, type DragEvent } from 'react'
+import { CircleCheck, CircleX, CopyX, FileVideo, FolderOpen, UploadCloud, X } from 'lucide-react'
+import { useEffect, useRef, useState, type DragEvent } from 'react'
 import { Button, IconButton } from '@/components/ui/button'
 import { Notice, Progress } from '@/components/ui/display'
 import { Field, Input } from '@/components/ui/form'
@@ -20,7 +20,8 @@ interface Entry {
 }
 const VIDEO = /\.(mp4|mov|mkv|webm|avi|m4v|mpg|mpeg|ts|mts|m2ts|wmv|flv|3gp|ogv)$/i
 
-export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
+/** `dropped` holds files already released over the page behind the dialog. */
+export function ImportDialog({ open, dropped, onClose }: { open: boolean; dropped?: File[]; onClose: () => void }) {
   const [entries, setEntries] = useState<Entry[]>([])
   const [folder, setFolder] = useState('')
   const [skipped, setSkipped] = useState(0)
@@ -31,7 +32,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
   const abort = useRef<AbortController>(undefined)
   const client = useQueryClient()
 
-  const add = (list: FileList | null) => {
+  const add = (list: Iterable<File> | null) => {
     const all = Array.from(list ?? [])
     const videos = all.filter((file) => VIDEO.test(file.name) || file.type.startsWith('video/'))
     setSkipped(all.length - videos.length)
@@ -43,6 +44,9 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
       return [...current, ...fresh.map((e) => ({ ...e, state: 'waiting' as const, progress: 0, message: '' }))]
     })
   }
+  useEffect(() => {
+    if (dropped?.length) add(dropped)
+  }, [dropped])
   const update = (key: string, change: Partial<Entry>) =>
     setEntries((current) => current.map((entry) => (entry.key === key ? { ...entry, ...change } : entry)))
 
@@ -79,6 +83,7 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
     setOver(false)
     add(event.dataTransfer.files)
   }
+  const count = (state: Entry['state']) => entries.filter((e) => e.state === state).length
   const waiting = entries.filter((e) => e.state === 'waiting' || e.state === 'failed').length
 
   return (
@@ -101,10 +106,10 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
         onDragOver={(event) => (event.preventDefault(), setOver(true))}
         onDragLeave={() => setOver(false)}
         onDrop={drop}
-        className={cn('rounded-lg border border-dashed p-8 text-center transition-colors', over ? 'border-accent bg-accent/10' : 'border-muted/40')}
+        className={cn('rounded-xl border-2 border-dashed px-6 py-9 text-center transition-colors', over ? 'border-accent bg-accent/10' : 'border-line-strong bg-canvas/50')}
       >
-        <FileVideo size={26} strokeWidth={1.5} className="mx-auto mb-3 text-muted" />
-        <p className="font-medium">Kéo video vào đây</p>
+        <UploadCloud size={30} strokeWidth={1.5} className={cn('mx-auto mb-3 transition-colors', over ? 'text-accent-soft' : 'text-muted')} />
+        <p className="text-base font-medium">{over ? 'Thả để thêm vào danh sách' : 'Kéo video vào đây'}</p>
         <p className="mt-1 text-xs text-muted">MP4, MOV, MKV, WEBM và các định dạng FFmpeg đọc được</p>
         <div className="mt-4 flex justify-center gap-2">
           <Button onClick={() => files.current?.click()}>Chọn tệp</Button>
@@ -129,9 +134,13 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
           <Field label="Thư mục trong thư viện (tùy chọn)" className="mt-4 max-w-sm">
             <Input value={folder} maxLength={200} onChange={(e) => setFolder(e.target.value)} disabled={busy} />
           </Field>
-          <ul className="mt-4 divide-y rounded-md border">
+          <p className="mt-5 text-support text-muted" role="status">
+            {entries.length} tệp{count('done') > 0 && `, đã nhập ${count('done')}`}{count('duplicate') > 0 && `, ${count('duplicate')} đã có sẵn`}{count('failed') > 0 && `, ${count('failed')} lỗi`}
+          </p>
+          <ul className="mt-2 divide-y rounded-lg border">
             {entries.map((entry) => (
-              <li key={entry.key} className="flex items-center gap-3 px-3 py-2">
+              <li key={entry.key} className="flex items-center gap-3 px-3.5 py-2.5">
+                <StateIcon state={entry.state} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate">{entry.file.webkitRelativePath || entry.file.name}</p>
                   {entry.state === 'uploading' ? (
@@ -162,4 +171,11 @@ export function ImportDialog({ open, onClose }: { open: boolean; onClose: () => 
       </div>
     </Dialog>
   )
+}
+
+function StateIcon({ state }: { state: Entry['state'] }) {
+  if (state === 'done') return <CircleCheck size={18} className="shrink-0 text-good" />
+  if (state === 'failed') return <CircleX size={18} className="shrink-0 text-bad" />
+  if (state === 'duplicate') return <CopyX size={18} className="shrink-0 text-warn" />
+  return <FileVideo size={18} className={cn('shrink-0 text-muted', state === 'uploading' && 'text-accent-soft')} />
 }

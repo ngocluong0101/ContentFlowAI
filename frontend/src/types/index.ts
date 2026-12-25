@@ -29,6 +29,7 @@ export interface Video extends Media {
   status: string
   has_thumbnail: boolean
   parent_video_id: number | null
+  version_count: number
   updated_at: string
 }
 export interface Version extends Media {
@@ -315,10 +316,21 @@ export interface UserSettings {
   ai_temperature: number
   ai_system_prompt: string
   affiliate_disclosure: string
+  affiliate_campaigns: Campaign[]
   whisper_model: string
   auto_backup: boolean
   backup_keep: number
   log_retention_days: number
+}
+export interface Campaign {
+  id: string
+  name: string
+  network: string
+  sub_id: string
+  product_ids: number[]
+  starts_on: string | null
+  ends_on: string | null
+  note: string
 }
 export interface SettingsResponse {
   values: UserSettings
@@ -352,12 +364,16 @@ export interface Dashboard {
   published: number
   failed: number
   attention: number
+  /** Posts per status. */
+  jobs: Record<string, number>
   upcoming: Job[]
   activity: LogItem[]
 }
 
 export interface AnalyticsRow {
   history_id: number
+  video_id: number | null
+  platform: string
   title: string
   topic: string
   page_name: string
@@ -366,6 +382,25 @@ export interface AnalyticsRow {
   fetched_at: string | null
   metrics: Record<string, number>
   unavailable: Record<string, string>
+}
+
+export interface Run {
+  id: number
+  mode: 'local' | 'external'
+  model: string
+  video_id: number | null
+  template_id: number | null
+  prompt: string
+  result: string
+  status: string
+  error: string
+  created_at: string
+}
+export interface AnalyticsData {
+  metrics: Record<string, string>
+  items: AnalyticsRow[]
+  /** Running totals on each day numbers were fetched. */
+  trend: Record<string, { date: string; value: number }[]>
 }
 
 export interface Product {

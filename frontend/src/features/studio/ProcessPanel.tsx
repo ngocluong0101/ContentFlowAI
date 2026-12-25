@@ -1,11 +1,12 @@
 /** FFmpeg options for one new version. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { ImagePlus, Play, Plus, Trash2 } from 'lucide-react'
+import { Crosshair, ImagePlus, Play, Plus, Trash2 } from 'lucide-react'
 import { useRef, useState, type RefObject } from 'react'
 import { Button, IconButton } from '@/components/ui/button'
 import { Notice } from '@/components/ui/display'
 import { Checkbox, Field, Input, Select } from '@/components/ui/form'
 import type { CropRect } from '@/features/studio/Player'
+import type { Part } from '@/features/studio/time'
 import { useAction } from '@/hooks/data'
 import { api, uploadFile, withQuery } from '@/lib/api'
 import { formatClock, parseClock } from '@/lib/format'
@@ -31,8 +32,11 @@ export function ProcessPanel(props: {
   player: RefObject<HTMLVideoElement>
   crop: CropRect | null
   onCrop: (crop: CropRect | null) => void
+  parts: Part[]
+  onParts: (parts: Part[]) => void
+  onQueued: () => void
 }) {
-  const { video, crop, onCrop } = props
+  const { video, crop, onCrop, parts, onParts: setParts } = props
   const source = video.versions.find((v) => v.id === props.versionId) ?? video.versions[0]
   const presets = useQuery({ queryKey: ['presets'], queryFn: () => api.get<Preset[]>('/presets'), staleTime: Infinity }).data ?? []
   const assets = useQuery({ queryKey: ['assets'], queryFn: () => api.get<Asset[]>('/assets') }).data ?? []
@@ -42,7 +46,6 @@ export function ProcessPanel(props: {
   const [fit, setFit] = useState('blur')
   const [padColor, setPadColor] = useState('#000000')
   const [background, setBackground] = useState('')
-  const [parts, setParts] = useState<{ start: string; end: string }[]>([])
   const [mute, setMute] = useState(false)
   const [loudness, setLoudness] = useState(true)
   const [burn, setBurn] = useState(false)
@@ -75,10 +78,10 @@ export function ProcessPanel(props: {
         normalize_loudness: loudness && !mute && Boolean(source.audio_codec),
         burn_subtitles: burn,
       }),
-    { success: 'Đã xếp vào hàng xử lý.', refresh: ['tasks', 'videos', 'video'] },
+    { success: 'Đã xếp vào hàng xử lý.', refresh: ['tasks', 'videos', 'video'], onDone: props.onQueued },
   )
   const now = () => formatClock(props.player.current?.currentTime ?? 0)
-  const setPart = (index: number, change: Partial<{ start: string; end: string }>) => setParts((list) => list.map((p, i) => (i === index ? { ...p, ...change } : p)))
+  const setPart = (index: number, change: Partial<Part>) => setParts(parts.map((p, i) => (i === index ? { ...p, ...change } : p)))
   const cropTo = (ratio: number) => {
     const wide = source.width / source.height > ratio
     const width = even(wide ? source.height * ratio : source.width)
@@ -87,7 +90,7 @@ export function ProcessPanel(props: {
   }
 
   return (
-    <div className="space-y-6 p-4">
+    <div className="space-y-5">
       <Group title="Khung hình đầu ra">
         <div className="grid gap-3 sm:grid-cols-2">
           <Field label="Preset" hint={preset?.width ? `${preset.width}×${preset.height}, ${preset.fps} fps, ${preset.container?.toUpperCase()}` : 'Bỏ trống để giữ theo nguồn'}>
@@ -100,7 +103,7 @@ export function ProcessPanel(props: {
           {fit === 'background' && <AssetPicker label="Tệp nền" assets={assets} value={background} onChange={setBackground} />}
         </div>
         {custom && (
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-5">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3">
             <Field label="Rộng"><Input inputMode="numeric" placeholder={String(source.width)} value={size.width} onChange={(e) => setSize({ ...size, width: e.target.value })} /></Field>
             <Field label="Cao"><Input inputMode="numeric" placeholder={String(source.height)} value={size.height} onChange={(e) => setSize({ ...size, height: e.target.value })} /></Field>
             <Field label="FPS"><Input inputMode="decimal" placeholder={String(Math.round(source.fps * 100) / 100)} value={size.fps} onChange={(e) => setSize({ ...size, fps: e.target.value })} /></Field>
@@ -111,15 +114,15 @@ export function ProcessPanel(props: {
       </Group>
 
       <Group title="Cắt thời lượng" action={<Button size="sm" icon={Plus} onClick={() => setParts([...parts, { start: now(), end: formatClock(source.duration) }])}>Thêm đoạn</Button>}>
-        {parts.length === 0 && <p className="text-xs text-muted">Giữ toàn bộ video. Thêm nhiều đoạn sẽ tạo mỗi đoạn thành một video riêng.</p>}
+        {parts.length === 0 && <p className="text-xs text-muted">Giữ toàn bộ video. Thêm đoạn rồi kéo hai đầu trên thanh thời gian. Nhiều đoạn sẽ thành nhiều video riêng.</p>}
         <ul className="space-y-2">
           {parts.map((part, index) => (
-            <li key={index} className="flex items-center gap-2">
-              <Input aria-label={`Bắt đầu đoạn ${index + 1}`} className="w-24 tabular-nums" value={part.start} onChange={(e) => setPart(index, { start: e.target.value })} />
-              <Button size="sm" variant="ghost" onClick={() => setPart(index, { start: now() })}>Từ đây</Button>
+            <li key={index} className="flex flex-wrap items-center gap-1.5">
+              <Input aria-label={`Bắt đầu đoạn ${index + 1}`} className="w-[5.5rem] tabular-nums" value={part.start} onChange={(e) => setPart(index, { start: e.target.value })} />
+              <IconButton label="Bắt đầu tại vị trí đang phát" icon={Crosshair} onClick={() => setPart(index, { start: now() })} />
               <span className="text-muted">đến</span>
-              <Input aria-label={`Kết thúc đoạn ${index + 1}`} className="w-24 tabular-nums" value={part.end} onChange={(e) => setPart(index, { end: e.target.value })} />
-              <Button size="sm" variant="ghost" onClick={() => setPart(index, { end: now() })}>Đến đây</Button>
+              <Input aria-label={`Kết thúc đoạn ${index + 1}`} className="w-[5.5rem] tabular-nums" value={part.end} onChange={(e) => setPart(index, { end: e.target.value })} />
+              <IconButton label="Kết thúc tại vị trí đang phát" icon={Crosshair} onClick={() => setPart(index, { end: now() })} />
               <IconButton label="Xóa đoạn" icon={Trash2} onClick={() => setParts(parts.filter((_, i) => i !== index))} />
             </li>
           ))}
@@ -133,7 +136,7 @@ export function ProcessPanel(props: {
           {crop && <Button size="sm" variant="ghost" onClick={() => onCrop(null)}>Bỏ cắt</Button>}
         </div>
         {crop && (
-          <div className="mt-3 grid grid-cols-4 gap-3">
+          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
             {(['x', 'y', 'width', 'height'] as const).map((key) => (
               <Field key={key} label={{ x: 'Từ trái', y: 'Từ trên', width: 'Rộng', height: 'Cao' }[key]}>
                 <Input type="number" min={0} value={crop[key]} onChange={(e) => onCrop({ ...crop, [key]: Number(e.target.value) })} />
@@ -157,15 +160,15 @@ export function ProcessPanel(props: {
           {logo.asset && (
             <>
               <Field label="Vị trí"><Select value={logo.position} onChange={(e) => setLogo({ ...logo, position: e.target.value })} options={POSITIONS} /></Field>
-              <Field label={`Rộng ${logo.width}% khung hình`}><input type="range" min={5} max={60} value={logo.width} onChange={(e) => setLogo({ ...logo, width: e.target.value })} className="h-9 w-full accent-[rgb(var(--accent))]" /></Field>
-              <Field label={`Độ đậm ${Math.round(Number(logo.opacity) * 100)}%`}><input type="range" min={0.1} max={1} step={0.05} value={logo.opacity} onChange={(e) => setLogo({ ...logo, opacity: e.target.value })} className="h-9 w-full accent-[rgb(var(--accent))]" /></Field>
+              <Field label={`Rộng ${logo.width}% khung hình`}><input type="range" min={5} max={60} value={logo.width} onChange={(e) => setLogo({ ...logo, width: e.target.value })} className="h-9 w-full" /></Field>
+              <Field label={`Độ đậm ${Math.round(Number(logo.opacity) * 100)}%`}><input type="range" min={0.1} max={1} step={0.05} value={logo.opacity} onChange={(e) => setLogo({ ...logo, opacity: e.target.value })} className="h-9 w-full" /></Field>
             </>
           )}
         </div>
       </Group>
 
       {fit === 'background' && !background && <Notice tone="warn">Chọn tệp nền trước khi xử lý.</Notice>}
-      <div className="flex flex-wrap items-end gap-3 border-t pt-4">
+      <div className="flex flex-wrap items-end gap-3 border-t pt-5">
         <Field label="Tên phiên bản (tùy chọn)" className="min-w-48 flex-1"><Input value={label} maxLength={200} onChange={(e) => setLabel(e.target.value)} /></Field>
         <Button variant="primary" icon={Play} loading={run.isPending} disabled={!preset || badSegment || (fit === 'background' && !background)} onClick={() => run.mutate(undefined)}>
           Tạo phiên bản mới
@@ -176,9 +179,9 @@ export function ProcessPanel(props: {
 }
 
 const Group = ({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) => (
-  <section>
+  <section className="border-t pt-5 first:border-t-0 first:pt-0">
     <div className="mb-3 flex min-h-8 items-center justify-between">
-      <h3 className="font-medium">{title}</h3>
+      <h3 className="font-semibold">{title}</h3>
       {action}
     </div>
     {children}

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react'
 import { toast } from 'sonner'
 import { api, ApiError } from '@/lib/api'
 import { formatDateTime } from '@/lib/time'
-import type { AccountList, Health, SettingsResponse, Task } from '@/types'
+import type { AccountList, Dashboard, Health, SettingsResponse, Task } from '@/types'
 
 export function showError(error: unknown) {
   if (error instanceof ApiError) toast.error(error.message, { description: error.hint || undefined, duration: 8000 })
@@ -39,6 +39,9 @@ export function useZone() {
 
 export const useHealth = () =>
   useQuery({ queryKey: ['health'], queryFn: () => api.get<Health>('/health'), refetchInterval: 10_000 })
+
+export const useDashboard = () =>
+  useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/dashboard'), refetchInterval: 10_000 })
 
 export const useAccounts = () =>
   useQuery({ queryKey: ['accounts'], queryFn: () => api.get<AccountList>('/accounts/facebook') })
@@ -75,4 +78,18 @@ export function useHotkey(key: string, handler: (event: KeyboardEvent) => void, 
     window.addEventListener('keydown', listener)
     return () => window.removeEventListener('keydown', listener)
   })
+}
+
+/** State kept in localStorage, for layout preferences only. */
+export function useStored<T extends string | number | boolean>(key: string, initial: T) {
+  const [value, setValue] = useState<T>(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(key) ?? 'null') as unknown
+      return typeof saved === typeof initial ? (saved as T) : initial
+    } catch {
+      return initial
+    }
+  })
+  useEffect(() => localStorage.setItem(key, JSON.stringify(value)), [key, value])
+  return [value, setValue] as const
 }

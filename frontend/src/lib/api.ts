@@ -86,6 +86,7 @@ export interface GenerateBody {
   system: string
   temperature: number
   json_output: boolean
+  history?: { role: 'user' | 'assistant'; content: string }[]
   video_id: number | null
   template_id: number | null
 }

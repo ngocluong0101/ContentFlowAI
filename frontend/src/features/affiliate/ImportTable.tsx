@@ -64,21 +64,21 @@ export function ImportTable({ target, onClose }: { target: ImportTarget; onClose
         <div className="space-y-3">
           <p>Đã thêm {result.created ?? result.added} dòng, cập nhật {result.updated}, bỏ qua {result.skipped_count}.</p>
           {Boolean(result.unmatched_products) && <Notice>{result.unmatched_products} dòng chưa khớp với sản phẩm nào trong thư viện. Số liệu vẫn được tính vào tổng.</Notice>}
-          {result.skipped.length > 0 && <ul className="max-h-60 overflow-y-auto rounded-md border text-xs">{result.skipped.map((s) => <li key={s.row} className="border-b px-3 py-1.5 last:border-0">Dòng {s.row}: {s.reason}</li>)}</ul>}
+          {result.skipped.length > 0 && <ul className="max-h-60 overflow-y-auto rounded-lg border text-xs">{result.skipped.map((s) => <li key={s.row} className="border-b px-3 py-1.5 last:border-0">Dòng {s.row}: {s.reason}</li>)}</ul>}
         </div>
       ) : !preview ? (
-        <div className="rounded-lg border border-dashed border-muted/40 p-10 text-center">
+        <div className="rounded-xl border border-dashed border-line-strong bg-canvas/50 p-10 text-center">
           <FileSpreadsheet size={26} strokeWidth={1.5} className="mx-auto mb-3 text-muted" />
           <Button variant="primary" loading={read.isPending} onClick={() => input.current?.click()}>Chọn tệp</Button>
-          {target !== 'products' && <p className="mx-auto mt-4 max-w-md text-xs leading-relaxed text-muted">Dùng tệp báo cáo bạn tự tải từ trang Affiliate chính thức. Ứng dụng không đăng nhập hay lấy dữ liệu thay bạn.</p>}
+          {target !== 'products' && <p className="mx-auto mt-4 max-w-md text-support leading-relaxed text-muted">Dùng tệp báo cáo bạn tự tải từ trang Affiliate chính thức. Ứng dụng không đăng nhập hay lấy dữ liệu thay bạn.</p>}
         </div>
       ) : (
         <div className="space-y-5">
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Mạng Affiliate"><Select value={network} onChange={(e) => setNetwork(e.target.value)} options={Object.entries(meta?.networks ?? {})} /></Field>
+            <Field label="Nền tảng Affiliate"><Select value={network} onChange={(e) => setNetwork(e.target.value)} options={Object.entries(meta?.networks ?? {})} /></Field>
           </div>
           <fieldset>
-            <legend className="mb-3 font-medium">Cột nào chứa thông tin gì?</legend>
+            <legend className="mb-3 font-semibold">Cột nào chứa thông tin gì?</legend>
             <div className="grid gap-3 sm:grid-cols-2">
               {Object.entries(fields).map(([field, label]) => (
                 <Field key={field} label={`${label}${required.includes(field) ? ' (bắt buộc)' : ''}`}>
@@ -89,7 +89,7 @@ export function ImportTable({ target, onClose }: { target: ImportTarget; onClose
           </fieldset>
           {missing.length > 0 && <Notice tone="warn">Chọn cột cho: {missing.map((f) => fields[f]).join(', ')}</Notice>}
           {target === 'products' && <Checkbox label="Cập nhật sản phẩm đã có" hint="Khớp theo mã sản phẩm hoặc Affiliate Link. Ô trống trong tệp không xóa dữ liệu cũ. Bỏ chọn thì dòng trùng được bỏ qua." checked={update} onChange={setUpdate} />}
-          <div className="overflow-x-auto rounded-md border">
+          <div className="overflow-x-auto rounded-lg border">
             <table className="text-xs"><thead className="border-b"><tr>{preview.headers.map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 text-left font-medium">{h}</th>)}</tr></thead>
               <tbody className="divide-y">{preview.sample.map((row, i) => <tr key={i}>{preview.headers.map((h) => <td key={h} className="max-w-52 truncate px-3 py-1.5 text-muted">{row[h]}</td>)}</tr>)}</tbody></table>
           </div>

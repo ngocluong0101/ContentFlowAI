@@ -2,7 +2,8 @@
 import * as P from '@radix-ui/react-progress'
 import * as RTabs from '@radix-ui/react-tabs'
 import { AlertTriangle, ChevronLeft, ChevronRight, CircleAlert, Info, RotateCw, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
+import { Link } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
 import { ApiError } from '@/lib/api'
 import { statusInfo, type Tone } from '@/lib/labels'
@@ -10,31 +11,34 @@ import { cn } from '@/lib/utils'
 
 export function PageHeader({ title, note, actions }: { title: string; note?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-5 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-      <div className="min-w-0">
-        <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-        {note && <p className="mt-1 max-w-2xl text-sm text-muted">{note}</p>}
+    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+      <div className="min-w-0 flex-1 basis-72">
+        <h1 className="text-title font-semibold">{title}</h1>
+        {note && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{note}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
 }
 
-export function Panel(props: { title?: string; actions?: ReactNode; className?: string; flush?: boolean; children: ReactNode }) {
+export function Panel(props: { id?: string; title?: string; note?: ReactNode; actions?: ReactNode; className?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <section className={cn('rounded-lg border bg-panel', props.className)}>
+    <section id={props.id} className={cn('scroll-mt-6 rounded-xl border bg-panel shadow-card', props.className)}>
       {props.title && (
-        <div className="flex min-h-12 items-center justify-between gap-3 border-b px-4 py-2">
-          <h2 className="text-sm font-semibold">{props.title}</h2>
+        <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-5 py-2.5">
+          <div className="min-w-0">
+            <h2 className="text-base font-semibold tracking-[-0.01em]">{props.title}</h2>
+            {props.note && <p className="mt-0.5 text-support text-muted">{props.note}</p>}
+          </div>
           {props.actions}
         </div>
       )}
-      <div className={cn(!props.flush && 'p-4')}>{props.children}</div>
+      <div className={cn(!props.flush && 'p-5')}>{props.children}</div>
     </section>
   )
 }
 
-const tones: Record<Tone, string> = {
+export const tones: Record<Tone, string> = {
   neutral: 'text-muted',
   accent: 'text-accent-soft',
   good: 'text-good',
@@ -43,21 +47,79 @@ const tones: Record<Tone, string> = {
   info: 'text-info',
 }
 
-export function StatusBadge({ status, className }: { status: string; className?: string }) {
-  const { label, tone, icon: Icon } = statusInfo(status)
+const tints: Record<Tone, string> = {
+  neutral: 'bg-raised text-muted',
+  accent: 'bg-accent/15 text-accent-soft',
+  good: 'bg-good/10 text-good',
+  warn: 'bg-warn/10 text-warn',
+  bad: 'bg-bad/10 text-bad',
+  info: 'bg-info/10 text-info',
+}
+
+export function Badge({ tone = 'neutral', icon: Icon, className, children }: { tone?: Tone; icon?: LucideIcon; className?: string; children: ReactNode }) {
   return (
-    <span className={cn('inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium', tones[tone], className)}>
-      <Icon size={13} className={cn(status === 'uploading' || status === 'running' ? 'animate-pulse' : '')} />
-      {label}
+    <span className={cn('inline-flex h-[22px] shrink-0 items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium', tints[tone], className)}>
+      {Icon && <Icon size={12} strokeWidth={2.25} />}
+      {children}
     </span>
   )
 }
+
+/** Icon and words carry the state; colour only repeats it. */
+export function StatusBadge({ status, className }: { status: string; className?: string }) {
+  const { label, tone, icon: Icon } = statusInfo(status)
+  const moving = ['processing', 'running', 'posting'].includes(status) ? 'animate-spin' : status === 'uploading' ? 'animate-pulse' : ''
+  return (
+    <span className={cn('inline-flex h-[22px] max-w-full items-center gap-1 whitespace-nowrap rounded-md px-1.5 text-xs font-medium', tints[tone], className)}>
+      <Icon size={12} strokeWidth={2.25} className={cn('shrink-0', moving)} />
+      <span className="truncate">{label}</span>
+    </span>
+  )
+}
+
+export function Metric(props: { label: string; value: ReactNode; icon: LucideIcon; tone?: Tone; note?: ReactNode; to?: string; loading?: boolean; className?: string }) {
+  const { icon: Icon, tone = 'neutral' } = props
+  const body = (
+    <>
+      <span className="flex items-center gap-2.5">
+        <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', tints[tone])}>
+          <Icon size={15} />
+        </span>
+        <span className="min-w-0 truncate text-support font-medium text-muted">{props.label}</span>
+      </span>
+      <span className="mt-3 block truncate text-metric font-semibold tabular-nums">{props.loading ? <Skeleton className="h-9 w-14" /> : props.value}</span>
+      {props.note && <span className="mt-1 block text-xs leading-relaxed text-muted">{props.note}</span>}
+    </>
+  )
+  const box = cn('block min-w-0 rounded-xl border bg-panel p-4 shadow-card', props.className)
+  return props.to ? (
+    <Link to={props.to} className={cn(box, 'transition-colors hover:border-line-strong hover:bg-raised/60')}>
+      {body}
+    </Link>
+  ) : (
+    <div className={box}>{body}</div>
+  )
+}
+
+/** Unknown images fall back to the first letter. */
+export function Avatar({ name, src, className }: { name: string; src?: string; className?: string }) {
+  const [broken, setBroken] = useState(false)
+  return (
+    <span aria-hidden className={cn('flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full bg-accent/15 text-sm font-semibold text-accent-soft', className)}>
+      {src && !broken ? <img src={src} alt="" referrerPolicy="no-referrer" className="h-full w-full object-cover" onError={() => setBroken(true)} /> : name.slice(0, 1).toUpperCase()}
+    </span>
+  )
+}
+
+export const Kbd = ({ children }: { children: ReactNode }) => (
+  <kbd className="inline-flex h-5 min-w-5 items-center justify-center rounded border border-line-strong bg-raised px-1.5 font-sans text-micro font-medium text-muted">{children}</kbd>
+)
 
 export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'warn' | 'bad'; title?: string; children?: ReactNode }) {
   const Icon = { info: Info, warn: AlertTriangle, bad: CircleAlert }[tone]
   const color = { info: 'border-info/30 bg-info/5', warn: 'border-warn/30 bg-warn/5', bad: 'border-bad/30 bg-bad/5' }[tone]
   return (
-    <div role={tone === 'bad' ? 'alert' : undefined} className={cn('flex gap-3 rounded-md border px-3.5 py-3 text-sm', color)}>
+    <div role={tone === 'bad' ? 'alert' : undefined} className={cn('flex gap-3 rounded-lg border px-3.5 py-3 text-support', color)}>
       <Icon size={16} className={cn('mt-0.5 shrink-0', tones[tone])} />
       <div className="min-w-0 flex-1 space-y-1 leading-relaxed [overflow-wrap:anywhere]">
         {title && <p className="font-medium">{title}</p>}
@@ -69,9 +131,11 @@ export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'wa
 
 export function EmptyState(props: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-14 text-center">
-      <props.icon size={28} strokeWidth={1.5} className="mb-1 text-muted" />
-      <p className="font-medium">{props.title}</p>
+    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
+      <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl border bg-raised/60 text-muted">
+        <props.icon size={22} strokeWidth={1.6} />
+      </span>
+      <p className="text-base font-medium">{props.title}</p>
       {props.children && <div className="max-w-md text-sm leading-relaxed text-muted">{props.children}</div>}
       {props.action && <div className="mt-3 flex flex-wrap justify-center gap-2">{props.action}</div>}
     </div>
@@ -98,7 +162,7 @@ export function ErrorState({ error, onRetry }: { error: unknown; onRetry?: () =>
 }
 
 export const Skeleton = ({ className }: { className?: string }) => (
-  <div aria-hidden className={cn('animate-pulse rounded-md bg-raised', className)} />
+  <span aria-hidden className={cn('skeleton block rounded-lg', className)} />
 )
 
 export const RowsSkeleton = ({ rows = 5 }: { rows?: number }) => (
@@ -112,9 +176,9 @@ export const RowsSkeleton = ({ rows = 5 }: { rows?: number }) => (
 export function Progress({ value, label }: { value: number; label: string }) {
   const percent = Math.round(value * 100)
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-2.5">
       <P.Root value={percent} aria-label={label} className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-raised">
-        <P.Indicator className="h-full rounded-full bg-accent transition-[width] duration-500" style={{ width: `${percent}%` }} />
+        <P.Indicator className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${percent}%` }} />
       </P.Root>
       <span className="w-9 text-right text-xs tabular-nums text-muted">{percent}%</span>
     </div>
@@ -130,16 +194,16 @@ export function Tabs(props: {
 }) {
   return (
     <RTabs.Root value={props.value} onValueChange={props.onChange} className={cn('flex min-h-0 flex-col', props.className)}>
-      <RTabs.List className="flex shrink-0 gap-1 overflow-x-auto border-b px-2">
+      <RTabs.List className="relative flex shrink-0 gap-1 overflow-x-auto border-b px-3 [scrollbar-width:none]">
         {props.tabs.map((tab) => (
           <RTabs.Trigger
             key={tab.id}
             value={tab.id}
-            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-2.5 text-sm text-muted transition-colors hover:text-ink data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-ink"
+            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-3 text-sm text-muted transition-colors hover:text-ink data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-ink"
           >
             {tab.label}
             {tab.badge != null && tab.badge !== 0 && (
-              <span className="rounded bg-raised px-1.5 text-xs tabular-nums text-muted">{tab.badge}</span>
+              <span className="rounded-md bg-raised px-1.5 text-xs font-medium tabular-nums text-muted">{tab.badge}</span>
             )}
           </RTabs.Trigger>
         ))}
@@ -171,15 +235,15 @@ export function Pager(props: { page: number; pageSize: number; total: number; on
 }
 
 export const Th = ({ children, right }: { children?: ReactNode; right?: boolean }) => (
-  <th className={cn('whitespace-nowrap px-4 py-2.5 text-xs font-medium text-muted', right ? 'text-right' : 'text-left')}>{children}</th>
+  <th className={cn('whitespace-nowrap px-4 py-2.5 text-xs font-medium text-muted first:pl-5 last:pr-5', right ? 'text-right' : 'text-left')}>{children}</th>
 )
 export const Td = ({ children, right, className }: { children?: ReactNode; right?: boolean; className?: string }) => (
-  <td className={cn('px-4 py-2.5 align-top', right && 'text-right tabular-nums', className)}>{children}</td>
+  <td className={cn('px-4 py-3 align-middle first:pl-5 last:pr-5', right && 'text-right tabular-nums', className)}>{children}</td>
 )
 export const Table = ({ head, children }: { head: ReactNode; children: ReactNode }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="border-b">
+      <thead className="border-b bg-canvas/50">
         <tr>{head}</tr>
       </thead>
       <tbody className="divide-y">{children}</tbody>

@@ -35,7 +35,7 @@ export function SubtitlePanel(props: {
   const setStyle = (change: Partial<SubtitleStyle>) => onChange(segments, { ...style, ...change })
 
   return (
-    <div className="space-y-5 p-4">
+    <div className="space-y-5 p-5">
       <div className="flex flex-wrap items-end gap-2">
         {whisper?.ready ? (
           <>
@@ -53,13 +53,14 @@ export function SubtitlePanel(props: {
         </Notice>
       )}
       {segments.length ? (
-        <ul className="max-h-80 space-y-2 overflow-y-auto pr-1">
+        <ul className="relative max-h-96 space-y-2 overflow-y-auto pr-1">
           {segments.map((segment, index) => (
-            <li key={index} className="flex items-start gap-2">
+            <li key={index} className="flex flex-wrap items-center gap-2 rounded-lg border bg-canvas/40 p-2.5">
               <ClockInput label={`Bắt đầu dòng ${index + 1}`} value={segment.start} onChange={(start) => set(index, { start })} />
+              <span className="text-support text-muted">đến</span>
               <ClockInput label={`Kết thúc dòng ${index + 1}`} value={segment.end} bad={segment.end <= segment.start} onChange={(end) => set(index, { end })} />
-              <Textarea aria-label={`Nội dung dòng ${index + 1}`} rows={1} maxLength={1000} className="min-h-9 flex-1" value={segment.text} onChange={(e) => set(index, { text: e.target.value })} onFocus={() => props.player.current && props.player.current.paused && (props.player.current.currentTime = segment.start + 0.01)} />
-              <IconButton label="Xóa dòng" icon={Trash2} onClick={() => onChange(segments.filter((_, i) => i !== index), style)} />
+              <Textarea aria-label={`Nội dung dòng ${index + 1}`} rows={2} maxLength={1000} className="order-last w-full" value={segment.text} onChange={(e) => set(index, { text: e.target.value })} onFocus={() => props.player.current && props.player.current.paused && (props.player.current.currentTime = segment.start + 0.01)} />
+              <IconButton label="Xóa dòng" className="ml-auto" icon={Trash2} onClick={() => onChange(segments.filter((_, i) => i !== index), style)} />
             </li>
           ))}
         </ul>
@@ -67,7 +68,7 @@ export function SubtitlePanel(props: {
         <EmptyState icon={Captions} title="Chưa có phụ đề">Dừng video ở thời điểm cần chữ rồi thêm dòng, hoặc nhập tệp SRT.</EmptyState>
       )}
       <Button size="sm" icon={Plus} onClick={add}>Thêm dòng tại vị trí phát</Button>
-      <fieldset className="grid grid-cols-2 gap-3 border-t pt-4 sm:grid-cols-4">
+      <fieldset className="grid grid-cols-2 gap-3 border-t pt-5">
         <legend className="sr-only">Kiểu chữ</legend>
         <Field label="Phông chữ" hint="Phải có trên máy"><Input value={style.font} maxLength={80} onChange={(e) => setStyle({ font: e.target.value })} /></Field>
         <Field label="Cỡ chữ"><Input type="number" min={10} max={300} value={style.size} onChange={(e) => setStyle({ size: Number(e.target.value) })} /></Field>

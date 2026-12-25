@@ -3,10 +3,11 @@ import { useQuery } from '@tanstack/react-query'
 import { ArrowRight, Ban, CalendarClock, Clapperboard, Copy, ExternalLink, Play, RotateCw, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { VideoThumb } from '@/components/VideoThumb'
 import { Button } from '@/components/ui/button'
-import { EmptyState, Notice, Progress, RowsSkeleton, StatusBadge } from '@/components/ui/display'
+import { Avatar, EmptyState, Notice, Progress, RowsSkeleton, StatusBadge } from '@/components/ui/display'
 import { Checkbox, Field, Input, Select } from '@/components/ui/form'
-import { Dialog, useConfirm } from '@/components/ui/overlay'
+import { Dialog, Drawer, useConfirm } from '@/components/ui/overlay'
 import { useAccounts, useAction, useHealth, useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { addMinutes, formatDateTime, nextSlots, toWall, wallToIso } from '@/lib/time'
@@ -19,14 +20,14 @@ export function PostPreviews({ content, accountIds }: { content: Content; accoun
   return (
     <div className="space-y-3">
       {shown.map((preview) => (
-        <article key={preview.account_id ?? 0} className="rounded-md border bg-canvas p-4">
-          <p className="mb-2 text-xs text-muted">{preview.page_name || 'Chưa chọn Page'}</p>
+        <article key={preview.account_id ?? 0} className="rounded-xl border bg-canvas p-4">
+          <p className="mb-3 flex items-center gap-2 text-support font-medium">{preview.page_name ? <><Avatar name={preview.page_name} className="h-7 w-7 text-xs" />{preview.page_name}</> : <span className="text-muted">Chưa chọn Page</span>}</p>
           {preview.title && <p className="mb-1 font-semibold">{preview.title}</p>}
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{preview.text || <span className="text-muted">Chưa có nội dung</span>}</p>
         </article>
       ))}
       {content.comment_preview && (
-        <article className="rounded-md border border-dashed bg-canvas p-4">
+        <article className="rounded-xl border border-dashed border-line-strong bg-canvas p-4">
           <p className="mb-2 text-xs text-muted">Bình luận Affiliate, gửi một lần sau khi đăng</p>
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{content.comment_preview}</p>
         </article>
@@ -50,7 +51,7 @@ function PageChoice({ content, chosen, onChange }: { content: Content; chosen: n
   const accounts = useAccounts().data?.items ?? []
   return (
     <fieldset className="space-y-2">
-      <legend className="mb-2 text-xs font-medium text-muted">Page</legend>
+      <legend className="mb-2 text-support font-medium text-muted">Page</legend>
       {content.target_account_ids.map((id) => {
         const account = accounts.find((a) => a.id === id)
         return (
@@ -170,12 +171,12 @@ interface BulkRow {
 }
 
 /** Two steps: choose content and spacing, then review the whole queue before confirming. */
-export function BulkScheduleDialog({ onClose }: { onClose: () => void }) {
+export function BulkScheduleDialog({ start: wanted, onClose }: { start?: string; onClose: () => void }) {
   const { zone, at } = useZone()
   const accounts = useAccounts().data?.items.filter((a) => a.status !== 'disconnected') ?? []
   const approved = useQuery({ queryKey: ['content', 'approved'], queryFn: () => api.get<Paged<ContentRow>>('/content', { status: 'approved', page_size: 100 }) }).data?.items
   const [chosen, setChosen] = useState<number[]>([])
-  const [start, setStart] = useState(() => addMinutes(toWall(new Date(), zone), 60))
+  const [start, setStart] = useState(() => wanted ?? addMinutes(toWall(new Date(), zone), 60))
   const [gap, setGap] = useState(240)
   const [rows, setRows] = useState<BulkRow[] | null>(null)
   const pageName = (id: number) => accounts.find((a) => a.id === id)?.name ?? `Page ${id}`
@@ -206,7 +207,7 @@ export function BulkScheduleDialog({ onClose }: { onClose: () => void }) {
       }
     >
       {rows ? (
-        <ul className="divide-y rounded-md border">
+        <ul className="divide-y rounded-lg border">
           {rows.map((row, index) => (
             <li key={`${row.content_id}-${row.account_id}`} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
               <span className="w-6 text-right tabular-nums text-muted">{index + 1}</span>
@@ -257,7 +258,7 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
   const [wall, setWall] = useState<string | null>(null)
   const act = useAction(({ path, body }: { path: string; body?: unknown }) => api.post(`/jobs/${jobId}/${path}`, body ?? {}), { success: 'Đã cập nhật.', refresh: REFRESH, onDone: () => setWall(null) })
   const job = data?.job
-  if (!job) return <Dialog open onClose={onClose} title="Chi tiết bài">{error ? <Notice tone="bad">{error.message}</Notice> : <RowsSkeleton rows={3} />}</Dialog>
+  if (!job) return <Drawer open onClose={onClose} title="Chi tiết bài">{error ? <Notice tone="bad">{error.message}</Notice> : <RowsSkeleton rows={3} />}</Drawer>
 
   const inFlight = ['uploading', 'platform_processing'].includes(job.status)
   const movable = !inFlight && job.status !== 'published'
@@ -271,9 +272,10 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
     if (ok) act.mutate({ path: 'comment/retry', body: { checked: unsure } })
   }
   return (
-    <Dialog open onClose={onClose} size="lg" title={job.title || 'Bài chưa có tiêu đề'} description={job.page_name}>
+    <Drawer open onClose={onClose} title={job.title || 'Bài chưa có tiêu đề'} description={job.page_name}>
       <div className="space-y-5">
-        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <VideoThumb id={job.video_id} fit="cover" className="h-16 w-12 rounded-lg" />
           <StatusBadge status={job.status} />
           <span>{job.published_at ? `Đăng lúc ${at(job.published_at)}` : job.scheduled_at ? `Hẹn ${at(job.scheduled_at)}` : 'Chưa có giờ'}</span>
           {job.next_attempt_at && job.status === 'scheduled' && job.attempts > 0 && <span className="text-muted">Thử lại lúc {at(job.next_attempt_at)}</span>}
@@ -290,14 +292,14 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
           {!['published', 'cancelled', 'platform_processing'].includes(job.status) && <Button variant="danger" icon={Ban} disabled={job.cancel_requested} onClick={() => void cancel()}>Hủy bài</Button>}
         </div>
         {wall !== null && (
-          <div className="flex flex-wrap items-start gap-3 rounded-md border p-4">
+          <div className="flex flex-wrap items-start gap-3 rounded-lg border bg-canvas/50 p-4">
             <TimeField value={wall} onChange={setWall} />
             <Button variant="primary" className="mt-6" disabled={!wall} loading={act.isPending} onClick={() => act.mutate({ path: 'reschedule', body: { scheduled_at: wallToIso(wall, zone) } })}>Lưu giờ mới</Button>
           </div>
         )}
         {job.comment_status && (
           <section className="space-y-2 border-t pt-4">
-            <div className="flex items-center justify-between"><h3 className="font-medium">Bình luận Affiliate</h3><StatusBadge status={job.comment_status} /></div>
+            <div className="flex items-center justify-between"><h3 className="font-semibold">Bình luận Affiliate</h3><StatusBadge status={job.comment_status} /></div>
             {job.comment_error && <p className="text-muted">{job.comment_error}</p>}
             {['failed', 'unknown'].includes(job.comment_status) && (
               <div className="flex gap-2">
@@ -308,7 +310,7 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
           </section>
         )}
         <section className="border-t pt-4">
-          <h3 className="mb-2 font-medium">Các lần gửi</h3>
+          <h3 className="mb-2 font-semibold">Các lần gửi</h3>
           {data.attempts.length ? (
             <ul className="divide-y">
               {data.attempts.map((attempt) => (
@@ -316,7 +318,7 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
                   <div className="flex flex-wrap justify-between gap-2"><span>Lần {attempt.number}, {at(attempt.created_at)}</span><StatusBadge status={attempt.outcome || 'running'} /></div>
                   {attempt.error && <p className="mt-1 text-muted [overflow-wrap:anywhere]">{attempt.error}</p>}
                   {attempt.responses.length > 0 && (
-                    <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Phản hồi từ Facebook</summary><pre className="mt-2 max-h-60 overflow-auto rounded bg-canvas p-3">{JSON.stringify(attempt.responses, null, 2)}</pre></details>
+                    <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Phản hồi từ Facebook</summary><pre className="mt-2 max-h-60 overflow-auto rounded-lg border bg-canvas p-3">{JSON.stringify(attempt.responses, null, 2)}</pre></details>
                   )}
                 </li>
               ))}
@@ -324,7 +326,7 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
           ) : <p className="text-muted">Chưa gửi lần nào.</p>}
         </section>
       </div>
-    </Dialog>
+    </Drawer>
   )
 }
 

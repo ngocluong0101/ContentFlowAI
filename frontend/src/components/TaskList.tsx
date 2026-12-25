@@ -17,7 +17,7 @@ export function TaskList({ tasks }: { tasks: Task[] | undefined }) {
       {tasks.map((task) => {
         const active = task.status === 'queued' || task.status === 'running'
         return (
-          <li key={task.id} className="flex items-center gap-3 px-4 py-3">
+          <li key={task.id} className="flex items-center gap-3 px-5 py-3.5">
             <div className="min-w-0 flex-1 space-y-1">
               <div className="flex flex-wrap items-center justify-between gap-x-3">
                 <span className="font-medium">{TASK_KINDS[task.kind] ?? task.kind}</span>

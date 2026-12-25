@@ -1,199 +1,221 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, CalendarClock, CircleCheck, CircleDashed, Link2, TriangleAlert, Upload } from 'lucide-react'
+import {
+  Archive,
+  ArrowRight,
+  CalendarClock,
+  CalendarPlus,
+  Captions,
+  ChartNoAxesColumn,
+  CircleAlert,
+  CircleCheck,
+  CircleX,
+  Cog,
+  Eye,
+  FilePenLine,
+  Film,
+  LoaderCircle,
+  MoreHorizontal,
+  Package,
+  PlugZap,
+  Send,
+  TriangleAlert,
+  Upload,
+  type LucideIcon,
+} from 'lucide-react'
 import type { ReactNode } from 'react'
-import { Link } from 'react-router-dom'
-import { Button } from '@/components/ui/button'
-import { EmptyState, ErrorState, PageHeader, Panel, RowsSkeleton, Skeleton, StatusBadge } from '@/components/ui/display'
-import { useHealth, useZone } from '@/hooks/data'
+import { Link, useNavigate } from 'react-router-dom'
+import { SystemHealth } from '@/components/SystemHealth'
+import { VideoThumb } from '@/components/VideoThumb'
+import { Button, IconButton } from '@/components/ui/button'
+import { EmptyState, ErrorState, Metric, PageHeader, Panel, RowsSkeleton, StatusBadge } from '@/components/ui/display'
+import { ActionMenu } from '@/components/ui/overlay'
+import { Onboarding } from '@/features/dashboard/Onboarding'
+import { Pipeline } from '@/features/dashboard/Pipeline'
+import { useJobActions } from '@/features/jobs/useJobActions'
+import { useQuick } from '@/features/quick/QuickActions'
+import { useDashboard, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
-import { formatBytes, formatNumber } from '@/lib/format'
+import { formatNumber } from '@/lib/format'
+import type { Tone } from '@/lib/labels'
 import { fromNow } from '@/lib/time'
 import { cn } from '@/lib/utils'
-import type { AnalyticsRow, Dashboard, ModelList } from '@/types'
+import type { AnalyticsData, Dashboard, Facets, LogItem } from '@/types'
 
 export default function DashboardPage() {
-  const { data, error, refetch } = useQuery({
-    queryKey: ['dashboard'],
-    queryFn: () => api.get<Dashboard>('/dashboard'),
-    refetchInterval: 10_000,
-  })
-  const { at } = useZone()
-  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
+  const { data, error, refetch } = useDashboard()
+  const facets = useQuery({ queryKey: ['facets'], queryFn: () => api.get<Facets>('/videos/facets'), refetchInterval: 15_000 }).data
+  const { zone } = useZone()
+  const quick = useQuick()
+  if (error && !data) return <ErrorState error={error} onRetry={() => void refetch()} />
 
-  const stats: [string, number | undefined, string, boolean?][] = [
-    ['Video trong thư viện', data?.videos, '/library'],
-    ['Đang xử lý', data?.processing, '/library?status=processing'],
-    ['Chờ duyệt', data?.awaiting_approval, '/library?status=awaiting_approval'],
-    ['Đã lên lịch', data?.scheduled, '/queue?status=scheduled'],
-    ['Đã đăng', data?.published, '/history'],
-    ['Thất bại', data?.failed, '/queue?status=failed', true],
-    ['Cần bạn quyết định', data?.attention, '/queue?status=needs_review,missed', true],
+  // Colour appears only where a number asks for action.
+  const stats: [string, number | undefined, string, LucideIcon, Tone][] = [
+    ['Tổng video', data?.videos, '/library', Film, 'accent'],
+    ['Đang xử lý', data?.processing, '/library?status=processing', LoaderCircle, data?.processing ? 'info' : 'neutral'],
+    ['Chờ duyệt', data?.awaiting_approval, '/library?status=awaiting_approval', Eye, data?.awaiting_approval ? 'warn' : 'neutral'],
+    ['Đã lên lịch', data?.scheduled, '/queue?status=scheduled', CalendarClock, data?.scheduled ? 'accent' : 'neutral'],
+    ['Đã xuất bản', data?.published, '/history', CircleCheck, data?.published ? 'good' : 'neutral'],
+    ['Thất bại', data?.failed, '/queue?status=failed', CircleX, data?.failed ? 'bad' : 'neutral'],
+    ['Cần xử lý', data?.attention, '/queue?status=needs_review,missed', TriangleAlert, data?.attention ? 'warn' : 'neutral'],
   ]
+  const actions: [string, LucideIcon, string | (() => void)][] = [
+    ['Nhập video', Upload, '/library?import=1'],
+    ['Viết caption', FilePenLine, () => quick.openStudio('Viết caption', 'prompt')],
+    ['Tạo phụ đề', Captions, () => quick.openStudio('Tạo phụ đề', 'subtitles')],
+    ['Tạo lịch đăng', CalendarPlus, () => quick.schedule()],
+    ['Thêm sản phẩm Affiliate', Package, '/affiliate?new=1'],
+    ['Kết nối Facebook Page', PlugZap, '/accounts?connect=1'],
+  ]
+  const today = new Intl.DateTimeFormat('vi-VN', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
   return (
     <>
       <PageHeader
         title="Tổng quan"
+        note={<span className="inline-block first-letter:uppercase">{today}</span>}
         actions={
-          <Button asChild variant="primary">
-            <Link to="/library?import=1">
-              <Upload size={15} /> Nhập video
-            </Link>
-          </Button>
+          <>
+            <Button asChild><Link to="/library?import=1"><Upload size={15} /> Nhập video</Link></Button>
+            <Button icon={FilePenLine} onClick={() => quick.openStudio('Tạo nội dung', 'content')}>Tạo nội dung</Button>
+            <Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>
+          </>
         }
       />
-      <dl className="mb-5 grid grid-cols-2 overflow-hidden rounded-lg border bg-line [gap:1px] sm:grid-cols-4 xl:grid-cols-7">
-        {stats.map(([label, value, to, alert]) => (
-          <Link key={label} to={to} className="flex flex-col justify-between gap-2 bg-panel p-4 transition-colors last:col-span-2 last:sm:col-span-1 hover:bg-raised">
-            <dt className="text-xs text-muted">{label}</dt>
-            <dd className={cn('text-2xl font-semibold tabular-nums', alert && value ? 'text-warn' : '')}>
-              {value === undefined ? <Skeleton className="h-8 w-12" /> : formatNumber(value)}
-            </dd>
-          </Link>
+      {data && facets && <Onboarding data={data} statuses={facets.statuses} />}
+      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-12 2xl:grid-cols-7">
+        {stats.map(([label, value, to, icon, tone], index) => (
+          <Metric key={label} label={label} value={formatNumber(value)} loading={value === undefined} to={to} icon={icon} tone={tone} className={cn('last:col-span-2 2xl:col-span-1 2xl:last:col-span-1', index < 4 ? 'md:col-span-3' : 'md:col-span-4 md:last:col-span-4')} />
         ))}
-      </dl>
-      <div className="grid gap-5 xl:grid-cols-[1.6fr_1fr]">
-        <div className="space-y-5">
-          <Panel title="Sắp đăng" flush actions={<MoreLink to="/calendar">Mở lịch</MoreLink>}>
-            {!data ? (
-              <RowsSkeleton rows={3} />
-            ) : data.upcoming.length ? (
-              <ul className="divide-y">
-                {data.upcoming.map((job) => (
-                  <li key={job.id} className="flex items-center gap-3 px-4 py-3">
-                    <div className="min-w-0 flex-1">
-                      <Link to={`/studio/${job.video_id}`} className="block truncate font-medium hover:underline">
-                        {job.title || 'Chưa có tiêu đề'}
-                      </Link>
-                      <p className="truncate text-xs text-muted">{job.page_name}</p>
-                    </div>
-                    <div className="text-right">
-                      <p className="tabular-nums">{at(job.scheduled_at)}</p>
-                      <p className="text-xs text-muted">{job.scheduled_at && fromNow(job.scheduled_at)}</p>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <EmptyState icon={CalendarClock} title="Chưa có bài nào được lên lịch">
-                Duyệt nội dung trong Studio, sau đó chọn giờ đăng.
-              </EmptyState>
-            )}
+      </div>
+      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-6">
+          <Panel title="Quy trình xuất bản" note="Bấm vào từng bước để xem video" flush>
+            <Pipeline statuses={facets?.statuses} />
           </Panel>
-          <Performance />
+          <Upcoming data={data} />
+          <TopVideos />
+          <Activity items={data?.activity} />
         </div>
-        <div className="space-y-5">
-          <SystemPanel />
-          <Panel title="Hoạt động gần đây" flush actions={<MoreLink to="/logs">Xem nhật ký</MoreLink>}>
-            {data?.activity.length ? (
-              <ul className="divide-y">
-                {data.activity.map((item) => (
-                  <li key={item.id} className="space-y-1 px-4 py-2.5">
-                    <p className="line-clamp-2 [overflow-wrap:anywhere]">{item.message}</p>
-                    <p className="flex justify-between text-xs text-muted">
-                      <StatusBadge status={item.level} />
-                      {fromNow(item.created_at)}
-                    </p>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="px-4 py-6 text-center text-muted">Chưa có hoạt động nào.</p>
-            )}
-          </Panel>
+        <div className="min-w-0 space-y-6">
+        <Panel title="Tác vụ nhanh" flush>
+          <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-line sm:grid-cols-3 xl:grid-cols-2">
+            {actions.map(([label, Icon, target]) => {
+              const body = (
+                <>
+                  <Icon size={17} strokeWidth={1.8} className="shrink-0 text-accent-soft" />
+                  <span className="min-w-0 flex-1 text-support font-medium leading-snug">{label}</span>
+                </>
+              )
+              const style = 'flex h-full min-h-14 w-full items-center gap-3 bg-panel px-4 py-3 text-left transition-colors hover:bg-raised'
+              return <li key={label}>{typeof target === 'string' ? <Link to={target} className={style}>{body}</Link> : <button type="button" onClick={target} className={style}>{body}</button>}</li>
+            })}
+          </ul>
+        </Panel>
+        <Panel title="Trạng thái hệ thống" flush className="overflow-hidden"><SystemHealth /></Panel>
         </div>
       </div>
     </>
   )
 }
 
-const MoreLink = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="flex items-center gap-1 text-xs text-muted hover:text-ink">
-    {children} <ArrowRight size={13} />
+const More = ({ to, children }: { to: string; children: ReactNode }) => (
+  <Link to={to} className="flex items-center gap-1 rounded text-support font-medium text-muted transition-colors hover:text-ink">
+    {children} <ArrowRight size={14} />
   </Link>
 )
 
-function Performance() {
-  const { data } = useQuery({
-    queryKey: ['analytics', 'dashboard'],
-    queryFn: () => api.get<{ items: AnalyticsRow[] }>('/analytics'),
-  })
-  const health = useHealth().data
-  const rows = data?.items.filter((row) => row.metrics.views != null) ?? []
-  if (health && !health.facebook.connected)
-    return (
-      <Panel title="Kết nối Facebook">
-        <ol className="list-decimal space-y-2 pl-5 leading-relaxed text-muted marker:text-ink">
-          <li>Tạo ứng dụng trên Meta for Developers và lấy Page Access Token.</li>
-          <li>Dán token vào trang Tài khoản kết nối. Token được cất ngoài cơ sở dữ liệu.</li>
-          <li>Bấm Kiểm tra để xác nhận quyền đăng Reels.</li>
-        </ol>
-        <Button asChild className="mt-4">
-          <Link to="/accounts">
-            <Link2 size={15} /> Kết nối Page
-          </Link>
-        </Button>
-      </Panel>
-    )
+function Upcoming({ data }: { data: Dashboard | undefined }) {
+  const { at } = useZone()
+  const navigate = useNavigate()
+  const quick = useQuick()
+  const { menu } = useJobActions((id) => void navigate(`/queue?status=all&job=${id}`))
   return (
-    <Panel title="Video nhiều lượt xem nhất" flush actions={<MoreLink to="/analytics">Phân tích</MoreLink>}>
-      {rows.length ? (
+    <Panel title="Bài đăng sắp tới" flush actions={<More to="/calendar">Mở lịch</More>}>
+      {!data ? (
+        <RowsSkeleton rows={3} />
+      ) : data.upcoming.length ? (
         <ul className="divide-y">
-          {[...rows]
-            .sort((a, b) => b.metrics.views - a.metrics.views)
-            .slice(0, 5)
-            .map((row) => (
-              <li key={row.history_id} className="flex justify-between gap-4 px-4 py-2.5">
-                <span className="truncate">{row.title || 'Không có tiêu đề'}</span>
-                <span className="tabular-nums text-muted">{formatNumber(row.metrics.views)} lượt xem</span>
-              </li>
-            ))}
+          {data.upcoming.map((job) => (
+            <li key={job.id} className="flex items-center gap-3.5 py-3 pl-5 pr-3">
+              <VideoThumb id={job.video_id} fit="cover" className="h-14 w-10" />
+              <div className="min-w-0 flex-1">
+                <Link to={`/queue?status=all&job=${job.id}`} className="block truncate font-medium hover:underline">{job.title || 'Chưa có tiêu đề'}</Link>
+                <p className="mt-0.5 truncate text-support text-muted">{job.page_name}</p>
+              </div>
+              <StatusBadge status={job.status} className="hidden md:inline-flex" />
+              <div className="w-32 shrink-0 text-right">
+                <p className="text-support font-medium tabular-nums">{at(job.scheduled_at)}</p>
+                <p className="text-xs text-muted">{job.scheduled_at && fromNow(job.scheduled_at)}</p>
+              </div>
+              <ActionMenu trigger={<IconButton label={`Thao tác với ${job.title || 'bài đăng'}`} icon={MoreHorizontal} />} items={menu(job)} />
+            </li>
+          ))}
         </ul>
       ) : (
-        <p className="px-4 py-6 text-center text-muted">Chưa có số liệu từ Facebook.</p>
+        <EmptyState icon={CalendarClock} title="Chưa có bài nào được lên lịch" action={<Button icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>}>
+          Duyệt nội dung trong Studio, sau đó chọn giờ đăng.
+        </EmptyState>
       )}
     </Panel>
   )
 }
 
-function SystemPanel() {
-  const health = useHealth().data
-  const models = useQuery({ queryKey: ['models'], queryFn: () => api.get<ModelList>('/ai/models'), refetchInterval: 60_000 }).data
-  const rows: [string, 'ok' | 'off' | 'problem', string][] = health
-    ? [
-        ['Worker nền', health.worker.ok ? 'ok' : 'problem', health.worker.ok ? 'Đang chạy' : 'Đã dừng'],
-        [
-          'Facebook API',
-          health.facebook.ok ? 'ok' : health.facebook.connected ? 'problem' : 'off',
-          health.facebook.connected ? `${health.facebook.connected} Page, ${health.facebook.graph_api_version}` : 'Chưa kết nối',
-        ],
-        ['FFmpeg', health.ffmpeg.ok ? 'ok' : 'problem', health.ffmpeg.ok ? 'Sẵn sàng' : 'Chưa cài'],
-        ['Ollama', models?.available ? 'ok' : 'off', models?.available ? `${models.models.length} mô hình` : 'Không bắt buộc, chưa chạy'],
-        [
-          'Whisper',
-          health.whisper.ready ? 'ok' : 'off',
-          health.whisper.ready ? `Mô hình ${health.whisper.model}` : 'Không bắt buộc, chưa cài đủ',
-        ],
-        ['Ổ đĩa', 'ok', `Còn ${formatBytes(health.disk.free)}`],
-      ]
-    : []
+function TopVideos() {
+  const { data } = useQuery({ queryKey: ['analytics', 'dashboard'], queryFn: () => api.get<AnalyticsData>('/analytics') })
+  const rows = (data?.items ?? []).filter((r) => r.metrics.views != null).sort((a, b) => b.metrics.views - a.metrics.views).slice(0, 5)
+  const top = rows[0]?.metrics.views || 1
   return (
-    <Panel title="Trạng thái hệ thống" flush>
-      {!health ? (
-        <RowsSkeleton rows={4} />
+    <Panel title="Video nhiều lượt xem nhất" flush actions={<More to="/analytics">Phân tích</More>}>
+      {!data ? (
+        <RowsSkeleton rows={3} />
+      ) : rows.length ? (
+        <ol className="divide-y">
+          {rows.map((row) => (
+            <li key={row.history_id} className="flex items-center gap-3.5 px-5 py-3">
+              <VideoThumb id={row.video_id ?? null} fit="cover" className="h-11 w-8" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <p className="flex justify-between gap-4"><span className="truncate font-medium">{row.title || 'Không có tiêu đề'}</span><span className="shrink-0 tabular-nums">{formatNumber(row.metrics.views)} <span className="text-support text-muted">lượt xem</span></span></p>
+                <span className="block h-1 overflow-hidden rounded-full bg-raised" aria-hidden><span className="block h-full rounded-full bg-accent" style={{ width: `${(row.metrics.views / top) * 100}%` }} /></span>
+              </div>
+            </li>
+          ))}
+        </ol>
       ) : (
-        <ul className="divide-y">
-          {rows.map(([name, state, text]) => {
-            const Icon = { ok: CircleCheck, off: CircleDashed, problem: TriangleAlert }[state]
+        <EmptyState icon={ChartNoAxesColumn} title="Chưa có số liệu từ Facebook">Số liệu xuất hiện sau khi bạn đăng video và bấm Cập nhật số liệu trong trang Phân tích.</EmptyState>
+      )}
+    </Panel>
+  )
+}
+
+const SOURCES: Record<string, LucideIcon> = { publishing: Send, maintenance: Archive }
+
+function Activity({ items }: { items: LogItem[] | undefined }) {
+  return (
+    <Panel title="Hoạt động gần đây" flush actions={<More to="/logs">Nhật ký</More>}>
+      {!items ? (
+        <RowsSkeleton rows={4} />
+      ) : items.length ? (
+        <ol className="px-5 py-4">
+          {items.map((item) => {
+            const problem = item.level === 'error' || item.level === 'warning'
+            const Icon = problem ? CircleAlert : (SOURCES[item.source] ?? Cog)
+            const job = item.details.job_id
             return (
-              <li key={name} className="flex items-center gap-3 px-4 py-2.5">
-                <Icon size={15} className={cn(state === 'ok' ? 'text-good' : state === 'problem' ? 'text-warn' : 'text-muted')} />
-                <span className="flex-1">{name}</span>
-                <span className="truncate text-xs text-muted">{text}</span>
+              <li key={item.id} className="group relative flex gap-3 pb-4 last:pb-0">
+                <span aria-hidden className="absolute bottom-0 left-[13px] top-8 w-px bg-line group-last:hidden" />
+                <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-raised text-muted', item.level === 'error' && 'bg-bad/10 text-bad', item.level === 'warning' && 'bg-warn/10 text-warn')}><Icon size={14} /></span>
+                <div className="min-w-0 flex-1 pt-0.5">
+                  <p className="line-clamp-2 leading-snug [overflow-wrap:anywhere]">
+                    {typeof job === 'number' ? <Link to={`/queue?status=all&job=${job}`} className="hover:underline">{item.message}</Link> : item.message}
+                  </p>
+                  <p className="mt-1 text-xs text-muted">{item.level === 'error' ? 'Lỗi, ' : item.level === 'warning' ? 'Cảnh báo, ' : ''}{fromNow(item.created_at)}</p>
+                </div>
               </li>
             )
           })}
-        </ul>
+        </ol>
+      ) : (
+        <p className="px-5 py-10 text-center text-muted">Chưa có hoạt động nào.</p>
       )}
     </Panel>
   )

@@ -1,4 +1,8 @@
-/** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+/**
+ * Design tokens and base styles. Colours are RGB triplets so Tailwind can apply opacity.
+ *
+ * @author: Ngoc Luong <ngocluongg0101@gmail.com>
+ */
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -6,52 +10,74 @@
 @layer base {
   :root {
     color-scheme: light;
-    --canvas: 244 244 247;
+    --canvas: 244 245 249;
+    --sidebar: 251 251 253;
     --panel: 255 255 255;
-    --raised: 238 239 244;
-    --line: 217 219 228;
-    --ink: 24 26 36;
-    --muted: 92 97 115;
-    --accent: 79 70 229;
+    --raised: 236 238 245;
+    --line: 223 226 236;
+    --line-strong: 196 201 216;
+    --ink: 19 23 34;
+    --muted: 81 90 110;
+    --faint: 107 116 136;
+    --accent: 86 82 219;
+    --accent-hover: 71 67 199;
     --accent-ink: 255 255 255;
-    --accent-soft: 67 56 202;
-    --good: 4 120 87;
-    --warn: 161 84 8;
-    --bad: 190 24 60;
+    --accent-soft: 74 70 201;
+    --good: 4 115 82;
+    --warn: 143 82 0;
+    --bad: 190 36 56;
     --info: 3 105 161;
-    --chart: 79 70 229;
+    --shadow-card: 0 1px 2px rgb(19 23 34 / 0.05);
+    --shadow-pop: 0 16px 40px -12px rgb(19 23 34 / 0.22), 0 2px 6px rgb(19 23 34 / 0.06);
   }
   .dark {
     color-scheme: dark;
-    --canvas: 13 15 22;
-    --panel: 20 23 33;
-    --raised: 31 35 48;
-    --line: 45 50 67;
-    --ink: 232 234 242;
-    --muted: 153 159 180;
-    --accent: 99 91 245;
-    --accent-ink: 255 255 255;
-    --accent-soft: 165 160 255;
-    --good: 74 200 150;
-    --warn: 240 180 80;
-    --bad: 250 120 140;
-    --info: 110 185 245;
-    --chart: 129 121 250;
+    --canvas: 11 13 18;
+    --sidebar: 16 19 26;
+    --panel: 19 23 34;
+    --raised: 26 31 45;
+    --line: 37 43 56;
+    --line-strong: 58 66 85;
+    --ink: 241 243 249;
+    --muted: 160 168 186;
+    --faint: 104 116 135;
+    --accent: 119 117 245;
+    --accent-hover: 141 139 255;
+    /* White on the primary colour is only 3.7:1; the dark ink reaches 5.2:1. */
+    --accent-ink: 11 13 18;
+    --accent-soft: 165 163 255;
+    --good: 34 201 151;
+    --warn: 245 185 66;
+    --bad: 248 113 113;
+    --info: 56 189 248;
+    --shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.03);
+    --shadow-pop: 0 20px 48px -12px rgb(0 0 0 / 0.7), inset 0 1px 0 rgb(255 255 255 / 0.04);
   }
   * {
     @apply border-line;
+    scrollbar-width: thin;
+    scrollbar-color: rgb(var(--line-strong)) transparent;
+  }
+  /* Monospace fonts on many machines lack Vietnamese letters and break the accents. */
+  pre {
+    font-family: inherit;
   }
   body {
     @apply bg-canvas font-sans text-sm text-ink antialiased;
+    font-feature-settings: 'cv11', 'ss03';
+  }
+  ::selection {
+    background: rgb(var(--accent) / 0.35);
   }
   :focus-visible {
-    @apply outline-none ring-2 ring-accent ring-offset-1 ring-offset-canvas;
+    @apply outline-none ring-2 ring-accent ring-offset-2 ring-offset-canvas;
   }
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
     ::after {
       animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
       transition-duration: 0.01ms !important;
     }
   }
@@ -59,57 +85,132 @@
 
 @layer components {
   .field {
-    @apply w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink transition-colors placeholder:text-muted/70 hover:border-muted/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60;
+    @apply w-full rounded-lg border bg-canvas px-3 py-2 text-sm text-ink transition-colors placeholder:text-faint hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60;
   }
   select.field {
-    @apply pr-8;
+    @apply appearance-none truncate pr-8;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23858fa3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m5 6.5 3 3 3-3'/%3E%3C/svg%3E");
+    background-position: right 0.5rem center;
+    background-repeat: no-repeat;
   }
+  select.field option {
+    @apply bg-panel text-ink;
+  }
+  input[type='range'] {
+    accent-color: rgb(var(--accent));
+  }
+  .skeleton {
+    background: linear-gradient(90deg, rgb(var(--raised)) 40%, rgb(var(--line)) 50%, rgb(var(--raised)) 60%) 0 0 / 200% 100%;
+    @apply animate-shimmer;
+  }
+  /* Two columns when the workbench itself is wide, wherever it is placed. */
+  .workbench {
+    container-type: inline-size;
+  }
+  @container (min-width: 860px) {
+    .workbench-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      align-items: start;
+      gap: 1.5rem;
+    }
+    .workbench-grid > * + * {
+      border-top-width: 0 !important;
+      margin-top: 0 !important;
+      padding-top: 0 !important;
+    }
+  }
+}
+
+/* Shown by index.html until the app mounts. */
+.splash {
+  display: grid;
+  min-height: 100vh;
+  place-content: center;
+  justify-items: center;
+  gap: 1.25rem;
+}
+.splash img {
+  width: 3rem;
+  height: 3rem;
+}
+.splash span {
+  width: 7rem;
+  height: 2px;
+  border-radius: 1px;
 }
 
 /* FullCalendar follows the app theme. */
 .fc {
   --fc-border-color: rgb(var(--line));
   --fc-page-bg-color: transparent;
-  --fc-today-bg-color: rgb(var(--accent) / 0.08);
+  --fc-today-bg-color: rgb(var(--accent) / 0.07);
   --fc-list-event-hover-bg-color: rgb(var(--raised));
-  --fc-neutral-bg-color: rgb(var(--raised));
+  --fc-neutral-bg-color: rgb(var(--raised) / 0.6);
   --fc-now-indicator-color: rgb(var(--bad));
+  --fc-highlight-color: rgb(var(--accent) / 0.12);
+}
+.fc .fc-scrollgrid {
+  @apply overflow-hidden rounded-lg;
 }
 .fc .fc-event {
-  @apply cursor-pointer rounded border-0 px-1 py-0.5 text-xs;
-}
-.fc .fc-daygrid-event-harness .fc-event,
-.fc .fc-timegrid-event {
-  @apply bg-raised text-ink;
+  @apply cursor-pointer border-0 bg-transparent p-0 text-xs shadow-none;
 }
 .fc .fc-event-main,
 .fc .fc-daygrid-event {
-  @apply text-ink;
+  @apply overflow-hidden text-ink;
 }
-.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-event:hover,
+.fc .fc-timegrid-event:hover {
+  background: transparent;
+  filter: brightness(1.06);
+}
+.fc .fc-col-header-cell {
+  @apply bg-canvas/60;
+}
+.fc .fc-col-header-cell-cushion {
+  @apply px-2 py-2 text-xs font-medium text-muted;
+}
 .fc .fc-daygrid-day-number,
 .fc .fc-timegrid-axis-cushion,
 .fc .fc-timegrid-slot-label-cushion {
-  @apply text-xs font-medium text-muted;
+  @apply text-xs font-medium tabular-nums text-muted;
+}
+.fc .fc-day-today .fc-daygrid-day-number,
+.fc .fc-day-today .fc-col-header-cell-cushion {
+  @apply font-semibold text-accent-soft;
 }
 .fc .fc-timegrid-slot {
-  height: 2rem;
+  height: 2.25rem;
+}
+.fc .fc-timegrid-slot-lane {
+  @apply cursor-pointer;
 }
 .fc .fc-toolbar.fc-header-toolbar {
   @apply mb-4 flex-wrap gap-2;
 }
 .fc .fc-toolbar-title {
-  @apply text-base font-semibold;
+  @apply text-section font-semibold;
 }
 .fc .fc-button-primary {
-  @apply border-line bg-panel px-3 py-1.5 text-sm font-medium text-muted shadow-none hover:border-line hover:bg-raised hover:text-ink;
+  @apply h-9 border-line bg-panel px-3 py-0 text-support font-medium text-muted shadow-none transition-colors hover:border-line-strong hover:bg-raised hover:text-ink;
+}
+.fc .fc-button-group > .fc-button:first-child {
+  @apply rounded-l-lg;
+}
+.fc .fc-button-group > .fc-button:last-child,
+.fc .fc-today-button {
+  @apply rounded-r-lg;
+}
+.fc .fc-today-button {
+  @apply rounded-lg;
 }
 .fc .fc-button-primary:not(:disabled).fc-button-active,
 .fc .fc-button-primary:not(:disabled):active {
-  @apply border-line bg-raised text-ink;
+  @apply border-line-strong bg-raised text-ink;
 }
 .fc .fc-button-primary:disabled {
-  @apply border-line bg-panel text-muted;
+  @apply border-line bg-panel text-muted opacity-60;
 }
 .fc .fc-button-primary:focus,
 .fc .fc-button-primary:not(:disabled).fc-button-active:focus {
@@ -118,10 +219,32 @@
 .fc .fc-button-primary:focus-visible {
   @apply ring-2 ring-accent;
 }
-/* The event content draws its own status dot. */
+.fc .fc-list {
+  @apply overflow-hidden rounded-lg;
+}
+.fc .fc-list-day-cushion {
+  @apply text-support;
+}
+/* The event content draws its own status mark. */
 .fc .fc-list-event-graphic {
   display: none;
 }
+.fc .fc-list-event-time {
+  @apply align-middle tabular-nums text-muted;
+}
+.fc .fc-list-event-title {
+  width: 100%;
+  max-width: 0;
+}
 .fc .fc-list-event td {
   @apply bg-transparent py-2 text-sm;
+}
+.fc .fc-more-link {
+  @apply text-xs text-muted;
+}
+.fc .fc-popover {
+  @apply rounded-lg border bg-panel shadow-pop;
+}
+.fc .fc-popover-header {
+  @apply rounded-t-lg bg-raised px-3 py-2 text-xs;
 }

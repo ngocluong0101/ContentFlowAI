@@ -1,36 +1,47 @@
-/** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+/** Job monitoring: what waits, runs, finished, failed or needs a decision. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Ban, ListPlus, ListVideo, MoreVertical, PanelRightOpen, Play, RotateCw } from 'lucide-react'
+import { CalendarPlus, CircleCheck, CircleX, Clock, CloudUpload, ListVideo, MoreHorizontal, Pause, Play, RotateCw, TriangleAlert, type LucideIcon } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import { PlatformIcon } from '@/components/PlatformIcon'
 import { TaskList } from '@/components/TaskList'
+import { VideoThumb } from '@/components/VideoThumb'
 import { Button, IconButton } from '@/components/ui/button'
-import { EmptyState, ErrorState, Notice, PageHeader, Pager, Panel, Progress, RowsSkeleton, StatusBadge, Table, Tabs, Td, Th } from '@/components/ui/display'
-import { Select } from '@/components/ui/form'
-import { ActionMenu, useConfirm } from '@/components/ui/overlay'
-import { AccountFilter, BulkScheduleDialog, JobDialog } from '@/features/jobs/dialogs'
-import { useAction, useHealth, useTasks, useZone } from '@/hooks/data'
+import { EmptyState, ErrorState, Notice, PageHeader, Pager, Panel, Progress, RowsSkeleton, StatusBadge, tones } from '@/components/ui/display'
+import { Chip, Segmented } from '@/components/ui/form'
+import { ActionMenu } from '@/components/ui/overlay'
+import { AccountFilter, JobDialog } from '@/features/jobs/dialogs'
+import { RETRYABLE, useJobActions } from '@/features/jobs/useJobActions'
+import { useQuick } from '@/features/quick/QuickActions'
+import { useAction, useDashboard, useHealth, useSettings, useTasks, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
-import { JOB_STATUSES, statusInfo } from '@/lib/labels'
+import { statusInfo, type Tone } from '@/lib/labels'
+import { fromNow } from '@/lib/time'
+import { cn } from '@/lib/utils'
 import type { Job, Paged } from '@/types'
 
-const OPEN = 'scheduled,uploading,platform_processing,failed,needs_review,missed'
+const GROUPS: { status: string; label: string; icon: LucideIcon; tone: Tone }[] = [
+  { status: 'draft,scheduled', label: 'Đang chờ', icon: Clock, tone: 'accent' },
+  { status: 'uploading,platform_processing', label: 'Đang xử lý', icon: CloudUpload, tone: 'info' },
+  { status: 'published', label: 'Thành công', icon: CircleCheck, tone: 'good' },
+  { status: 'failed', label: 'Thất bại', icon: CircleX, tone: 'bad' },
+  { status: 'needs_review,missed', label: 'Cần xem xét', icon: TriangleAlert, tone: 'warn' },
+]
 
 export default function QueuePage() {
   const [params, setParams] = useSearchParams()
-  const [tab, setTab] = useState('posts')
-  const [bulk, setBulk] = useState(false)
+  const [tab, setTab] = useState<'posts' | 'tasks'>('posts')
   const [page, setPage] = useState(1)
-  const confirm = useConfirm()
-  const { at } = useZone()
+  const quick = useQuick()
   const health = useHealth().data
+  const counts = useDashboard().data?.jobs ?? {}
   const tasks = useTasks().data
-  const status = params.get('status') ?? OPEN
+  const status = params.get('status') ?? 'all'
   const account = params.get('account') ?? ''
   const jobId = Number(params.get('job')) || null
   const set = (key: string, value: string) => {
-    setPage(1)
-    setParams((p) => (value ? p.set(key, value) : p.delete(key), p))
+    if (key !== 'job') setPage(1)
+    setParams((p) => (value ? p.set(key, value) : p.delete(key), p), { replace: true })
   }
   const query = useQuery({
     queryKey: ['jobs', status, account, page],
@@ -38,78 +49,121 @@ export default function QueuePage() {
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.items.some((j) => ['uploading', 'platform_processing'].includes(j.status)) ? 2000 : 8000),
   })
-  const act = useAction(({ id, path }: { id: number; path: string }) => api.post(`/jobs/${id}/${path}`), { success: 'Đã cập nhật.', refresh: ['jobs', 'dashboard', 'videos'] })
-  const cancel = (job: Job) =>
-    void confirm({ title: 'Hủy bài này?', body: `${job.title || 'Bài chưa có tiêu đề'} trên ${job.page_name}`, action: 'Hủy bài', danger: true }).then((ok) => ok && act.mutate({ id: job.id, path: 'cancel' }))
-  const options: [string, string][] = [[OPEN, 'Đang mở'], ['all', 'Tất cả'], ['needs_review,missed', 'Cần bạn quyết định'], ...JOB_STATUSES.map((s) => [s, statusInfo(s).label] as [string, string])]
-  if (!options.some(([value]) => value === status)) options.push([status, 'Bộ lọc hiện tại'])
+  const pause = useAction((value: boolean) => api.patch('/settings', { publishing_paused: value }), { success: () => (health?.publishing_paused ? 'Đã tiếp tục đăng bài.' : 'Đã tạm dừng toàn bộ hoạt động đăng.'), refresh: ['health', 'settings'] })
+  const active = tasks?.filter((t) => ['queued', 'running'].includes(t.status)).length
+  const count = (group: string) => group.split(',').reduce((sum, s) => sum + (counts[s] ?? 0), 0)
+  const known = status === 'all' || status === 'cancelled' || GROUPS.some((g) => g.status === status)
 
   return (
     <>
-      <PageHeader title="Hàng đợi xuất bản" actions={<Button variant="primary" icon={ListPlus} onClick={() => setBulk(true)}>Lên lịch hàng loạt</Button>} />
+      <PageHeader
+        title="Hàng đợi xuất bản"
+        actions={
+          <>
+            {health && (
+              <Button icon={health.publishing_paused ? Play : Pause} loading={pause.isPending} onClick={() => pause.mutate(!health.publishing_paused)}>
+                {health.publishing_paused ? 'Tiếp tục đăng bài' : 'Tạm dừng tất cả'}
+              </Button>
+            )}
+            <Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>
+          </>
+        }
+      />
       <div className="mb-4 space-y-2 empty:hidden">
         {health && !health.worker.ok && <Notice tone="bad" title="Worker đang dừng">Không bài nào được đăng cho tới khi worker chạy lại. Hãy mở ứng dụng bằng script khởi động.</Notice>}
-        {health?.publishing_paused && <Notice tone="warn" title="Đang tạm dừng toàn bộ hoạt động đăng">Bài đến giờ sẽ được giữ lại. Bấm Tiếp tục đăng bài ở thanh trên để chạy tiếp.</Notice>}
+        {health?.publishing_paused && <Notice tone="warn" title="Đang tạm dừng toàn bộ hoạt động đăng">Bài đến giờ được giữ lại cho tới khi bạn tiếp tục.</Notice>}
       </div>
-      <Panel flush>
-        <Tabs
-          value={tab}
-          onChange={setTab}
-          tabs={[
-            {
-              id: 'posts',
-              label: 'Bài đăng',
-              content: (
-                <>
-                  <div className="flex flex-wrap gap-2 border-b p-3">
-                    <Select aria-label="Trạng thái" className="w-52" value={status} onChange={(e) => set('status', e.target.value)} options={options} />
-                    <AccountFilter value={account} onChange={(v) => set('account', v)} />
-                  </div>
-                  {query.error ? (
-                    <ErrorState error={query.error} onRetry={() => void query.refetch()} />
-                  ) : !query.data ? (
-                    <RowsSkeleton />
-                  ) : query.data.items.length ? (
-                    <Table head={<><Th>Bài</Th><Th>Page</Th><Th>Trạng thái</Th><Th>Thời điểm</Th><Th /></>}>
-                      {query.data.items.map((job) => (
-                        <tr key={job.id} className="hover:bg-raised/50">
-                          <Td className="min-w-52 max-w-sm">
-                            <button type="button" className="block max-w-full truncate text-left font-medium hover:underline" onClick={() => set('job', String(job.id))}>{job.title || 'Chưa có tiêu đề'}</button>
-                            {job.error && <p className="mt-0.5 line-clamp-2 text-xs text-muted">{job.error}</p>}
-                          </Td>
-                          <Td className="text-muted">{job.page_name}</Td>
-                          <Td className="min-w-40">
-                            <StatusBadge status={job.status} />
-                            {job.status === 'uploading' && <Progress value={job.progress} label="Tiến độ tải lên" />}
-                          </Td>
-                          <Td className="whitespace-nowrap tabular-nums">{at(job.published_at ?? job.scheduled_at)}</Td>
-                          <Td className="py-1.5">
-                            <ActionMenu
-                              trigger={<IconButton label="Thao tác" icon={MoreVertical} />}
-                              items={[
-                                { label: 'Xem chi tiết', icon: PanelRightOpen, onSelect: () => set('job', String(job.id)) },
-                                job.status === 'draft' && { label: 'Kích hoạt lịch', icon: Play, disabled: !job.scheduled_at, onSelect: () => act.mutate({ id: job.id, path: 'activate' }) },
-                                ['failed', 'missed', 'needs_review'].includes(job.status) && { label: 'Thử lại', icon: RotateCw, onSelect: () => act.mutate({ id: job.id, path: 'retry' }) },
-                                !['published', 'cancelled', 'platform_processing'].includes(job.status) && { label: 'Hủy bài', icon: Ban, danger: true, onSelect: () => cancel(job) },
-                              ]}
-                            />
-                          </Td>
-                        </tr>
-                      ))}
-                    </Table>
-                  ) : (
-                    <EmptyState icon={ListVideo} title="Không có bài nào ở đây">Duyệt nội dung trong Studio rồi đăng ngay hoặc lên lịch.</EmptyState>
-                  )}
-                  {query.data && <Pager page={page} pageSize={query.data.page_size} total={query.data.total} onChange={setPage} />}
-                </>
-              ),
-            },
-            { id: 'tasks', label: 'Xử lý video', badge: tasks?.filter((t) => ['queued', 'running'].includes(t.status)).length, content: <TaskList tasks={tasks} /> },
-          ]}
-        />
-      </Panel>
-      {bulk && <BulkScheduleDialog onClose={() => setBulk(false)} />}
+      <Segmented className="mb-4" label="Loại công việc" value={tab} onChange={setTab} options={[{ value: 'posts', label: 'Bài đăng' }, { value: 'tasks', label: active ? `Xử lý video (${active})` : 'Xử lý video' }]} />
+      {tab === 'tasks' ? (
+        <Panel flush><TaskList tasks={tasks} /></Panel>
+      ) : (
+        <>
+          <div role="group" aria-label="Lọc theo tình trạng" className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+            {GROUPS.map(({ status: value, label, icon: Icon, tone }) => (
+              <button
+                key={value}
+                type="button"
+                aria-pressed={status === value}
+                onClick={() => set('status', status === value ? '' : value)}
+                className={cn('flex items-center gap-3 rounded-xl border bg-panel px-4 py-3 text-left shadow-card transition-colors hover:border-line-strong hover:bg-raised/60', status === value && 'border-accent bg-accent/10 hover:border-accent hover:bg-accent/10')}
+              >
+                <Icon size={18} className={tones[tone]} />
+                <span className="min-w-0 flex-1 truncate text-support font-medium">{label}</span>
+                <span className="text-section font-semibold tabular-nums">{count(value)}</span>
+              </button>
+            ))}
+          </div>
+          <Panel flush>
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+              <Chip on={status === 'all'} onClick={() => set('status', '')}>Tất cả</Chip>
+              <Chip on={status === 'cancelled'} count={counts.cancelled ?? 0} onClick={() => set('status', 'cancelled')}>Đã hủy</Chip>
+              {!known && <Chip on onClick={() => set('status', '')}>{status.split(',').map((s) => statusInfo(s).label).join(', ')}</Chip>}
+              <span className="ml-auto"><AccountFilter value={account} onChange={(v) => set('account', v)} /></span>
+            </div>
+            {query.error ? (
+              <ErrorState error={query.error} onRetry={() => void query.refetch()} />
+            ) : !query.data ? (
+              <RowsSkeleton />
+            ) : query.data.items.length ? (
+              <ul className="divide-y">{query.data.items.map((job) => <JobRow key={job.id} job={job} onOpen={(id) => set('job', String(id))} />)}</ul>
+            ) : (
+              <EmptyState icon={ListVideo} title="Không có bài nào ở đây">Duyệt nội dung trong Studio rồi đăng ngay hoặc lên lịch.</EmptyState>
+            )}
+            {query.data && <Pager page={page} pageSize={query.data.page_size} total={query.data.total} onChange={setPage} />}
+          </Panel>
+        </>
+      )}
       {jobId && <JobDialog jobId={jobId} onClose={() => set('job', '')} />}
     </>
+  )
+}
+
+function JobRow({ job, onOpen }: { job: Job; onOpen: (id: number) => void }) {
+  const { at } = useZone()
+  const max = useSettings().data?.values.max_publish_attempts
+  const actions = useJobActions(onOpen)
+  const when = job.published_at ?? job.scheduled_at
+  return (
+    <li className="grid items-center gap-x-5 gap-y-3 px-4 py-3.5 transition-colors hover:bg-raised/30 md:grid-cols-[minmax(0,1fr)_11rem_8.5rem] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_8.5rem]">
+      <div className="flex min-w-0 items-center gap-3.5">
+        <VideoThumb id={job.video_id} fit="cover" className="h-14 w-10" />
+        <div className="min-w-0">
+          <button type="button" className="block max-w-full truncate text-left font-medium hover:text-accent-soft" onClick={() => onOpen(job.id)}>{job.title || 'Chưa có tiêu đề'}</button>
+          <p className="mt-0.5 flex items-center gap-1.5 text-support text-muted"><PlatformIcon platform={job.platform} /><span className="truncate">{job.page_name}</span></p>
+          {job.error && <p className={cn('mt-1 line-clamp-2 text-support', job.status === 'failed' ? 'text-bad' : 'text-warn')} title={job.error}>{job.error}</p>}
+        </div>
+      </div>
+      <div className="min-w-0 space-y-2">
+        <StatusBadge status={job.status} />
+        {job.status !== 'cancelled' && <Stages job={job} />}
+        {job.status === 'uploading' && <Progress value={job.progress} label="Tiến độ tải lên" />}
+      </div>
+      <div className="text-support tabular-nums md:col-start-2 lg:col-start-auto">
+        <p>{at(when)}</p>
+        <p className="text-xs text-muted">{when && fromNow(when)}{job.attempts > 0 && `${when ? ', ' : ''}gửi ${job.attempts}${max ? `/${max}` : ''} lần`}</p>
+      </div>
+      <div className="flex items-center justify-end gap-1 md:col-start-3 md:row-start-1 lg:col-start-auto lg:row-start-auto">
+        {RETRYABLE.includes(job.status) && <Button size="sm" icon={RotateCw} loading={actions.pendingId === job.id} onClick={() => actions.retry(job)}>Thử lại</Button>}
+        {job.status === 'draft' && <Button size="sm" icon={Play} disabled={!job.scheduled_at} loading={actions.pendingId === job.id} onClick={() => actions.activate(job)}>Kích hoạt</Button>}
+        <ActionMenu trigger={<IconButton label={`Thao tác với ${job.title || 'bài này'}`} icon={MoreHorizontal} />} items={actions.menu(job)} />
+      </div>
+    </li>
+  )
+}
+
+const STEPS = ['Chờ tới giờ', 'Tải lên', 'Facebook xử lý', 'Đã đăng']
+/** How far the post got. A stopped post keeps the step it stopped at. */
+function Stages({ job }: { job: Job }) {
+  const at = ['draft', 'scheduled', 'missed'].includes(job.status) ? 0 : job.status === 'published' ? 3 : job.status === 'platform_processing' || ['finishing', 'finished'].includes(job.stage) ? 2 : 1
+  const stopped = RETRYABLE.includes(job.status)
+  return (
+    <div>
+      <div className="flex max-w-48 gap-1" role="img" aria-label={`Bước ${at + 1} trên ${STEPS.length}: ${STEPS[at]}`}>
+        {STEPS.map((step, index) => (
+          <span key={step} className={cn('h-1 flex-1 rounded-full bg-raised', index <= at && (stopped ? (job.status === 'failed' ? 'bg-bad' : 'bg-warn') : at === 3 ? 'bg-good' : 'bg-accent'))} />
+        ))}
+      </div>
+      <p className="mt-1 text-xs text-muted" aria-hidden>{stopped ? `Dừng ở bước: ${STEPS[at].toLowerCase()}` : STEPS[at]}</p>
+    </div>
   )
 }
