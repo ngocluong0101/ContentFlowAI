@@ -188,8 +188,9 @@ def analytics(
     until: UtcInput | None = None,
     network: str = "",
     product_id: int | None = None,
+    sub_id: str = "",
 ) -> dict[str, Any]:
-    return reports.analytics(db, since, until, network, product_id)
+    return reports.analytics(db, since, until, network, product_id, sub_id)
 
 
 @router.get("/manual-tasks")

@@ -10,12 +10,13 @@ from collections.abc import AsyncIterator
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete, func, or_, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, selectinload
 from starlette.concurrency import run_in_threadpool
 
 from app.core.config import get_settings
+from app.core.db import matches
 from app.core.errors import Conflict, Invalid, NotFound
 from app.models import (
     ApprovalSnapshot,
@@ -174,9 +175,7 @@ def list_videos(
 ) -> tuple[list[Video], int]:
     query = select(Video)
     if search:
-        term = search.replace("\\", "\\\\").replace("%", r"\%").replace("_", r"\_")
-        like = f"%{term}%"
-        query = query.where(or_(Video.name.ilike(like, escape="\\"), Video.original_filename.ilike(like, escape="\\")))
+        query = query.where(matches(search, Video.name, Video.original_filename))
     if status:
         query = query.where(Video.status.in_(status.split(",")))
     if folder is not None:
@@ -192,6 +191,7 @@ def list_videos(
         query = query.where(Video.width == Video.height)
     total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
     column = SORTS.get(sort, Video.created_at)
+    query = query.options(selectinload(Video.versions))
     query = query.order_by(column.desc() if descending else column.asc(), Video.id.desc())
     return list(session.scalars(query.offset((page - 1) * page_size).limit(page_size))), total
 

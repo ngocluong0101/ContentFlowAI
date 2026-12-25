@@ -431,6 +431,16 @@ class TestReports:
         window = {"since": "2026-12-02T00:00:00+07:00", "until": "2026-12-03T00:00:00+07:00"}
         assert client.get("/api/affiliate/analytics", params=window).json()["clicks"] == 3
 
+    def test_campaigns_match_reports_by_sub_id(self, client: TestClient, product: Json) -> None:
+        clicks = "Thời gian nhấp,Sub_id\n2026-12-02 08:00:00,reels\n2026-12-02 09:00:00,story\n"
+        import_report(client, clicks.encode(), "clicks")
+        campaign = {"name": "Tết", "sub_id": "reels", "product_ids": [product["id"]], "starts_on": "2026-12-01"}
+        assert client.patch("/api/settings", json={"affiliate_campaigns": [campaign]}).status_code == 200
+        assert client.get("/api/settings").json()["values"]["affiliate_campaigns"][0]["starts_on"] == "2026-12-01"
+        assert client.get("/api/affiliate/analytics", params={"sub_id": "reels"}).json()["clicks"] == 1
+        campaign["ends_on"] = "2026-11-01"
+        assert client.patch("/api/settings", json={"affiliate_campaigns": [campaign]}).status_code == 422
+
     def test_delete_report(self, client: TestClient) -> None:
         report = import_report(client, ORDERS.encode())
         assert client.delete(f"/api/affiliate/reports/{report['report_id']}").status_code == 204

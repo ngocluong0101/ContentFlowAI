@@ -27,7 +27,7 @@ Db = Annotated[Session, Depends(get_session)]
 
 def video_out(video: Video) -> s.VideoOut:
     data = {c.name: getattr(video, c.name) for c in Video.__table__.columns}
-    return s.VideoOut(**data, has_thumbnail=video.thumbnail_path is not None)
+    return s.VideoOut(**data, has_thumbnail=video.thumbnail_path is not None, version_count=len(video.versions))
 
 
 def video_detail(video: Video) -> s.VideoDetail:

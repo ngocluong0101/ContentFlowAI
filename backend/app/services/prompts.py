@@ -9,6 +9,7 @@ from sqlalchemy import ColumnElement, or_, select
 from sqlalchemy.orm import Session
 
 from app.ai_engine.template import VARIABLES, Rendered, find_variables, render
+from app.core.db import fold
 from app.core.errors import Invalid, NotFound
 from app.models import ContentContext, ContentProject, PromptTemplate, PromptVersion, SocialAccount, Video
 from app.services.affiliate import prompt_values
@@ -48,11 +49,11 @@ def list_templates(session: Session, search: str, category: str, favorite: bool)
     if favorite:
         query = query.where(PromptTemplate.is_favorite)
     templates = list(session.scalars(query))
-    # SQLite cannot case-fold Vietnamese letters, so match in Python; the library is small.
-    term = search.casefold().strip()
+    # The searched body lives in a version row, so match in Python; the library is small.
+    term = fold(search.strip())
     if not term:
         return templates
-    return [t for t in templates if term in f"{t.name} {t.description} {current_version(t).body}".casefold()]
+    return [t for t in templates if term in fold(f"{t.name} {t.description} {current_version(t).body}")]
 
 
 def _check(category: str, body: str, required: list[str]) -> None:

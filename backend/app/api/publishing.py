@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from app import schemas as s
-from app.core.db import get_session
+from app.core.db import get_session, matches
 from app.core.time import UtcInput
 from app.integrations.facebook.publisher import COMMENT_PERMISSION, INSIGHT_PERMISSION, REQUIRED_PERMISSIONS
 from app.integrations.registry import PLATFORMS
@@ -204,7 +204,7 @@ def history(
     if account_id is not None:
         query = query.where(PublishHistory.account_id == account_id)
     if search:
-        query = query.where(PublishHistory.title.icontains(search, autoescape=True))
+        query = query.where(matches(search, PublishHistory.title))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     query = query.order_by(PublishHistory.published_at.desc())
     items = db.scalars(query.offset((page - 1) * page_size).limit(page_size))
@@ -215,7 +215,8 @@ def history(
 def get_analytics(
     db: Db, account_id: int | None = None, since: UtcInput | None = None, until: UtcInput | None = None
 ) -> dict[str, Any]:
-    return {"metrics": analytics.METRICS, "items": analytics.latest_rows(db, account_id, since, until)}
+    rows = analytics.latest_rows(db, account_id, since, until)
+    return {"metrics": analytics.METRICS, "items": rows, "trend": analytics.trend(db, [r["history_id"] for r in rows])}
 
 
 @router.post("/analytics/sync")

@@ -190,6 +190,7 @@ async def generate(body: s.GenerateIn) -> StreamingResponse:
                 system=settings.ai_system_prompt if body.system is None else body.system,
                 temperature=settings.ai_temperature if body.temperature is None else body.temperature,
                 json_output=body.json_output,
+                history=tuple((turn.role, turn.content) for turn in body.history),
             )
             version = _template_version(session, body.template_id)
             run = PromptRun(

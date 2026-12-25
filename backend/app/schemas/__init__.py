@@ -64,6 +64,7 @@ class VideoOut(MediaOut):
     status: str
     has_thumbnail: bool
     parent_video_id: int | None
+    version_count: int
     updated_at: datetime
 
 
@@ -329,12 +330,18 @@ class RenderOut(Out):
     unknown: list[str]
 
 
+class ChatTurn(Input):
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=200_000)
+
+
 class GenerateIn(Input):
     prompt: str = Field(min_length=1, max_length=200_000)
     model: str = Field(default="", max_length=200)
     system: str | None = Field(default=None, max_length=20_000)
     temperature: float | None = Field(default=None, ge=0, le=2)
     json_output: bool = False
+    history: list[ChatTurn] = Field(default=[], max_length=40)
     video_id: int | None = None
     template_id: int | None = None
 

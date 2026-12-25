@@ -30,6 +30,8 @@ METRICS = {
     "avg_watch_time_ms": "Thời gian xem trung bình",
     "engagement_rate": "Tỷ lệ tương tác",
 }
+# Totals that only grow, so summing them over videos makes sense.
+COUNTERS = ("views", "impressions", "reactions", "comments", "shares", "watch_time_ms")
 SYNC_LIMIT = 50
 
 
@@ -99,6 +101,7 @@ def latest_rows(
         rows.append(
             {
                 "history_id": history.id,
+                "video_id": history.video_id,
                 "title": history.title,
                 "topic": history.topic,
                 "page_name": history.page_name,
@@ -113,6 +116,25 @@ def latest_rows(
             }
         )
     return rows
+
+
+def trend(session: Session, history_ids: list[int]) -> dict[str, list[dict[str, Any]]]:
+    """Running totals per day on which numbers were fetched, from the snapshots kept for these posts."""
+    zone = ZoneInfo(load_settings(session).timezone)
+    snapshots = session.scalars(
+        select(AnalyticsSnapshot)
+        .where(AnalyticsSnapshot.history_id.in_(history_ids))
+        .order_by(AnalyticsSnapshot.created_at, AnalyticsSnapshot.id)
+    )
+    newest: dict[str, dict[int, float]] = {key: {} for key in COUNTERS}
+    result: dict[str, dict[str, float]] = {key: {} for key in COUNTERS}
+    for snapshot in snapshots:
+        day = snapshot.created_at.astimezone(zone).strftime("%Y-%m-%d")
+        for key in COUNTERS:
+            if snapshot.metrics.get(key) is not None:
+                newest[key][snapshot.history_id] = snapshot.metrics[key]
+                result[key][day] = sum(newest[key].values())
+    return {key: [{"date": d, "value": v} for d, v in days.items()] for key, days in result.items() if days}
 
 
 def to_csv(session: Session, rows: list[dict[str, Any]]) -> str:

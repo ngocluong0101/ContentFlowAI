@@ -89,6 +89,7 @@ class TestLibrary:
             return [v["id"] for v in client.get(f"/api/videos?{query}").json()["items"]]
 
         assert ids("search=100%25_") == [a["id"]] and ids("search=%25%25") == []
+        assert ids("search=meo") == ids("search=M%E1%BA%B8O") == [a["id"]] and ids("search=mai") == []
         assert ids("tag=ai") == [a["id"]] and ids("folder=M%E1%BA%B9o") == [a["id"]]
         assert ids("orientation=horizontal") == [b["id"]]
         assert ids("sort=duration&order=asc&page_size=1&page=3") == []
@@ -284,6 +285,26 @@ class TestPromptsAndAi:
         run = client.get("/api/ai/runs").json()[0]
         assert (run["status"], run["result"]) == ("succeeded", "Xin chào")
 
+    def test_follow_up_sends_earlier_turns(self, client: TestClient, monkeypatch: Any) -> None:
+        sent: list[Json] = []
+
+        def handler(request: httpx.Request) -> httpx.Response:
+            sent.extend(json.loads(request.content)["messages"])
+            return httpx.Response(200, text=json.dumps({"message": {"content": "ok"}, "done": True}))
+
+        self.ollama(monkeypatch, handler)
+        history = [{"role": "user", "content": "a"}, {"role": "assistant", "content": "b"}]
+        body = {"prompt": "c", "model": "m", "system": "s", "history": history}
+        assert "event: done" in client.post("/api/ai/generate", json=body).text
+        assert [(m["role"], m["content"]) for m in sent] == [
+            ("system", "s"),
+            ("user", "a"),
+            ("assistant", "b"),
+            ("user", "c"),
+        ]
+        body["history"] = [{"role": "system", "content": "x"}]
+        assert client.post("/api/ai/generate", json=body).status_code == 422
+
     def test_ollama_absent(self, client: TestClient, monkeypatch: Any) -> None:
         def handler(request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("refused", request=request)
@@ -434,10 +455,16 @@ class TestSystem:
         assert row["metrics"]["views"] == 200 and row["metrics"]["engagement_rate"] == 0.05
         assert "metric retired" in row["unavailable"]["reach"] and "impressions" in row["unavailable"]
         assert "Tiêu đề =cmd" in client.get("/api/analytics/export.csv").text
+        client.post("/api/analytics/sync")
+        body = client.get("/api/analytics").json()
+        assert [p["value"] for p in body["trend"]["views"]] == [200], "same day and video count once"
+        assert "reach" not in body["trend"] and body["items"][0]["video_id"]
+        assert client.get("/api/analytics", params={"until": "2020-01-01T00:00:00Z"}).json()["trend"] == {}
 
     def test_openapi_and_video_count(self, client: TestClient, import_video: Importer) -> None:
         import_video()
         assert "/api/jobs/schedule" in client.get("/openapi.json").json()["paths"]
         assert client.get("/api/dashboard").json()["videos"] == 1
+        assert client.get("/api/videos").json()["items"][0]["version_count"] == 1
         with session_scope() as session:
             assert session.query(Video).count() == 1

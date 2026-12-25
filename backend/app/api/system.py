@@ -12,7 +12,7 @@ from sqlalchemy.orm import Session
 from app import schemas as s
 from app.api.publishing import jobs_out
 from app.core.config import get_settings
-from app.core.db import get_session
+from app.core.db import get_session, matches
 from app.core.logging import log_event
 from app.core.secrets import get_secret_store
 from app.core.time import utcnow
@@ -100,7 +100,7 @@ def list_logs(
     if source:
         query = query.where(SystemLog.source == source)
     if search:
-        query = query.where(SystemLog.message.icontains(search, autoescape=True))
+        query = query.where(matches(search, SystemLog.message))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
     items = db.scalars(query.order_by(SystemLog.id.desc()).offset((page - 1) * page_size).limit(page_size))
     return s.Page(items=[s.LogOut.model_validate(x) for x in items], total=total, page=page, page_size=page_size)

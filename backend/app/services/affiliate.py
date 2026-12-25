@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 from sqlalchemy import delete, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.core.db import matches
 from app.core.errors import AppError, Conflict, Invalid, NotFound
 from app.models import AffiliateProduct, ContentProject, Video, VideoProduct
 from app.services.tabular import Table, parse_money, parse_percent, text_value
@@ -99,9 +100,7 @@ def list_products(
 ) -> tuple[list[AffiliateProduct], int]:
     query = select(AffiliateProduct)
     if search:
-        # Case-folding covers ASCII only in SQLite; the second pattern catches a capitalised Vietnamese word.
-        patterns = {search, search.lower(), search.capitalize(), search.upper(), search.title()}
-        query = query.where(or_(*(AffiliateProduct.name.contains(p, autoescape=True) for p in patterns)))
+        query = query.where(matches(search, AffiliateProduct.name))
     if category:
         query = query.where(AffiliateProduct.category == category)
     if network:

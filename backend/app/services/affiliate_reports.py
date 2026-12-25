@@ -203,7 +203,12 @@ def delete_report(session: Session, report_id: int) -> None:
 
 
 def analytics(
-    session: Session, since: datetime | None, until: datetime | None, network: str = "", product_id: int | None = None
+    session: Session,
+    since: datetime | None,
+    until: datetime | None,
+    network: str = "",
+    product_id: int | None = None,
+    sub_id: str = "",
 ) -> dict[str, Any]:
     query = select(AffiliateRecord)
     if since:
@@ -214,6 +219,8 @@ def analytics(
         query = query.where(AffiliateRecord.network == network)
     if product_id:
         query = query.where(AffiliateRecord.product_id == product_id)
+    if sub_id:
+        query = query.where(AffiliateRecord.sub_id == sub_id)
     records = list(session.scalars(query))
     orders = [r for r in records if r.kind == "orders"]
     click_rows = [r for r in records if r.kind == "clicks"]

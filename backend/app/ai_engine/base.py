@@ -15,6 +15,8 @@ class GenerationRequest:
     system: str = ""
     temperature: float = 0.7
     json_output: bool = False
+    # Earlier turns as (role, text), oldest first.
+    history: tuple[tuple[str, str], ...] = ()
 
 
 class AIProvider(Protocol):

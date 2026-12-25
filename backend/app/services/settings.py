@@ -4,11 +4,12 @@
 """
 
 import re
-from typing import Any, Literal
+from datetime import date
+from typing import Any, Literal, Self
 from uuid import uuid4
 from zoneinfo import ZoneInfo
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -50,6 +51,25 @@ class PostingSlot(BaseModel):
         return sorted(set(value))
 
 
+class AffiliateCampaign(BaseModel):
+    """A named group of products. The Sub ID ties it to rows in imported reports."""
+
+    id: str = Field(default_factory=lambda: uuid4().hex[:8])
+    name: str = Field(min_length=1, max_length=200)
+    network: str = Field(default="", max_length=30)
+    sub_id: str = Field(default="", max_length=300)
+    product_ids: list[int] = Field(default_factory=list, max_length=200)
+    starts_on: date | None = None
+    ends_on: date | None = None
+    note: str = Field(default="", max_length=2000)
+
+    @model_validator(mode="after")
+    def _dates(self) -> Self:
+        if self.starts_on and self.ends_on and self.ends_on < self.starts_on:
+            raise ValueError("Ngày kết thúc phải sau ngày bắt đầu.")
+        return self
+
+
 class UserSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -74,6 +94,7 @@ class UserSettings(BaseModel):
     ai_system_prompt: str = DEFAULT_SYSTEM_PROMPT
 
     affiliate_disclosure: str = Field(default=DEFAULT_DISCLOSURE, min_length=10, max_length=500)
+    affiliate_campaigns: list[AffiliateCampaign] = Field(default_factory=list, max_length=200)
 
     whisper_model: Literal["tiny", "base", "small", "medium", "large-v3"] = "small"
 
@@ -112,7 +133,7 @@ def load_settings(session: Session) -> UserSettings:
 
 def save_settings(session: Session, changes: dict[str, Any]) -> UserSettings:
     merged = UserSettings.model_validate({**load_settings(session).model_dump(), **changes})
-    dumped = merged.model_dump()
+    dumped = merged.model_dump(mode="json")
     for key in changes:
         session.merge(AppSetting(key=key, value=dumped[key]))
     session.commit()

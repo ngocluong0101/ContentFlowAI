@@ -55,6 +55,7 @@ class OllamaProvider:
 
     async def stream(self, request: GenerationRequest) -> AsyncIterator[str]:
         messages = [{"role": "system", "content": request.system}] if request.system else []
+        messages += [{"role": role, "content": text} for role, text in request.history]
         messages.append({"role": "user", "content": request.prompt})
         body: dict[str, Any] = {
             "model": request.model,

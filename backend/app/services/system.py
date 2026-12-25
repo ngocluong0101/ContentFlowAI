@@ -94,5 +94,6 @@ def dashboard(session: Session) -> dict[str, Any]:
         "published": by_job.get(workflow.PUBLISHED, 0),
         "failed": by_job.get(workflow.FAILED, 0),
         "attention": by_job.get(workflow.NEEDS_REVIEW, 0) + by_job.get(workflow.MISSED, 0),
+        "jobs": by_job,
         "upcoming": list(upcoming),
     }
