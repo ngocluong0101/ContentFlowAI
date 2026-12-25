@@ -41,7 +41,7 @@ Trang **AI Assistant** là chỗ trò chuyện nhiều lượt với mô hình t
 ## Prompt Library
 
 - 14 mẫu có sẵn, sửa hoặc nhân bản được.
-- Mỗi lần đổi nội dung tạo một phiên bản mới. Khôi phục bản cũ cũng tạo phiên bản mới nên không mất gì.
+- Mỗi lần đổi nội dung tạo một phiên bản mới. **Dùng bản này** chuyển về bản cũ, các bản khác vẫn được giữ.
 - Gắn prompt với video để nó được chọn sẵn khi mở video đó.
 - Nhập, xuất bằng tệp JSON. Khi nhập, prompt trùng tên và nội dung được bỏ qua.
 

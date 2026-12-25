@@ -60,6 +60,7 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 
 ## Tài liệu
 
+- **[Hướng dẫn sử dụng toàn bộ hệ thống](docs/USER_GUIDE.md)**
 - [Cài đặt, FFmpeg, Ollama, Whisper](docs/INSTALL.md)
 - [Tạo ứng dụng Meta, token, quyền](docs/FACEBOOK_SETUP.md)
 - [Kiểm tra đăng bài thật](docs/REAL_PUBLISH_CHECK.md)
