@@ -33,6 +33,8 @@ API và worker là hai tiến trình độc lập, chỉ trao đổi qua SQLite.
 
 `pages/` là từng trang, `features/` là phần nghiệp vụ dùng lại (Studio, AI, hộp thoại đăng bài, affiliate), `components/ui/` là bộ UI trên nền Radix, `lib/` là API client, thời gian, định dạng. TanStack Query giữ dữ liệu từ máy chủ; React Hook Form và Zod quản lý biểu mẫu Studio.
 
+`layouts/` là khung ứng dụng: thanh bên, thanh trên, bảng lệnh Ctrl+K. Màu, cỡ chữ và chuyển động khai báo một lần trong `index.css` (biến CSS cho nền tối và nền sáng) và `tailwind.config.js`; trang không dùng mã màu riêng. Trạng thái luôn có biểu tượng và chữ, không chỉ dựa vào màu. Chữ `#687487` chỉ dùng cho gợi ý trong ô nhập và biểu tượng phụ vì tương phản khoảng 3,8:1.
+
 ## Vòng đời một bài đăng
 
 ```mermaid

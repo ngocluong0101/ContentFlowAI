@@ -52,9 +52,14 @@ Ký hiệu: ✅ đã kiểm chứng · 🟡 đã viết, chưa kiểm chứng b�
 - ⬜ API của mạng Affiliate
 
 ### 6. Giao diện
-- ✅ 13 trang, nền tối và sáng, không trang nào tràn ngang ở bề rộng 390 px, không có lỗi console trong các luồng đã chạy
+- ✅ Thiết kế lại toàn bộ 13 trang trên một hệ thống thiết kế chung; logo, favicon, thanh bên thu gọn được, bảng lệnh Ctrl+K
+- ✅ Nền tối ở 1920, 1440, 1024, 768, 390 px và nền sáng ở 1366 px: không tràn ngang, không có lỗi console ngoài dự kiến
+- ✅ Studio: thư viện, xem trước, timeline kéo cắt, bảng thuộc tính 7 thẻ, đổi bề rộng; AI bên ngoài có so sánh, JSON, hoàn tác
+- ✅ AI Assistant với Ollama thật: hiện dần, dừng, tạo lại, hỏi tiếp, ghi vào nội dung
+- ✅ Chiến dịch Affiliate theo Sub ID; tìm kiếm không phân biệt dấu; chế độ giảm chuyển động
+- ⬜ Tạm dừng riêng từng bài (hiện có Tạm dừng tất cả, hủy, đổi giờ); lưu cả cuộc trò chuyện AI
 - 🔶 Tiếng Anh: có khung chuyển ngữ, chưa dịch
 
 ## Lỗi chỉ lộ ra khi chạy trình duyệt thật
 
-Khung cắt hình lệch tỷ lệ; lớp tối tràn khỏi video; thông báo che nút trong Studio; trang bị cuộn lệch vì ô chọn ẩn; prompt sửa tay vẫn bị khóa nút tạo; Studio tràn ngang trên điện thoại. Tất cả đã sửa và chạy lại.
+Khung cắt hình lệch tỷ lệ; lớp tối tràn khỏi video; thông báo che nút trong Studio; trang bị cuộn lệch vì ô chọn ẩn; prompt sửa tay vẫn bị khóa nút tạo; Studio tràn ngang trên điện thoại. Khi làm lại giao diện: thanh bên che khung soạn prompt; phông đơn cách làm vỡ dấu tiếng Việt; tìm "may xay" không ra "Máy xay"; trình duyệt chặn sao chép mà không báo; đường xu hướng sai thứ tự ngày. Tất cả đã sửa và chạy lại.

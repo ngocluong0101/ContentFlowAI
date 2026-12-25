@@ -5,7 +5,7 @@
 
 1. **Tạo link** trên trang Affiliate chính thức (Shopee, Lazada, TikTok Shop...). Ứng dụng không tạo link thay bạn.
 2. **Thêm sản phẩm** trong Affiliate Manager, hoặc nhập danh sách từ CSV, Excel, JSON.
-3. **Gắn vào video:** trong Studio, thẻ Sản phẩm; hoặc từ menu của sản phẩm, chọn nhiều video một lúc.
+3. **Gắn vào video:** trong Studio, thẻ **Affiliate**; hoặc từ menu của sản phẩm, chọn nhiều video một lúc.
 4. **Chọn nơi đặt link:** caption, bình luận đầu tiên, hoặc cả hai.
 5. **Viết nội dung** bằng các prompt "Affiliate". Prompt chỉ dùng thông tin bạn đã nhập, nên hãy ghi đúng thực tế.
 6. **Xem trước, duyệt, đăng.** Đổi tên sản phẩm hoặc link sau khi duyệt sẽ rút lại duyệt.
@@ -35,4 +35,8 @@ Khi nào cần nhãn Hợp tác trả phí? Khi có trao đổi giá trị với
 - Hoa hồng được tách theo trạng thái đơn. Chỉ đơn hoàn tất được gọi là "Hoa hồng đơn hoàn tất", và vẫn là số trong báo cáo; số thực nhận do mạng Affiliate quyết toán.
 - Trạng thái mà ứng dụng không hiểu được xếp vào "Chưa rõ trạng thái".
 - Tỷ lệ chuyển đổi = đơn không bị hủy chia cho lượt nhấp, chỉ tính khi có đủ hai loại báo cáo.
-- Đặt Sub ID khác nhau cho từng video khi tạo link để so sánh hiệu quả ở mục Theo Sub ID.
+- Báo cáo không cho biết đơn đến từ video nào. Đặt Sub ID khác nhau cho từng video khi tạo link để so sánh hiệu quả ở mục Theo Sub ID.
+
+## Chiến dịch
+
+Thẻ **Chiến dịch** gom sản phẩm theo đợt quảng bá, có thời gian và ghi chú. Nhập cùng Sub ID bạn đã dùng khi tạo link, rồi bấm **Xem hiệu quả** để lọc báo cáo theo Sub ID đó. Chiến dịch được lưu trong cài đặt của ứng dụng và có trong bản sao lưu.

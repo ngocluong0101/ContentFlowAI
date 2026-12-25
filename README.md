@@ -30,7 +30,7 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 3. **Viết nội dung** bằng tay, bằng ChatGPT/Claude/Gemini qua sao chép và dán, hoặc bằng Ollama trên máy.
 4. **Lưu, xem trước, duyệt.** Bài đăng dùng đúng bản đã duyệt.
 5. **Đăng ngay hoặc lên lịch.** Máy phải bật và ứng dụng phải chạy vào giờ đăng.
-6. **Theo dõi** ở Hàng đợi, Lịch sử và Phân tích.
+6. **Theo dõi** ở Hàng đợi xuất bản, Lịch sử đăng bài và Phân tích hiệu suất.
 
 ## Tính năng
 
@@ -78,4 +78,4 @@ cd ../frontend && npm run typecheck && npm run lint && npm test && npm run build
 
 Test không gọi mạng thật. Test video cần FFmpeg. Đổi schema: thêm migration mới trong `backend/alembic/versions`, không sửa migration cũ.
 
-Phím tắt: `[` thu gọn thanh bên, `/` tìm kiếm, `Ctrl+S` lưu trong Studio, `Space` phát hoặc dừng, `?` xem tất cả.
+Phím tắt: `Ctrl+K` mở bảng lệnh, `/` tìm trong trang, `[` thu gọn thanh bên, `Ctrl+S` lưu trong Studio, `Space` phát hoặc dừng, `?` xem tất cả.

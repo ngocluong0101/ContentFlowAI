@@ -9,10 +9,10 @@ Mở video trong Studio, thẻ **Nội dung**, viết rồi lưu (Ctrl+S).
 
 ## 2. AI bên ngoài (External AI Mode)
 
-1. Studio, thẻ **AI**: chọn prompt, Page, sản phẩm. Ứng dụng ghép dữ liệu của video vào prompt.
+1. Studio, thẻ **Prompt**: chọn mẫu, Page, sản phẩm. Bấm biểu tượng mở rộng để có hai cột rộng hơn. Ứng dụng ghép dữ liệu của video vào prompt.
 2. Bấm **Sao chép prompt**, dán vào ChatGPT, Claude hoặc Gemini.
-3. Sao chép câu trả lời, dán vào ô **Dán kết quả từ AI**, bấm **Đọc kết quả**.
-4. Xem trước từng trường, chọn trường muốn ghi. Trường đang có nội dung không được chọn sẵn, để tránh ghi đè nhầm.
+3. Sao chép câu trả lời, bấm **Dán từ bộ nhớ tạm** hoặc tự dán vào ô **Dán kết quả từ AI** rồi bấm **Đọc kết quả**.
+4. So sánh nội dung hiện tại với nội dung mới, chọn trường muốn ghi. Ghi xong vẫn bấm **Hoàn tác** được trong vài giây. Trường đang có nội dung không được chọn sẵn, để tránh ghi đè nhầm.
 
 Ứng dụng không tự gửi gì tới các dịch vụ này; bạn là người sao chép. Ứng dụng đọc được:
 
@@ -35,6 +35,8 @@ Nếu JSON sai cú pháp, ứng dụng chỉ ra lỗi và không ghi gì cả.
 ## 3. AI trên máy
 
 Chọn **AI trên máy**, chọn mô hình Ollama, bấm **Tạo nội dung**. Kết quả hiện dần; có thể dừng, tạo lại hoặc bỏ qua. Kết quả cũng qua bước xem trước như trên. Không có Ollama thì hai cách đầu vẫn dùng bình thường.
+
+Trang **AI Assistant** là chỗ trò chuyện nhiều lượt với mô hình trên máy. Nút **Ngữ cảnh** chọn dữ liệu video, Page hay ngữ cảnh đã lưu để gửi kèm. Mỗi câu hỏi và trả lời được lưu ở Lịch sử hỏi; cả cuộc trò chuyện đang mở chỉ được giữ trong thẻ trình duyệt đó.
 
 ## Prompt Library
 
