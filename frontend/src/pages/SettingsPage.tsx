@@ -1,0 +1,167 @@
+/** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+import { useQuery } from '@tanstack/react-query'
+import { Archive, Brush, Download, Plus, Save, Trash2 } from 'lucide-react'
+import { useState } from 'react'
+import { Button, IconButton } from '@/components/ui/button'
+import { ErrorState, Notice, PageHeader, Panel, RowsSkeleton } from '@/components/ui/display'
+import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
+import { useConfirm } from '@/components/ui/overlay'
+import { useAction, useHealth, useSettings } from '@/hooks/data'
+import { api } from '@/lib/api'
+import { formatBytes } from '@/lib/format'
+import { WEEKDAYS } from '@/lib/labels'
+import { cn } from '@/lib/utils'
+import type { ModelList, SettingsResponse, UserSettings } from '@/types'
+
+export default function SettingsPage() {
+  const { data, error, refetch } = useSettings()
+  if (error) return <ErrorState error={error} onRetry={() => void refetch()} />
+  if (!data) return <RowsSkeleton />
+  return <SettingsForm data={data} />
+}
+
+function SettingsForm({ data }: { data: SettingsResponse }) {
+  const [changes, setChanges] = useState<Partial<UserSettings>>({})
+  const values = { ...data.values, ...changes }
+  const set = <K extends keyof UserSettings>(key: K, value: UserSettings[K]) =>
+    setChanges((current) => {
+      const next = { ...current, [key]: value }
+      if (JSON.stringify(value) === JSON.stringify(data.values[key])) delete next[key]
+      return next
+    })
+  const dirty = Object.keys(changes).length > 0
+  const confirm = useConfirm()
+  const save = useAction((body: Partial<UserSettings>) => api.patch('/settings', body), { success: 'Đã lưu cài đặt.', refresh: ['settings', 'health', 'models'], onDone: () => setChanges({}) })
+  const submit = async () => {
+    if (changes.safety_mode === false && !(await confirm({ title: 'Tắt Chế độ an toàn?', body: 'Ứng dụng sẽ không còn giữ khoảng cách giữa các bài và cho phép đăng lại cùng một video. Page có thể bị Facebook hạn chế nếu đăng dồn dập.', action: 'Tắt', danger: true }))) return
+    save.mutate(changes)
+  }
+  const number = (key: keyof UserSettings, label: string, min: number, max: number, hint?: string) => (
+    <Field label={label} hint={hint}><Input type="number" min={min} max={max} value={values[key] as number} onChange={(e) => set(key, Number(e.target.value) as never)} /></Field>
+  )
+  const zones = Intl.supportedValuesOf('timeZone')
+  return (
+    <div className="mx-auto max-w-4xl">
+      <PageHeader title="Cài đặt" actions={<Button variant="primary" icon={Save} disabled={!dirty} loading={save.isPending} onClick={() => void submit()}>Lưu thay đổi</Button>} />
+      <div className="space-y-5">
+        <Panel title="Đăng bài">
+          <div className="space-y-5">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Field label="Múi giờ"><Select value={values.timezone} onChange={(e) => set('timezone', e.target.value)} options={(zones.includes(values.timezone) ? zones : [values.timezone, ...zones]).map((z) => [z, z])} /></Field>
+              <Field label="Phiên bản Graph API" hint="Chỉ đổi khi Meta ngừng phiên bản đang dùng"><Input value={values.graph_api_version} onChange={(e) => set('graph_api_version', e.target.value)} /></Field>
+            </div>
+            <Switch label="Chế độ an toàn" hint="Giữ khoảng cách giữa các bài, giới hạn số bài mỗi ngày và chặn đăng lại cùng một video" checked={values.safety_mode} onChange={(v) => set('safety_mode', v)} />
+            {values.safety_mode && <div className="grid gap-4 sm:grid-cols-2">{number('safety_min_gap_minutes', 'Khoảng cách tối thiểu mỗi Page (phút)', 0, 1440)}{number('safety_daily_cap', 'Tối đa mỗi Page trong 24 giờ', 1, 30)}</div>}
+            <div className="grid gap-4 sm:grid-cols-2">{number('missed_grace_minutes', 'Trễ tối đa vẫn được đăng (phút)', 1, 720, 'Quá mức này, bài chuyển sang Lỡ lịch và chờ bạn quyết định')}{number('max_publish_attempts', 'Số lần gửi tối đa', 1, 10)}</div>
+          </div>
+        </Panel>
+        <SlotsPanel slots={values.posting_slots} onChange={(slots) => set('posting_slots', slots)} />
+        <Panel title="Affiliate">
+          <Field label="Thông báo tiếp thị liên kết mặc định" hint="Đặt trước Affiliate Link trong mọi bài có gắn sản phẩm"><Textarea rows={2} maxLength={500} value={values.affiliate_disclosure} onChange={(e) => set('affiliate_disclosure', e.target.value)} /></Field>
+        </Panel>
+        <Panel title="AI trên máy">
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Địa chỉ Ollama"><Input value={values.ollama_url} onChange={(e) => set('ollama_url', e.target.value)} /></Field>
+            <ModelField value={values.ollama_model} onChange={(v) => set('ollama_model', v)} />
+            {number('ai_temperature', 'Độ sáng tạo', 0, 2)}
+            <Field label="System prompt" className="sm:col-span-2"><Textarea rows={4} value={values.ai_system_prompt} onChange={(e) => set('ai_system_prompt', e.target.value)} /></Field>
+          </div>
+        </Panel>
+        <WhisperPanel model={values.whisper_model} onModel={(m) => set('whisper_model', m)} dirty={'whisper_model' in changes} />
+        <Panel title="Xử lý và lưu trữ">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {number('max_concurrent_tasks', 'Số video xử lý cùng lúc', 1, 4, 'Áp dụng sau khi khởi động lại worker')}
+            {number('max_upload_mb', 'Dung lượng tệp tối đa (MB)', 10, 51200)}
+            {number('min_free_disk_mb', 'Dừng khi ổ đĩa còn dưới (MB)', 100, 1000000)}
+            {number('log_retention_days', 'Giữ nhật ký (ngày)', 1, 365)}
+          </div>
+        </Panel>
+        <MaintenancePanel values={values} set={set} />
+        <Panel title="Môi trường">
+          <dl className="grid gap-x-6 gap-y-2 text-xs sm:grid-cols-[12rem_1fr]">
+            {([['Cơ sở dữ liệu', data.environment.database], ['Thư mục video', data.environment.storage_dir], ['Thư mục sao lưu', data.environment.backup_dir], ['Nơi cất token', data.environment.secret_store], ['Meta App ID và Secret', data.environment.facebook_app_configured ? 'Đã khai báo trong .env' : 'Chưa khai báo. Không đổi được token ngắn hạn sang dài hạn.']] as const).map(([k, v]) => (
+              <div key={k} className="contents"><dt className="text-muted">{k}</dt><dd className="[overflow-wrap:anywhere]">{v}</dd></div>
+            ))}
+          </dl>
+        </Panel>
+      </div>
+    </div>
+  )
+}
+
+function ModelField({ value, onChange }: { value: string; onChange: (model: string) => void }) {
+  const list = useQuery({ queryKey: ['models'], queryFn: () => api.get<ModelList>('/ai/models') }).data
+  const names = list?.models.map((m) => m.name) ?? []
+  return (
+    <Field label="Mô hình mặc định" hint={list && !list.available ? 'Ollama chưa chạy nên chưa liệt kê được mô hình' : undefined}>
+      <Select value={value} onChange={(e) => onChange(e.target.value)} options={[['', 'Mô hình đầu tiên tìm thấy'], ...(value && !names.includes(value) ? [value, ...names] : names).map((n) => [n, n] as [string, string])]} />
+    </Field>
+  )
+}
+
+function SlotsPanel({ slots, onChange }: { slots: UserSettings['posting_slots']; onChange: (slots: UserSettings['posting_slots']) => void }) {
+  const set = (index: number, change: Partial<UserSettings['posting_slots'][number]>) => onChange(slots.map((s, i) => (i === index ? { ...s, ...change } : s)))
+  return (
+    <Panel title="Khung giờ dùng lại" actions={<Button size="sm" icon={Plus} onClick={() => onChange([...slots, { name: 'Buổi tối', time: '20:00', weekdays: [0, 1, 2, 3, 4, 5, 6] }])}>Thêm khung giờ</Button>}>
+      {slots.length ? (
+        <ul className="space-y-3">
+          {slots.map((slot, index) => (
+            <li key={slot.id ?? index} className="flex flex-wrap items-center gap-3">
+              <Input aria-label="Tên khung giờ" className="w-40" maxLength={100} value={slot.name} onChange={(e) => set(index, { name: e.target.value })} />
+              <Input aria-label="Giờ" type="time" className="w-36" value={slot.time} onChange={(e) => set(index, { time: e.target.value })} />
+              <div className="flex gap-1" role="group" aria-label="Ngày trong tuần">
+                {WEEKDAYS.map((day, d) => {
+                  const on = slot.weekdays.includes(d)
+                  return <button key={day} type="button" aria-pressed={on} onClick={() => (!on || slot.weekdays.length > 1) && set(index, { weekdays: on ? slot.weekdays.filter((x) => x !== d) : [...slot.weekdays, d].sort() })} className={cn('h-8 w-9 rounded border text-xs text-muted', on && 'border-accent bg-accent/15 font-medium text-accent-soft')}>{day}</button>
+                })}
+              </div>
+              <IconButton label="Xóa khung giờ" icon={Trash2} onClick={() => onChange(slots.filter((_, i) => i !== index))} />
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-muted">Lưu các giờ đăng quen thuộc để chọn nhanh khi lên lịch.</p>}
+    </Panel>
+  )
+}
+
+function WhisperPanel({ model, onModel, dirty }: { model: string; onModel: (model: string) => void; dirty: boolean }) {
+  const whisper = useHealth().data?.whisper
+  const confirm = useConfirm()
+  const download = useAction(() => api.post('/whisper/download', { model, confirm: true }), { success: 'Đang tải mô hình. Theo dõi trong Hàng đợi, thẻ Xử lý video.', refresh: ['tasks', 'health'] })
+  const chosen = whisper?.models.find((m) => m.name === model)
+  return (
+    <Panel title="Nhận dạng giọng nói">
+      {!whisper ? <RowsSkeleton rows={1} /> : (
+        <div className="space-y-4">
+          {!whisper.installed && <Notice title="Faster Whisper chưa được cài">Đây là thành phần tùy chọn. Cách cài có trong docs/INSTALL.md.</Notice>}
+          <div className="flex flex-wrap items-end gap-3">
+            <Field label="Mô hình" className="w-72"><Select value={model} onChange={(e) => onModel(e.target.value)} options={whisper.models.map((m) => [m.name, `${m.name}, khoảng ${formatBytes(m.size_mb * 1024 * 1024)}${m.downloaded ? ', đã tải' : ''}`])} /></Field>
+            {whisper.installed && chosen && !chosen.downloaded && (
+              <Button icon={Download} loading={download.isPending} disabled={dirty} onClick={() => void confirm({ title: `Tải mô hình ${model}?`, body: `Cần tải khoảng ${formatBytes(chosen.size_mb * 1024 * 1024)} từ Hugging Face. Sau đó nhận dạng chạy hoàn toàn trên máy.`, action: 'Tải mô hình' }).then((ok) => ok && download.mutate(undefined))}>Tải mô hình</Button>
+            )}
+          </div>
+          {dirty && <p className="text-xs text-muted">Lưu thay đổi trước khi tải mô hình mới.</p>}
+        </div>
+      )}
+    </Panel>
+  )
+}
+
+function MaintenancePanel({ values, set }: { values: UserSettings; set: <K extends keyof UserSettings>(key: K, value: UserSettings[K]) => void }) {
+  const backups = useQuery({ queryKey: ['backups'], queryFn: () => api.get<{ name: string; size: number }[]>('/backups') }).data
+  const backup = useAction(() => api.post<{ name: string }>('/backups'), { success: (b) => `Đã tạo ${b.name}.`, refresh: ['backups'] })
+  const cleanup = useAction(() => api.post<{ files_removed: number; bytes_freed: number }>('/cleanup'), { success: (r) => `Đã xóa ${r.files_removed} tệp tạm, giải phóng ${formatBytes(r.bytes_freed)}.`, refresh: ['health'] })
+  return (
+    <Panel title="Sao lưu và dọn dẹp">
+      <div className="space-y-4">
+        <Switch label="Tự sao lưu hằng ngày" hint="Chỉ gồm cơ sở dữ liệu. Video và token không nằm trong bản sao lưu." checked={values.auto_backup} onChange={(v) => set('auto_backup', v)} />
+        <Field label="Số bản sao lưu giữ lại" className="w-48"><Input type="number" min={1} max={60} value={values.backup_keep} onChange={(e) => set('backup_keep', Number(e.target.value))} /></Field>
+        <div className="flex flex-wrap gap-2">
+          <Button icon={Archive} loading={backup.isPending} onClick={() => backup.mutate(undefined)}>Sao lưu ngay</Button>
+          <Button icon={Brush} loading={cleanup.isPending} onClick={() => cleanup.mutate(undefined)}>Dọn tệp tạm</Button>
+        </div>
+        {Boolean(backups?.length) && <ul className="divide-y text-xs text-muted">{backups!.slice(0, 7).map((b) => <li key={b.name} className="flex justify-between py-1.5"><span>{b.name}</span><span className="tabular-nums">{formatBytes(b.size)}</span></li>)}</ul>}
+      </div>
+    </Panel>
+  )
+}

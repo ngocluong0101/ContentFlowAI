@@ -1,0 +1,127 @@
+/** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    color-scheme: light;
+    --canvas: 244 244 247;
+    --panel: 255 255 255;
+    --raised: 238 239 244;
+    --line: 217 219 228;
+    --ink: 24 26 36;
+    --muted: 92 97 115;
+    --accent: 79 70 229;
+    --accent-ink: 255 255 255;
+    --accent-soft: 67 56 202;
+    --good: 4 120 87;
+    --warn: 161 84 8;
+    --bad: 190 24 60;
+    --info: 3 105 161;
+    --chart: 79 70 229;
+  }
+  .dark {
+    color-scheme: dark;
+    --canvas: 13 15 22;
+    --panel: 20 23 33;
+    --raised: 31 35 48;
+    --line: 45 50 67;
+    --ink: 232 234 242;
+    --muted: 153 159 180;
+    --accent: 99 91 245;
+    --accent-ink: 255 255 255;
+    --accent-soft: 165 160 255;
+    --good: 74 200 150;
+    --warn: 240 180 80;
+    --bad: 250 120 140;
+    --info: 110 185 245;
+    --chart: 129 121 250;
+  }
+  * {
+    @apply border-line;
+  }
+  body {
+    @apply bg-canvas font-sans text-sm text-ink antialiased;
+  }
+  :focus-visible {
+    @apply outline-none ring-2 ring-accent ring-offset-1 ring-offset-canvas;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  .field {
+    @apply w-full rounded-md border bg-canvas px-3 py-2 text-sm text-ink transition-colors placeholder:text-muted/70 hover:border-muted/50 focus:border-accent focus:outline-none focus:ring-1 focus:ring-accent disabled:cursor-not-allowed disabled:opacity-60;
+  }
+  select.field {
+    @apply pr-8;
+  }
+}
+
+/* FullCalendar follows the app theme. */
+.fc {
+  --fc-border-color: rgb(var(--line));
+  --fc-page-bg-color: transparent;
+  --fc-today-bg-color: rgb(var(--accent) / 0.08);
+  --fc-list-event-hover-bg-color: rgb(var(--raised));
+  --fc-neutral-bg-color: rgb(var(--raised));
+  --fc-now-indicator-color: rgb(var(--bad));
+}
+.fc .fc-event {
+  @apply cursor-pointer rounded border-0 px-1 py-0.5 text-xs;
+}
+.fc .fc-daygrid-event-harness .fc-event,
+.fc .fc-timegrid-event {
+  @apply bg-raised text-ink;
+}
+.fc .fc-event-main,
+.fc .fc-daygrid-event {
+  @apply text-ink;
+}
+.fc .fc-col-header-cell-cushion,
+.fc .fc-daygrid-day-number,
+.fc .fc-timegrid-axis-cushion,
+.fc .fc-timegrid-slot-label-cushion {
+  @apply text-xs font-medium text-muted;
+}
+.fc .fc-timegrid-slot {
+  height: 2rem;
+}
+.fc .fc-toolbar.fc-header-toolbar {
+  @apply mb-4 flex-wrap gap-2;
+}
+.fc .fc-toolbar-title {
+  @apply text-base font-semibold;
+}
+.fc .fc-button-primary {
+  @apply border-line bg-panel px-3 py-1.5 text-sm font-medium text-muted shadow-none hover:border-line hover:bg-raised hover:text-ink;
+}
+.fc .fc-button-primary:not(:disabled).fc-button-active,
+.fc .fc-button-primary:not(:disabled):active {
+  @apply border-line bg-raised text-ink;
+}
+.fc .fc-button-primary:disabled {
+  @apply border-line bg-panel text-muted;
+}
+.fc .fc-button-primary:focus,
+.fc .fc-button-primary:not(:disabled).fc-button-active:focus {
+  @apply shadow-none;
+}
+.fc .fc-button-primary:focus-visible {
+  @apply ring-2 ring-accent;
+}
+/* The event content draws its own status dot. */
+.fc .fc-list-event-graphic {
+  display: none;
+}
+.fc .fc-list-event td {
+  @apply bg-transparent py-2 text-sm;
+}

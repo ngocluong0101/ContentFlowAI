@@ -1,0 +1,335 @@
+/** Publish now, schedule, bulk schedule and job details. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+import { useQuery } from '@tanstack/react-query'
+import { ArrowRight, Ban, CalendarClock, Clapperboard, Copy, ExternalLink, Play, RotateCw, Send } from 'lucide-react'
+import { useState } from 'react'
+import { Link } from 'react-router-dom'
+import { Button } from '@/components/ui/button'
+import { EmptyState, Notice, Progress, RowsSkeleton, StatusBadge } from '@/components/ui/display'
+import { Checkbox, Field, Input, Select } from '@/components/ui/form'
+import { Dialog, useConfirm } from '@/components/ui/overlay'
+import { useAccounts, useAction, useHealth, useSettings, useZone } from '@/hooks/data'
+import { api } from '@/lib/api'
+import { addMinutes, formatDateTime, nextSlots, toWall, wallToIso } from '@/lib/time'
+import type { Attempt, Content, ContentRow, Job, Paged } from '@/types'
+
+const REFRESH = ['jobs', 'job', 'content', 'video', 'videos', 'dashboard', 'manual-tasks']
+
+export function PostPreviews({ content, accountIds }: { content: Content; accountIds?: number[] }) {
+  const shown = content.previews.filter((p) => !accountIds || p.account_id === null || accountIds.includes(p.account_id))
+  return (
+    <div className="space-y-3">
+      {shown.map((preview) => (
+        <article key={preview.account_id ?? 0} className="rounded-md border bg-canvas p-4">
+          <p className="mb-2 text-xs text-muted">{preview.page_name || 'Chưa chọn Page'}</p>
+          {preview.title && <p className="mb-1 font-semibold">{preview.title}</p>}
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{preview.text || <span className="text-muted">Chưa có nội dung</span>}</p>
+        </article>
+      ))}
+      {content.comment_preview && (
+        <article className="rounded-md border border-dashed bg-canvas p-4">
+          <p className="mb-2 text-xs text-muted">Bình luận Affiliate, gửi một lần sau khi đăng</p>
+          <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{content.comment_preview}</p>
+        </article>
+      )}
+    </div>
+  )
+}
+
+function RuntimeWarnings() {
+  const health = useHealth().data
+  if (!health) return null
+  return (
+    <>
+      {!health.worker.ok && <Notice tone="warn" title="Worker chưa chạy">Bài sẽ nằm trong hàng đợi. Nếu worker chạy lại quá trễ, bài chuyển sang Lỡ lịch để bạn quyết định.</Notice>}
+      {health.publishing_paused && <Notice tone="warn" title="Đang tạm dừng toàn bộ hoạt động đăng">Bài chỉ được gửi sau khi bạn bấm Tiếp tục đăng bài.</Notice>}
+    </>
+  )
+}
+
+function PageChoice({ content, chosen, onChange }: { content: Content; chosen: number[]; onChange: (ids: number[]) => void }) {
+  const accounts = useAccounts().data?.items ?? []
+  return (
+    <fieldset className="space-y-2">
+      <legend className="mb-2 text-xs font-medium text-muted">Page</legend>
+      {content.target_account_ids.map((id) => {
+        const account = accounts.find((a) => a.id === id)
+        return (
+          <Checkbox
+            key={id}
+            label={account?.name ?? `Page ${id}`}
+            hint={account && account.status !== 'connected' ? account.last_error || 'Page chưa sẵn sàng' : undefined}
+            checked={chosen.includes(id)}
+            onChange={(on) => onChange(on ? [...chosen, id] : chosen.filter((x) => x !== id))}
+          />
+        )
+      })}
+    </fieldset>
+  )
+}
+
+export function PublishNowDialog({ content, onClose }: { content: Content; onClose: () => void }) {
+  const [chosen, setChosen] = useState(content.target_account_ids)
+  const [repost, setRepost] = useState(false)
+  const safety = useSettings().data?.values.safety_mode ?? true
+  const publish = useAction(
+    () => api.post<Job[]>('/publishing/facebook', { content_id: content.id, account_ids: chosen, confirm: true, allow_repost: repost }),
+    { success: (jobs) => `Đã đưa ${jobs.length} bài vào hàng gửi.`, refresh: REFRESH, onDone: onClose },
+  )
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Đăng ngay lên Facebook"
+      description="Bài sẽ hiển thị công khai trên Page ngay sau khi Facebook xử lý xong. Ứng dụng không thể thu hồi bài đã đăng."
+      footer={
+        <>
+          <Button onClick={onClose}>Quay lại</Button>
+          <Button variant="primary" icon={Send} disabled={!chosen.length} loading={publish.isPending} onClick={() => publish.mutate(undefined)}>Đăng lên {chosen.length} Page</Button>
+        </>
+      }
+    >
+      <div className="space-y-4">
+        <RuntimeWarnings />
+        <PageChoice content={content} chosen={chosen} onChange={setChosen} />
+        {!safety && <Checkbox label="Cho phép đăng lại" hint="Chỉ chọn khi bạn muốn video này xuất hiện thêm lần nữa trên cùng Page" checked={repost} onChange={setRepost} />}
+        <PostPreviews content={content} accountIds={chosen} />
+      </div>
+    </Dialog>
+  )
+}
+
+/** Date and time in the configured timezone, plus the next reusable slots. */
+export function TimeField({ value, onChange }: { value: string; onChange: (wall: string) => void }) {
+  const { zone } = useZone()
+  const slots = useSettings().data?.values.posting_slots ?? []
+  const upcoming = slots
+    .flatMap((slot) => nextSlots(slot, new Date(), zone, 2).map((wall) => ({ wall, name: slot.name })))
+    .sort((a, b) => a.wall.localeCompare(b.wall))
+    .slice(0, 6)
+  return (
+    <div className="space-y-2">
+      <Field label="Thời điểm đăng" hint={`Theo múi giờ ${zone}`}>
+        <Input type="datetime-local" className="max-w-xs" value={value} min={toWall(new Date(), zone)} onChange={(e) => onChange(e.target.value)} />
+      </Field>
+      {upcoming.length > 0 && (
+        <div className="flex flex-wrap gap-2">
+          {upcoming.map(({ wall, name }) => (
+            <Button key={wall + name} size="sm" onClick={() => onChange(wall)}>{name}: {formatDateTime(wallToIso(wall, zone), zone)}</Button>
+          ))}
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function ScheduleDialog({ content, onClose }: { content: Content; onClose: () => void }) {
+  const { zone } = useZone()
+  const [chosen, setChosen] = useState(content.target_account_ids)
+  const [wall, setWall] = useState(() => addMinutes(toWall(new Date(), zone), 60))
+  const [draft, setDraft] = useState(false)
+  const [repost, setRepost] = useState(false)
+  const safety = useSettings().data?.values.safety_mode ?? true
+  const save = useAction(
+    () =>
+      api.post<Job[]>('/jobs/schedule-bulk', {
+        confirm: true,
+        items: chosen.map((account_id) => ({ content_id: content.id, account_id, mode: draft ? 'draft' : 'schedule', scheduled_at: wallToIso(wall, zone), allow_repost: repost })),
+      }),
+    { success: (jobs) => (draft ? `Đã lưu ${jobs.length} lịch nháp.` : `Đã lên lịch ${jobs.length} bài.`), refresh: REFRESH, onDone: onClose },
+  )
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title="Lên lịch đăng"
+      footer={
+        <>
+          <Button onClick={onClose}>Quay lại</Button>
+          <Button variant="primary" icon={CalendarClock} disabled={!chosen.length || !wall} loading={save.isPending} onClick={() => save.mutate(undefined)}>{draft ? 'Lưu lịch nháp' : `Lên lịch cho ${chosen.length} Page`}</Button>
+        </>
+      }
+    >
+      <div className="space-y-5">
+        <RuntimeWarnings />
+        <TimeField value={wall} onChange={setWall} />
+        <PageChoice content={content} chosen={chosen} onChange={setChosen} />
+        <Checkbox label="Chỉ lưu lịch nháp" hint="Bài nháp nằm trên lịch nhưng không được đăng cho tới khi bạn kích hoạt" checked={draft} onChange={setDraft} />
+        {!safety && <Checkbox label="Cho phép đăng lại" checked={repost} onChange={setRepost} />}
+        <Notice>Máy tính phải bật và ứng dụng phải đang chạy vào giờ đăng.</Notice>
+        <PostPreviews content={content} accountIds={chosen} />
+      </div>
+    </Dialog>
+  )
+}
+
+interface BulkRow {
+  content_id: number
+  account_id: number
+  title: string
+  wall: string
+}
+
+/** Two steps: choose content and spacing, then review the whole queue before confirming. */
+export function BulkScheduleDialog({ onClose }: { onClose: () => void }) {
+  const { zone, at } = useZone()
+  const accounts = useAccounts().data?.items.filter((a) => a.status !== 'disconnected') ?? []
+  const approved = useQuery({ queryKey: ['content', 'approved'], queryFn: () => api.get<Paged<ContentRow>>('/content', { status: 'approved', page_size: 100 }) }).data?.items
+  const [chosen, setChosen] = useState<number[]>([])
+  const [start, setStart] = useState(() => addMinutes(toWall(new Date(), zone), 60))
+  const [gap, setGap] = useState(240)
+  const [rows, setRows] = useState<BulkRow[] | null>(null)
+  const pageName = (id: number) => accounts.find((a) => a.id === id)?.name ?? `Page ${id}`
+  const build = () => {
+    const list = chosen.map((id) => approved!.find((c) => c.id === id)!)
+    setRows(list.flatMap((c, i) => c.target_account_ids.map((account_id) => ({ content_id: c.id, account_id, title: c.title || c.video_name, wall: addMinutes(start, i * gap) }))))
+  }
+  const save = useAction(
+    () => api.post<Job[]>('/jobs/schedule-bulk', { confirm: true, items: rows!.map((r) => ({ content_id: r.content_id, account_id: r.account_id, mode: 'schedule', scheduled_at: wallToIso(r.wall, zone) })) }),
+    { success: (jobs) => `Đã lên lịch ${jobs.length} bài.`, refresh: REFRESH, onDone: onClose },
+  )
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      size="lg"
+      title={rows ? 'Xem lại hàng đợi trước khi xác nhận' : 'Lên lịch hàng loạt'}
+      description={rows ? 'Nếu một bài không hợp lệ, cả danh sách không được lưu.' : 'Chỉ hiện nội dung đã duyệt.'}
+      footer={
+        rows ? (
+          <>
+            <Button onClick={() => setRows(null)}>Quay lại</Button>
+            <Button variant="primary" loading={save.isPending} disabled={!rows.length || rows.some((r) => !r.wall)} onClick={() => save.mutate(undefined)}>Xác nhận {rows.length} bài</Button>
+          </>
+        ) : (
+          <Button variant="primary" disabled={!chosen.length || !start} onClick={build}>Xem trước <ArrowRight size={15} /></Button>
+        )
+      }
+    >
+      {rows ? (
+        <ul className="divide-y rounded-md border">
+          {rows.map((row, index) => (
+            <li key={`${row.content_id}-${row.account_id}`} className="flex flex-wrap items-center gap-3 px-3 py-2.5">
+              <span className="w-6 text-right tabular-nums text-muted">{index + 1}</span>
+              <div className="min-w-0 flex-1">
+                <p className="truncate">{row.title}</p>
+                <p className="text-xs text-muted">{pageName(row.account_id)}, {row.wall ? at(wallToIso(row.wall, zone)) : 'chưa có giờ'}</p>
+              </div>
+              <Input type="datetime-local" aria-label={`Giờ đăng bài ${index + 1}`} className="w-52" value={row.wall} onChange={(e) => setRows(rows.map((r, i) => (i === index ? { ...r, wall: e.target.value } : r)))} />
+            </li>
+          ))}
+        </ul>
+      ) : !approved ? (
+        <RowsSkeleton rows={3} />
+      ) : !approved.length ? (
+        <EmptyState icon={CalendarClock} title="Chưa có nội dung nào được duyệt">Mở video trong Studio, soạn nội dung và bấm Duyệt.</EmptyState>
+      ) : (
+        <div className="space-y-5">
+          <div className="flex flex-wrap items-start gap-4">
+            <TimeField value={start} onChange={setStart} />
+            <Field label="Cách nhau (phút)" className="w-36"><Input type="number" min={0} value={gap} onChange={(e) => setGap(Number(e.target.value))} /></Field>
+          </div>
+          <div className="space-y-2.5">
+            {approved.map((c) => (
+              <Checkbox
+                key={c.id}
+                label={c.title || c.video_name}
+                hint={c.target_account_ids.length ? c.target_account_ids.map(pageName).join(', ') : 'Chưa chọn Page đích trong Studio'}
+                disabled={!c.target_account_ids.length}
+                checked={chosen.includes(c.id)}
+                onChange={(on) => setChosen(on ? [...chosen, c.id] : chosen.filter((id) => id !== c.id))}
+              />
+            ))}
+          </div>
+        </div>
+      )}
+    </Dialog>
+  )
+}
+
+export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => void }) {
+  const { zone, at } = useZone()
+  const confirm = useConfirm()
+  const { data, error } = useQuery({
+    queryKey: ['job', jobId],
+    queryFn: () => api.get<{ job: Job; attempts: Attempt[] }>(`/jobs/${jobId}`),
+    refetchInterval: 4000,
+  })
+  const [wall, setWall] = useState<string | null>(null)
+  const act = useAction(({ path, body }: { path: string; body?: unknown }) => api.post(`/jobs/${jobId}/${path}`, body ?? {}), { success: 'Đã cập nhật.', refresh: REFRESH, onDone: () => setWall(null) })
+  const job = data?.job
+  if (!job) return <Dialog open onClose={onClose} title="Chi tiết bài">{error ? <Notice tone="bad">{error.message}</Notice> : <RowsSkeleton rows={3} />}</Dialog>
+
+  const inFlight = ['uploading', 'platform_processing'].includes(job.status)
+  const movable = !inFlight && job.status !== 'published'
+  const cancel = async () => {
+    const ok = await confirm({ title: 'Hủy bài này?', body: `${job.title || 'Bài chưa có tiêu đề'} trên ${job.page_name}. Video và nội dung vẫn được giữ.`, action: 'Hủy bài', danger: true })
+    if (ok) act.mutate({ path: 'cancel' })
+  }
+  const retryComment = async () => {
+    const unsure = job.comment_status === 'unknown'
+    const ok = !unsure || (await confirm({ title: 'Bạn đã mở bài và không thấy bình luận?', body: 'Lần gửi trước không rõ kết quả. Gửi lại khi bình luận đã tồn tại sẽ tạo bình luận trùng.', action: 'Đã kiểm tra, gửi lại' }))
+    if (ok) act.mutate({ path: 'comment/retry', body: { checked: unsure } })
+  }
+  return (
+    <Dialog open onClose={onClose} size="lg" title={job.title || 'Bài chưa có tiêu đề'} description={job.page_name}>
+      <div className="space-y-5">
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+          <StatusBadge status={job.status} />
+          <span>{job.published_at ? `Đăng lúc ${at(job.published_at)}` : job.scheduled_at ? `Hẹn ${at(job.scheduled_at)}` : 'Chưa có giờ'}</span>
+          {job.next_attempt_at && job.status === 'scheduled' && job.attempts > 0 && <span className="text-muted">Thử lại lúc {at(job.next_attempt_at)}</span>}
+        </div>
+        {job.status === 'uploading' && <Progress value={job.progress} label="Tiến độ gửi" />}
+        {job.error && <Notice tone={job.status === 'failed' ? 'bad' : 'warn'}>{job.error}</Notice>}
+        <div className="flex flex-wrap gap-2">
+          {job.permalink && <Button asChild><a href={job.permalink} target="_blank" rel="noreferrer"><ExternalLink size={15} /> Xem trên Facebook</a></Button>}
+          <Button asChild><Link to={`/studio/${job.video_id}`}><Clapperboard size={15} /> Mở Studio</Link></Button>
+          {job.status === 'draft' && <Button variant="primary" icon={Play} disabled={!job.scheduled_at} onClick={() => act.mutate({ path: 'activate' })}>Kích hoạt lịch</Button>}
+          {['failed', 'missed', 'needs_review'].includes(job.status) && <Button variant="primary" icon={RotateCw} loading={act.isPending} onClick={() => act.mutate({ path: 'retry' })}>Thử lại</Button>}
+          {movable && <Button icon={CalendarClock} onClick={() => setWall(job.scheduled_at ? toWall(job.scheduled_at, zone) : addMinutes(toWall(new Date(), zone), 60))}>Đổi giờ</Button>}
+          <Button icon={Copy} onClick={() => act.mutate({ path: 'duplicate', body: { scheduled_at: null } })}>Nhân bản thành nháp</Button>
+          {!['published', 'cancelled', 'platform_processing'].includes(job.status) && <Button variant="danger" icon={Ban} disabled={job.cancel_requested} onClick={() => void cancel()}>Hủy bài</Button>}
+        </div>
+        {wall !== null && (
+          <div className="flex flex-wrap items-start gap-3 rounded-md border p-4">
+            <TimeField value={wall} onChange={setWall} />
+            <Button variant="primary" className="mt-6" disabled={!wall} loading={act.isPending} onClick={() => act.mutate({ path: 'reschedule', body: { scheduled_at: wallToIso(wall, zone) } })}>Lưu giờ mới</Button>
+          </div>
+        )}
+        {job.comment_status && (
+          <section className="space-y-2 border-t pt-4">
+            <div className="flex items-center justify-between"><h3 className="font-medium">Bình luận Affiliate</h3><StatusBadge status={job.comment_status} /></div>
+            {job.comment_error && <p className="text-muted">{job.comment_error}</p>}
+            {['failed', 'unknown'].includes(job.comment_status) && (
+              <div className="flex gap-2">
+                <Button size="sm" onClick={() => void retryComment()}>Gửi lại bình luận</Button>
+                <Button size="sm" onClick={() => act.mutate({ path: 'comment/close' })}>Tôi đã tự xử lý</Button>
+              </div>
+            )}
+          </section>
+        )}
+        <section className="border-t pt-4">
+          <h3 className="mb-2 font-medium">Các lần gửi</h3>
+          {data.attempts.length ? (
+            <ul className="divide-y">
+              {data.attempts.map((attempt) => (
+                <li key={attempt.id} className="py-2.5">
+                  <div className="flex flex-wrap justify-between gap-2"><span>Lần {attempt.number}, {at(attempt.created_at)}</span><StatusBadge status={attempt.outcome || 'running'} /></div>
+                  {attempt.error && <p className="mt-1 text-muted [overflow-wrap:anywhere]">{attempt.error}</p>}
+                  {attempt.responses.length > 0 && (
+                    <details className="mt-1 text-xs text-muted"><summary className="cursor-pointer">Phản hồi từ Facebook</summary><pre className="mt-2 max-h-60 overflow-auto rounded bg-canvas p-3">{JSON.stringify(attempt.responses, null, 2)}</pre></details>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : <p className="text-muted">Chưa gửi lần nào.</p>}
+        </section>
+      </div>
+    </Dialog>
+  )
+}
+
+export const AccountFilter = ({ value, onChange }: { value: string; onChange: (value: string) => void }) => {
+  const accounts = useAccounts().data?.items ?? []
+  if (!accounts.length) return null
+  return <Select aria-label="Page" className="w-48" value={value} onChange={(e) => onChange(e.target.value)} options={[['', 'Mọi Page'], ...accounts.map((a) => [a.id, a.name] as [number, string])]} />
+}
