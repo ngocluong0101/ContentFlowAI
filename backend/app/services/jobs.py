@@ -1,0 +1,411 @@
+"""Creating and controlling publishing jobs. The worker executes them.
+
+@author: Ngoc Luong <ngocluongg0101@gmail.com>
+"""
+
+import hashlib
+from datetime import datetime, timedelta
+from typing import Any
+from uuid import uuid4
+
+from sqlalchemy import func, select, update
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+
+from app.core.errors import Conflict, Invalid, NotFound
+from app.core.time import utcnow
+from app.integrations.registry import get_publisher
+from app.models import (
+    ApprovalSnapshot,
+    ContentProject,
+    PublishHistory,
+    PublishingAttempt,
+    PublishingJob,
+    SocialAccount,
+    VideoVersion,
+)
+from app.services import workflow
+from app.services.accounts import get_account, missing_permissions
+from app.services.content import compose_comment, current_snapshot, get_content, media_facts
+from app.services.settings import UserSettings, load_settings
+
+MAX_AHEAD = timedelta(days=365)
+# Publishing was requested, so the post may exist even though it is not confirmed.
+UNKNOWN_STAGES = {"finishing", "finished"}
+
+
+def _unknown_outcome() -> Conflict:
+    return Conflict(
+        "Chưa rõ bài này đã xuất hiện trên Page hay chưa.",
+        code="unknown_outcome",
+        hint="Bấm Thử lại để đối chiếu với Facebook trước. Nếu đã tự kiểm tra trên Page, hãy hủy bài rồi tạo bài mới.",
+    )
+
+
+def get_job(session: Session, job_id: int) -> PublishingJob:
+    job = session.get(PublishingJob, job_id)
+    if job is None:
+        raise NotFound("Không tìm thấy bài đăng.")
+    return job
+
+
+def _lock_job(session: Session, job_id: int) -> PublishingJob:
+    """Load a job and hold SQLite's write lock until commit, so the worker cannot claim it meanwhile."""
+    job = get_job(session, job_id)
+    held = session.execute(
+        update(PublishingJob)
+        .where(PublishingJob.id == job_id, PublishingJob.status == job.status)
+        .values(updated_at=utcnow())
+        .execution_options(synchronize_session=False)
+    )
+    if getattr(held, "rowcount", 0) != 1:
+        session.rollback()
+        raise Conflict("Trạng thái bài vừa thay đổi. Hãy tải lại rồi thử lại.", code="stale_job")
+    session.refresh(job)
+    return job
+
+
+def _key(account: SocialAccount, file_sha256: str, nonce: str = "") -> str:
+    """Same file on the same Page means the same post, whatever the caption says."""
+    raw = f"{account.platform}:{account.external_id}:{file_sha256}:{nonce}"
+    return hashlib.sha256(raw.encode()).hexdigest()
+
+
+def _require_snapshot(session: Session, content: ContentProject, account: SocialAccount) -> ApprovalSnapshot:
+    snapshot = current_snapshot(session, content)
+    if content.status != "approved" or snapshot is None:
+        raise Conflict("Nội dung chưa được duyệt.", code="not_approved", hint="Duyệt nội dung trong Studio trước.")
+    if account.id not in snapshot.payload["target_account_ids"]:
+        raise Conflict(
+            f"Page “{account.name}” không nằm trong nội dung đã duyệt.",
+            code="page_not_approved",
+            hint="Thêm Page vào danh sách đích trong Studio rồi duyệt lại.",
+        )
+    return snapshot
+
+
+def _check_account(account: SocialAccount) -> None:
+    if account.status == "disconnected" or not account.secret_key:
+        raise Conflict(f"Page “{account.name}” chưa kết nối.", code="account_disconnected")
+    if missing := missing_permissions(account):
+        raise Conflict(f"Token của Page thiếu quyền: {', '.join(missing)}.", code="missing_permissions")
+
+
+def _check_media(session: Session, snapshot: ApprovalSnapshot, account: SocialAccount, version: str) -> None:
+    media = session.get(VideoVersion, snapshot.version_id)
+    assert media
+    errors = [
+        i.message for i in get_publisher(account.platform, version).validate(media_facts(media)) if i.level == "error"
+    ]
+    if errors:
+        raise Invalid(
+            " ".join(errors),
+            code="media_not_accepted",
+            hint="Xử lý video bằng preset Facebook Reels rồi chọn phiên bản mới để đăng.",
+            details=errors,
+        )
+
+
+def _check_comment(snapshot: ApprovalSnapshot, account: SocialAccount, version: str) -> None:
+    permission = get_publisher(account.platform, version).comment_permission
+    if compose_comment(snapshot.payload) and account.permissions is not None and permission not in account.permissions:
+        raise Conflict(
+            f"Token của “{account.name}” thiếu quyền {permission} để đăng bình luận.",
+            code="missing_permissions",
+            hint="Cấp thêm quyền rồi kết nối lại, hoặc chỉ đặt Affiliate Link trong caption.",
+        )
+
+
+def _check_pace(
+    session: Session, account: SocialAccount, when: datetime, settings: UserSettings, ignore_job: int | None
+) -> None:
+    """Safety Mode limits: minimum gap and daily cap per Page, counting published and pending posts."""
+    platform_limit = get_publisher(account.platform, settings.graph_api_version).daily_limit
+    day = timedelta(days=1)
+    pending = select(func.coalesce(PublishingJob.published_at, PublishingJob.scheduled_at)).where(
+        PublishingJob.account_id == account.id,
+        PublishingJob.id != (ignore_job or 0),
+        PublishingJob.status.in_([workflow.SCHEDULED, workflow.PUBLISHED, *workflow.IN_FLIGHT]),
+        PublishingJob.scheduled_at.between(when - day, when + day),
+    )
+    times = [t for t in session.scalars(pending) if t is not None]
+    if settings.safety_mode and settings.safety_min_gap_minutes:
+        gap = timedelta(minutes=settings.safety_min_gap_minutes)
+        if any(abs(t - when) < gap for t in times):
+            raise Conflict(
+                f"Page “{account.name}” đã có bài khác cách chưa tới {settings.safety_min_gap_minutes} phút.",
+                code="too_close",
+                hint="Chọn giờ khác, hoặc đổi khoảng cách tối thiểu trong Cài đặt > Đăng bài.",
+            )
+    limit = min(settings.safety_daily_cap, platform_limit) if settings.safety_mode else platform_limit
+    if sum(1 for t in times if when - day < t <= when) >= limit:
+        raise Conflict(
+            f"Page “{account.name}” đã đủ {limit} bài trong 24 giờ trước thời điểm này.",
+            code="daily_limit",
+            hint="Chọn ngày khác, hoặc đổi giới hạn trong Cài đặt > Đăng bài.",
+        )
+
+
+def _reserve_key(
+    session: Session,
+    account: SocialAccount,
+    snapshot: ApprovalSnapshot,
+    settings: UserSettings,
+    allow_repost: bool,
+    ignore_job: int | None = None,
+) -> str:
+    key = _key(account, snapshot.file_sha256)
+    clash = session.scalar(
+        select(PublishingJob).where(
+            PublishingJob.idempotency_key == key,
+            PublishingJob.status.in_(workflow.OCCUPYING),
+            PublishingJob.id != (ignore_job or 0),
+        )
+    )
+    if clash is None:
+        return key
+    if clash.status == workflow.PUBLISHED and allow_repost and not settings.safety_mode:
+        return _key(account, snapshot.file_sha256, uuid4().hex)
+    if clash.status == workflow.PUBLISHED:
+        raise Conflict(
+            f"Video này đã được đăng lên “{account.name}”.",
+            code="already_published",
+            hint="Muốn đăng lại, hãy tắt Chế độ an toàn rồi chọn “Cho phép đăng lại”.",
+            details={"job_id": clash.id},
+        )
+    raise Conflict(
+        f"Video này đã có bài đang chờ trên “{account.name}”.", code="duplicate_job", details={"job_id": clash.id}
+    )
+
+
+def _check_time(when: datetime) -> None:
+    now = utcnow()
+    if when < now - timedelta(minutes=1):
+        raise Invalid("Thời điểm đăng đã qua.", code="time_in_past")
+    if when > now + MAX_AHEAD:
+        raise Invalid("Chỉ lên lịch được trong vòng một năm.")
+
+
+def _arm(
+    session: Session,
+    job: PublishingJob,
+    content: ContentProject,
+    account: SocialAccount,
+    when: datetime,
+    allow_repost: bool,
+) -> None:
+    """Run every guard, then put the job in the queue bound to the approved snapshot."""
+    settings = load_settings(session)
+    _check_time(when)
+    _check_account(account)
+    snapshot = _require_snapshot(session, content, account)
+    _check_media(session, snapshot, account, settings.graph_api_version)
+    _check_comment(snapshot, account, settings.graph_api_version)
+    if job.stage in UNKNOWN_STAGES and job.snapshot_id != snapshot.id:
+        raise _unknown_outcome()
+    same_session = job.remote_video_id is not None and job.snapshot_id == snapshot.id
+    key = _reserve_key(session, account, snapshot, settings, allow_repost, job.id)
+    _check_pace(session, account, when, settings, job.id)
+    job.idempotency_key = key
+    if not same_session:
+        reset_remote(job)
+    job.snapshot_id = snapshot.id
+    job.scheduled_at = job.next_attempt_at = when
+    job.attempts = 0
+    job.cancel_requested = False
+    job.error_code = job.error = ""
+    if job.status != workflow.SCHEDULED or job.id is None:
+        workflow.transition(job, workflow.SCHEDULED)
+
+
+def reset_remote(job: PublishingJob) -> None:
+    job.stage, job.remote_video_id, job.upload_url = "", None, ""
+    job.progress, job.finished_upload_at = 0, None
+
+
+def _commit(session: Session, content: ContentProject) -> None:
+    workflow.refresh_video_status(session, content.video_id)
+    try:
+        session.commit()
+    except IntegrityError as exc:
+        # Two requests raced; the partial unique index is the final guard.
+        session.rollback()
+        raise Conflict("Bài này đã được tạo bởi một thao tác khác.", code="duplicate_job") from exc
+
+
+def create_job(
+    session: Session,
+    *,
+    content_id: int,
+    account_id: int,
+    mode: str,
+    scheduled_at: datetime | None,
+    allow_repost: bool = False,
+    commit: bool = True,
+) -> PublishingJob:
+    content, account = get_content(session, content_id), get_account(session, account_id)
+    job = PublishingJob(
+        platform=account.platform,
+        account_id=account.id,
+        content_id=content.id,
+        mode=mode,
+        status=workflow.DRAFT,
+        stage="",
+        progress=0,
+        scheduled_at=scheduled_at,
+    )
+    if mode != "draft":
+        when = utcnow() if mode == "now" else scheduled_at
+        if when is None:
+            raise Invalid("Hãy chọn thời điểm đăng.")
+        with session.no_autoflush:
+            _arm(session, job, content, account, when, allow_repost)
+    session.add(job)
+    if commit:
+        _commit(session, content)
+    else:
+        session.flush()
+    return job
+
+
+def create_many(session: Session, items: list[dict[str, Any]]) -> list[PublishingJob]:
+    """All or nothing: one rejected item cancels the whole batch, so the preview equals the result."""
+    jobs = []
+    for index, item in enumerate(items):
+        try:
+            jobs.append(create_job(session, **item, commit=False))
+        except (Conflict, Invalid, NotFound) as exc:
+            session.rollback()
+            exc.message = f"Mục {index + 1}: {exc.message}"
+            exc.details = {"index": index, "reason": exc.details}
+            raise
+        except IntegrityError as exc:
+            session.rollback()
+            raise Conflict(f"Mục {index + 1}: bài bị trùng.", code="duplicate_job", details={"index": index}) from exc
+    for content_id in {j.content_id for j in jobs}:
+        workflow.refresh_video_status(session, get_content(session, content_id).video_id)
+    session.commit()
+    return jobs
+
+
+def reschedule(session: Session, job_id: int, when: datetime, allow_repost: bool = False) -> PublishingJob:
+    job = _lock_job(session, job_id)
+    if job.status in workflow.IN_FLIGHT or job.status == workflow.PUBLISHED:
+        raise Conflict("Không thể đổi lịch bài đang gửi hoặc đã đăng.", code="invalid_transition")
+    content, account = get_content(session, job.content_id), get_account(session, job.account_id)
+    if job.status == workflow.DRAFT:
+        _check_time(when)
+        job.scheduled_at = when
+    else:
+        _arm(session, job, content, account, when, allow_repost)
+        job.mode = "schedule"
+    _commit(session, content)
+    return job
+
+
+def activate_draft(session: Session, job_id: int) -> PublishingJob:
+    job = _lock_job(session, job_id)
+    if job.status != workflow.DRAFT:
+        raise Conflict("Chỉ bài nháp mới cần kích hoạt.")
+    if job.scheduled_at is None:
+        raise Invalid("Hãy chọn thời điểm đăng.")
+    content = get_content(session, job.content_id)
+    _arm(session, job, content, get_account(session, job.account_id), job.scheduled_at, False)
+    job.mode = "schedule"
+    _commit(session, content)
+    return job
+
+
+def retry(session: Session, job_id: int) -> PublishingJob:
+    """Queue again now. If a remote upload exists the worker first asks the platform what happened."""
+    job = _lock_job(session, job_id)
+    if job.status not in {workflow.FAILED, workflow.NEEDS_REVIEW, workflow.MISSED}:
+        raise Conflict("Chỉ thử lại được bài lỗi, lỡ lịch hoặc cần kiểm tra.", code="invalid_transition")
+    content = get_content(session, job.content_id)
+    if job.stage in UNKNOWN_STAGES:
+        workflow.transition(job, workflow.PLATFORM_PROCESSING)
+        job.next_attempt_at = job.finished_upload_at = utcnow()
+        job.attempts, job.error_code, job.error = 0, "", ""
+        _commit(session, content)
+        return job
+    _arm(session, job, content, get_account(session, job.account_id), utcnow(), False)
+    _commit(session, content)
+    return job
+
+
+def cancel(session: Session, job_id: int) -> PublishingJob:
+    job = _lock_job(session, job_id)
+    if job.status == workflow.UPLOADING and job.stage not in UNKNOWN_STAGES:
+        job.cancel_requested = True
+        session.commit()
+        return job
+    if job.status in workflow.IN_FLIGHT:
+        raise Conflict(
+            "Đã gửi yêu cầu xuất bản, không thể hủy từ ứng dụng.", hint="Hãy xóa bài trực tiếp trên Facebook."
+        )
+    if job.status == workflow.NEEDS_REVIEW and job.stage in UNKNOWN_STAGES:
+        # The post may be live. Cancelling frees the duplicate guard, so say it plainly.
+        job.error = "Đã hủy theo dõi. Hãy tự kiểm tra trên Page xem bài đã xuất hiện chưa."
+    workflow.transition(job, workflow.CANCELLED)
+    _commit(session, get_content(session, job.content_id))
+    return job
+
+
+def retry_comment(session: Session, job_id: int, checked: bool) -> PublishingJob:
+    """Queue the approved comment again. After an unknown outcome the user must look at the post first."""
+    job = _lock_job(session, job_id)
+    if job.comment_status == "unknown" and not checked:
+        raise Conflict(
+            "Chưa rõ bình luận đã được đăng hay chưa.",
+            code="unknown_outcome",
+            hint="Mở bài trên Facebook để kiểm tra trước, tránh bình luận trùng.",
+        )
+    if job.comment_status not in {"failed", "unknown"}:
+        raise Conflict("Không có bình luận nào cần đăng lại.")
+    job.comment_status, job.comment_error, job.comment_attempts = "pending", "", 0
+    job.comment_next_at = utcnow()
+    session.commit()
+    return job
+
+
+def close_comment(session: Session, job_id: int) -> PublishingJob:
+    """The user commented by hand, or decided not to."""
+    job = _lock_job(session, job_id)
+    if job.comment_status not in {"failed", "unknown", "pending"}:
+        raise Conflict("Không có bình luận nào đang chờ.")
+    job.comment_status, job.comment_error = "manual", ""
+    session.commit()
+    return job
+
+
+def set_manual_done(session: Session, job_id: int, done: bool) -> PublishingJob:
+    job = _lock_job(session, job_id)
+    if not job.manual_status:
+        raise Conflict("Bài này không có việc cần làm thủ công.")
+    job.manual_status, job.manual_done_at = ("done", utcnow()) if done else ("todo", None)
+    session.commit()
+    return job
+
+
+def duplicate(session: Session, job_id: int, scheduled_at: datetime | None) -> PublishingJob:
+    """A draft copy. It only runs after passing every guard on activation."""
+    job = get_job(session, job_id)
+    return create_job(
+        session,
+        content_id=job.content_id,
+        account_id=job.account_id,
+        mode="draft",
+        scheduled_at=scheduled_at or job.scheduled_at,
+    )
+
+
+def published_last_day(session: Session, account_id: int) -> int:
+    query = select(func.count(PublishHistory.id)).where(
+        PublishHistory.account_id == account_id, PublishHistory.published_at > utcnow() - timedelta(days=1)
+    )
+    return session.scalar(query) or 0
+
+
+def attempts(session: Session, job_id: int) -> list[PublishingAttempt]:
+    query = select(PublishingAttempt).where(PublishingAttempt.job_id == job_id).order_by(PublishingAttempt.id)
+    return list(session.scalars(query))

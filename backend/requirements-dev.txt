@@ -1,0 +1,6 @@
+# @author: Ngoc Luong <ngocluongg0101@gmail.com>
+-r requirements.txt
+pytest>=8,<10
+pytest-cov>=5
+ruff>=0.7
+mypy>=1.13

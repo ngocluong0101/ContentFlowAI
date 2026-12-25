@@ -1,0 +1,45 @@
+"""Database schema.
+
+@author: Ngoc Luong <ngocluongg0101@gmail.com>
+"""
+
+from app.models.affiliate import AffiliateProduct, AffiliateRecord, AffiliateReport, VideoProduct
+from app.models.base import Base
+from app.models.content import ApprovalSnapshot, ContentContext, ContentProject
+from app.models.prompt import PromptRun, PromptTemplate, PromptVersion
+from app.models.publishing import (
+    AnalyticsSnapshot,
+    PublishHistory,
+    PublishingAttempt,
+    PublishingJob,
+    SocialAccount,
+)
+from app.models.system import AppSetting, SystemLog, WorkerHeartbeat
+from app.models.video import MediaAsset, ProcessingTask, Video, VideoMetadata, VideoVersion
+
+__all__ = [
+    "AffiliateProduct",
+    "AffiliateRecord",
+    "AffiliateReport",
+    "AnalyticsSnapshot",
+    "AppSetting",
+    "ApprovalSnapshot",
+    "Base",
+    "ContentContext",
+    "ContentProject",
+    "MediaAsset",
+    "ProcessingTask",
+    "PromptRun",
+    "PromptTemplate",
+    "PromptVersion",
+    "PublishHistory",
+    "PublishingAttempt",
+    "PublishingJob",
+    "SocialAccount",
+    "SystemLog",
+    "Video",
+    "VideoMetadata",
+    "VideoProduct",
+    "VideoVersion",
+    "WorkerHeartbeat",
+]

@@ -1,0 +1,14 @@
+# @author: Ngoc Luong <ngocluongg0101@gmail.com>
+fastapi>=0.115,<1
+uvicorn>=0.32,<1
+pydantic>=2.9,<3
+pydantic-settings>=2.6,<3
+sqlalchemy>=2.0.36,<3
+alembic>=1.14,<2
+httpx>=0.27,<1
+keyring>=25,<26
+cryptography>=43
+tzdata>=2024.2
+# Excel import for products and affiliate reports. defusedxml hardens openpyxl against XML bombs.
+openpyxl>=3.1,<4
+defusedxml>=0.7

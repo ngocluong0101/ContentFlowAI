@@ -1,0 +1,603 @@
+"""Request and response models.
+
+@author: Ngoc Luong <ngocluongg0101@gmail.com>
+"""
+
+from datetime import datetime
+from typing import Annotated, Any, Generic, Literal, TypeVar
+
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+
+from app.core.time import UtcInput
+from app.video_engine.subtitles import SubtitleSegment, SubtitleStyle
+
+T = TypeVar("T")
+Name = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
+Token = Annotated[str, StringConstraints(strip_whitespace=True, min_length=20, max_length=2000)]
+
+
+class Out(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+
+class Input(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+
+class Page(BaseModel, Generic[T]):
+    items: list[T]
+    total: int
+    page: int
+    page_size: int
+
+
+# Videos
+
+
+class MediaOut(Out):
+    id: int
+    size: int
+    container: str
+    duration: float
+    width: int
+    height: int
+    aspect_ratio: str
+    fps: float
+    video_codec: str
+    audio_codec: str
+    sha256: str
+    path: str
+    created_at: datetime
+
+
+class VersionOut(MediaOut):
+    video_id: int
+    kind: str
+    label: str
+
+
+class VideoOut(MediaOut):
+    name: str
+    original_filename: str
+    folder: str
+    tags: list[str]
+    status: str
+    has_thumbnail: bool
+    parent_video_id: int | None
+    updated_at: datetime
+
+
+class VideoDetail(VideoOut):
+    versions: list[VersionOut]
+    segments: list[SubtitleSegment]
+    subtitle_style: SubtitleStyle
+    transcript_language: str
+
+
+class VideoUpdate(Input):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)] | None = None
+    folder: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    tags: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]] | None = Field(
+        default=None, max_length=30
+    )
+
+
+class BulkVideoUpdate(Input):
+    ids: list[int] = Field(min_length=1, max_length=200)
+    folder: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] | None = None
+    add_tags: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]] = []
+
+
+class Ids(Input):
+    ids: list[int] = Field(min_length=1, max_length=200)
+
+
+class ThumbnailIn(Input):
+    at: float = Field(ge=0)
+
+
+class SubtitlesIn(Input):
+    segments: list[SubtitleSegment] = Field(max_length=5000)
+    style: SubtitleStyle | None = None
+
+
+class SrtIn(Input):
+    text: str = Field(max_length=2_000_000)
+
+
+class TranscribeIn(Input):
+    language: str = Field(default="", pattern=r"^[a-z]{0,3}$")
+
+
+class TaskOut(Out):
+    id: int
+    kind: str
+    video_id: int | None
+    status: str
+    progress: float
+    message: str
+    error: str
+    result: dict[str, Any]
+    cancel_requested: bool
+    attempts: int
+    created_at: datetime
+    started_at: datetime | None
+    finished_at: datetime | None
+
+
+class AssetOut(Out):
+    id: int
+    name: str
+    kind: str
+    size: int
+    created_at: datetime
+
+
+# Content
+
+
+class PageOverride(Input):
+    title: str = Field(default="", max_length=300)
+    caption: str = Field(default="", max_length=20000)
+    hashtags: list[str] = Field(default=[], max_length=60)
+
+
+class ContentUpdate(Input):
+    version_id: int | None = None
+    title: str | None = Field(default=None, max_length=300)
+    caption: str | None = Field(default=None, max_length=20000)
+    description: str | None = Field(default=None, max_length=20000)
+    hashtags: list[str] | None = Field(default=None, max_length=60)
+    keywords: list[str] | None = Field(default=None, max_length=100)
+    hook: str | None = Field(default=None, max_length=2000)
+    cta: str | None = Field(default=None, max_length=2000)
+    link: str | None = Field(default=None, max_length=1000)
+    topic: str | None = Field(default=None, max_length=500)
+    audience: str | None = Field(default=None, max_length=500)
+    language: str | None = Field(default=None, max_length=20)
+    tone: str | None = Field(default=None, max_length=300)
+    extra_content: str | None = Field(default=None, max_length=50000)
+    custom_instruction: str | None = Field(default=None, max_length=10000)
+    notes: str | None = Field(default=None, max_length=50000)
+    rights_info: str | None = Field(default=None, max_length=5000)
+    is_ai_generated: bool | None = None
+    target_account_ids: list[int] | None = Field(default=None, max_length=50)
+    page_overrides: dict[Annotated[str, StringConstraints(pattern=r"^\d+$")], PageOverride] | None = None
+    prompt_template_id: int | None = None
+    product_ids: list[int] | None = Field(default=None, max_length=20)
+    affiliate_placement: Literal["none", "caption", "comment", "both"] | None = None
+    disclosure_text: str | None = Field(default=None, max_length=1000)
+    needs_product_tag: bool | None = None
+    needs_paid_partnership: bool | None = None
+
+    @field_validator("link")
+    @classmethod
+    def _link(cls, value: str | None) -> str | None:
+        if value and not value.strip().lower().startswith(("http://", "https://")):
+            raise ValueError("Liên kết phải bắt đầu bằng http:// hoặc https://.")
+        return value.strip() if value else value
+
+
+class SnapshotOut(Out):
+    id: int
+    revision: int
+    version_id: int
+    created_at: datetime
+
+
+class PostPreview(BaseModel):
+    account_id: int | None
+    page_name: str
+    title: str
+    text: str
+
+
+class ContentOut(Out):
+    id: int
+    video_id: int
+    version_id: int
+    status: str
+    revision: int
+    title: str
+    caption: str
+    description: str
+    hashtags: list[str]
+    keywords: list[str]
+    hook: str
+    cta: str
+    link: str
+    topic: str
+    audience: str
+    language: str
+    tone: str
+    extra_content: str
+    custom_instruction: str
+    notes: str
+    rights_info: str
+    is_ai_generated: bool
+    target_account_ids: list[int]
+    page_overrides: dict[str, PageOverride]
+    prompt_template_id: int | None
+    affiliate_placement: str
+    disclosure_text: str
+    needs_product_tag: bool
+    needs_paid_partnership: bool
+    updated_at: datetime
+    # Filled by the API layer.
+    snapshot: SnapshotOut | None = None
+    previews: list[PostPreview] = []
+    product_ids: list[int] = []
+    comment_preview: str = ""
+    issues: list[dict[str, str]] = []
+
+
+class ContentStatusIn(Input):
+    status: Literal["editing", "draft", "awaiting_approval"]
+
+
+class ApproveIn(Input):
+    revision: int
+
+
+class ContextIn(Input):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    kind: Literal["manual", "chatgpt", "claude", "gemini", "script", "product", "transcript", "file"] = "manual"
+    content: str = Field(min_length=1, max_length=500_000)
+    scope: Literal["library", "video", "page"] = "library"
+    video_id: int | None = None
+    account_id: int | None = None
+
+
+class ContextOut(Out):
+    id: int
+    name: str
+    kind: str
+    content: str
+    scope: str
+    video_id: int | None
+    account_id: int | None
+    updated_at: datetime
+
+
+# Prompts and AI
+
+
+class PromptIn(Input):
+    name: Name
+    category: str
+    description: str = Field(default="", max_length=500)
+    body: str = Field(min_length=1, max_length=50_000)
+    required_variables: list[str] = []
+
+
+class PromptUpdate(Input):
+    name: Name | None = None
+    category: str | None = None
+    description: str | None = Field(default=None, max_length=500)
+    body: str | None = Field(default=None, min_length=1, max_length=50_000)
+    required_variables: list[str] | None = None
+    note: str = Field(default="", max_length=300)
+    is_favorite: bool | None = None
+    account_id: int | None = None
+    video_id: int | None = None
+
+
+class PromptVersionOut(Out):
+    version: int
+    body: str
+    required_variables: list[str]
+    note: str
+    created_at: datetime
+
+
+class PromptOut(Out):
+    id: int
+    name: str
+    category: str
+    description: str
+    is_favorite: bool
+    is_builtin: bool
+    current_version: int
+    account_id: int | None
+    video_id: int | None
+    body: str
+    required_variables: list[str]
+    variables: list[str]
+    updated_at: datetime
+
+
+class PromptImport(Input):
+    format: Literal["contentflow-prompts/1"]
+    prompts: list[PromptIn] = Field(min_length=1, max_length=500)
+
+
+class RenderIn(Input):
+    template_id: int | None = None
+    body: str | None = Field(default=None, max_length=50_000)
+    video_id: int | None = None
+    account_id: int | None = None
+    context_ids: list[int] = Field(default=[], max_length=50)
+    product_ids: list[int] = Field(default=[], max_length=20)
+    variables: dict[str, str] = {}
+
+
+class RenderOut(Out):
+    text: str
+    used: list[str]
+    missing_required: list[str]
+    missing_optional: list[str]
+    unknown: list[str]
+
+
+class GenerateIn(Input):
+    prompt: str = Field(min_length=1, max_length=200_000)
+    model: str = Field(default="", max_length=200)
+    system: str | None = Field(default=None, max_length=20_000)
+    temperature: float | None = Field(default=None, ge=0, le=2)
+    json_output: bool = False
+    video_id: int | None = None
+    template_id: int | None = None
+
+
+class ParseIn(Input):
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+class ParseOut(Out):
+    format: str
+    fields: dict[str, Any]
+    warnings: list[str]
+    json_error: str
+
+
+class RunOut(Out):
+    id: int
+    template_id: int | None
+    template_version: int | None
+    video_id: int | None
+    mode: str
+    model: str
+    temperature: float | None
+    prompt: str
+    result: str
+    status: str
+    error: str
+    created_at: datetime
+
+
+class RunIn(Input):
+    """Records what the user did in External AI Mode."""
+
+    prompt: str = Field(min_length=1, max_length=200_000)
+    result: str = Field(default="", max_length=200_000)
+    video_id: int | None = None
+    template_id: int | None = None
+
+
+# Accounts and publishing
+
+
+class ConnectIn(Input):
+    token: Token
+    token_type: Literal["page", "user"] = "page"
+    page_ids: list[str] = Field(default=[], max_length=50)
+
+
+class DiscoverIn(Input):
+    token: Token
+
+
+class DiscoveredPage(Out):
+    id: str
+    name: str
+    avatar_url: str
+    tasks: list[str]
+    has_token: bool
+
+
+class PostingPreferences(Input):
+    default_hashtags: list[str] = Field(default=[], max_length=30)
+    default_cta: str = Field(default="", max_length=2000)
+
+
+class AccountUpdate(Input):
+    page_context: str | None = Field(default=None, max_length=50_000)
+    preferences: PostingPreferences | None = None
+    is_default: bool | None = None
+
+
+class AccountOut(Out):
+    id: int
+    platform: str
+    external_id: str
+    name: str
+    avatar_url: str
+    status: str
+    token_hint: str
+    token_expires_at: datetime | None
+    token_checked_at: datetime | None
+    permissions: list[str] | None
+    missing_permissions: list[str]
+    last_error: str
+    page_context: str
+    preferences: PostingPreferences
+    is_default: bool
+
+
+class JobIn(Input):
+    content_id: int
+    account_id: int
+    mode: Literal["schedule", "draft"] = "schedule"
+    scheduled_at: UtcInput | None = None
+    allow_repost: bool = False
+
+
+class BulkJobsIn(Input):
+    items: list[JobIn] = Field(min_length=1, max_length=100)
+    confirm: Literal[True]
+
+
+class PublishNowIn(Input):
+    content_id: int
+    account_ids: list[int] = Field(min_length=1, max_length=50)
+    # The UI sends this only from the confirmation dialog.
+    confirm: Literal[True]
+    allow_repost: bool = False
+
+
+class RescheduleIn(Input):
+    scheduled_at: UtcInput
+    allow_repost: bool = False
+
+
+class DuplicateIn(Input):
+    scheduled_at: UtcInput | None = None
+
+
+class JobOut(Out):
+    id: int
+    platform: str
+    account_id: int
+    content_id: int
+    snapshot_id: int | None
+    status: str
+    stage: str
+    mode: str
+    scheduled_at: datetime | None
+    next_attempt_at: datetime | None
+    attempts: int
+    progress: float
+    cancel_requested: bool
+    error_code: str
+    error: str
+    published_at: datetime | None
+    permalink: str
+    comment_status: str
+    comment_error: str
+    manual_status: str
+    created_at: datetime
+    updated_at: datetime
+    # Filled by the API layer.
+    page_name: str = ""
+    video_id: int = 0
+    title: str = ""
+
+
+class AttemptOut(Out):
+    id: int
+    number: int
+    outcome: str
+    stage: str
+    error_code: str
+    error: str
+    responses: list[Any]
+    created_at: datetime
+    finished_at: datetime | None
+
+
+class HistoryOut(Out):
+    id: int
+    job_id: int | None
+    account_id: int | None
+    video_id: int | None
+    platform: str
+    page_name: str
+    title: str
+    text: str
+    remote_video_id: str
+    post_id: str
+    permalink: str
+    published_at: datetime
+    response: dict[str, Any]
+
+
+class CommentRetryIn(Input):
+    # True after the user looked at the post and saw no comment.
+    checked: bool = False
+
+
+class DoneIn(Input):
+    done: bool
+
+
+# Affiliate
+
+Network = Literal["shopee", "lazada", "tiktok_shop", "other"]
+
+
+class ProductIn(Input):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=500)]
+    category: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    network: Network = "shopee"
+    external_id: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] = ""
+    price_vnd: int | None = Field(default=None, ge=0, le=10**12)
+    commission_rate: float | None = Field(default=None, ge=0, le=100)
+    description: str = Field(default="", max_length=20_000)
+    benefits: str = Field(default="", max_length=20_000)
+    target_audience: str = Field(default="", max_length=500)
+    image_url: str = Field(default="", max_length=4000)
+    image_asset_id: int | None = None
+    product_url: str = Field(default="", max_length=4000)
+    affiliate_url: str = Field(default="", max_length=4000)
+    notes: str = Field(default="", max_length=20_000)
+    is_active: bool = True
+
+
+class ProductOut(Out):
+    id: int
+    name: str
+    category: str
+    network: str
+    external_id: str
+    price_vnd: int | None
+    commission_rate: float | None
+    description: str
+    benefits: str
+    target_audience: str
+    image_url: str
+    image_asset_id: int | None
+    product_url: str
+    affiliate_url: str
+    notes: str
+    is_active: bool
+    updated_at: datetime
+    video_count: int = 0
+
+
+class ProductImportIn(Input):
+    upload_id: str
+    mapping: dict[str, str]
+    network: Network = "shopee"
+    update_existing: bool = False
+
+
+class ReportImportIn(Input):
+    upload_id: str
+    filename: str = Field(max_length=300)
+    kind: Literal["orders", "clicks"]
+    network: Network = "shopee"
+    mapping: dict[str, str]
+
+
+class ReportOut(Out):
+    id: int
+    kind: str
+    network: str
+    filename: str
+    row_count: int
+    skipped: int
+    created_at: datetime
+
+
+class LogOut(Out):
+    id: int
+    level: str
+    source: str
+    message: str
+    details: dict[str, Any]
+    created_at: datetime
+
+
+class WhisperDownloadIn(Input):
+    model: Literal["tiny", "base", "small", "medium", "large-v3"]
+    confirm: Literal[True]

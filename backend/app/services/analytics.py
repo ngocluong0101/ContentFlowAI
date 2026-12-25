@@ -1,0 +1,156 @@
+"""Collects and summarises real platform metrics. Missing metrics stay missing.
+
+@author: Ngoc Luong <ngocluongg0101@gmail.com>
+"""
+
+import csv
+import io
+from datetime import datetime
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from app.core.time import utcnow
+from app.integrations.base import PublishError, RateLimitError, TokenError
+from app.integrations.registry import get_publisher
+from app.models import AnalyticsSnapshot, PublishHistory, SocialAccount
+from app.services.accounts import token_for
+from app.services.settings import load_settings
+
+METRICS = {
+    "views": "Lượt xem",
+    "reach": "Người tiếp cận",
+    "impressions": "Lượt hiển thị",
+    "reactions": "Cảm xúc",
+    "comments": "Bình luận",
+    "shares": "Chia sẻ",
+    "watch_time_ms": "Tổng thời gian xem",
+    "avg_watch_time_ms": "Thời gian xem trung bình",
+    "engagement_rate": "Tỷ lệ tương tác",
+}
+SYNC_LIMIT = 50
+
+
+def with_engagement(metrics: dict[str, Any], unavailable: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
+    """Engagement rate = (reactions + comments + shares) / reach, or / views when reach is missing."""
+    metrics, unavailable = dict(metrics), dict(unavailable)
+    parts = [metrics[k] for k in ("reactions", "comments", "shares") if k in metrics]
+    base = metrics.get("reach") or metrics.get("views")
+    if parts and base:
+        metrics["engagement_rate"] = round(sum(parts) / base, 4)
+    else:
+        unavailable["engagement_rate"] = "Thiếu lượt tiếp cận, lượt xem hoặc số tương tác để tính."
+    return metrics, unavailable
+
+
+def sync(session: Session) -> dict[str, Any]:
+    """Fetch metrics for the most recent posts of connected Pages."""
+    version = load_settings(session).graph_api_version
+    rows = session.execute(
+        select(PublishHistory, SocialAccount)
+        .join(SocialAccount, SocialAccount.id == PublishHistory.account_id)
+        .where(SocialAccount.status != "disconnected")
+        .order_by(PublishHistory.published_at.desc())
+        .limit(SYNC_LIMIT)
+    ).all()
+    updated, errors, skip = 0, [], set()
+    for history, account in rows:
+        if account.id in skip:
+            continue
+        try:
+            adapter = get_publisher(history.platform, version)
+            metrics, unavailable = adapter.insights(token_for(account), history.remote_video_id)
+        except (TokenError, RateLimitError) as exc:
+            skip.add(account.id)
+            errors.append(f"{account.name}: {exc.message} {exc.hint}".strip())
+            continue
+        except PublishError as exc:
+            errors.append(f"{history.title or history.remote_video_id}: {exc.message}")
+            continue
+        session.add(AnalyticsSnapshot(history_id=history.id, metrics=metrics, unavailable=unavailable))
+        session.commit()
+        updated += 1
+    return {"updated": updated, "total": len(rows), "errors": errors[:10]}
+
+
+def latest_rows(
+    session: Session, account_id: int | None = None, since: datetime | None = None, until: datetime | None = None
+) -> list[dict[str, Any]]:
+    newest = select(func.max(AnalyticsSnapshot.id)).group_by(AnalyticsSnapshot.history_id)
+    query = (
+        select(PublishHistory, AnalyticsSnapshot)
+        .outerjoin(
+            AnalyticsSnapshot,
+            (AnalyticsSnapshot.history_id == PublishHistory.id) & AnalyticsSnapshot.id.in_(newest),
+        )
+        .order_by(PublishHistory.published_at.desc())
+    )
+    if account_id:
+        query = query.where(PublishHistory.account_id == account_id)
+    if since:
+        query = query.where(PublishHistory.published_at >= since)
+    if until:
+        query = query.where(PublishHistory.published_at <= until)
+    rows = []
+    for history, snapshot in session.execute(query):
+        metrics, unavailable = with_engagement(snapshot.metrics, snapshot.unavailable) if snapshot else ({}, {})
+        rows.append(
+            {
+                "history_id": history.id,
+                "title": history.title,
+                "topic": history.topic,
+                "page_name": history.page_name,
+                "account_id": history.account_id,
+                "platform": history.platform,
+                "permalink": history.permalink,
+                "duration": history.duration,
+                "published_at": history.published_at,
+                "fetched_at": snapshot.created_at if snapshot else None,
+                "metrics": metrics,
+                "unavailable": unavailable,
+            }
+        )
+    return rows
+
+
+def to_csv(session: Session, rows: list[dict[str, Any]]) -> str:
+    zone = ZoneInfo(load_settings(session).timezone)
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Tiêu đề", "Chủ đề", "Page", "Đăng lúc", "Liên kết", "Cập nhật số liệu lúc", *METRICS.values()])
+    for row in rows:
+        published = row["published_at"].astimezone(zone).strftime("%Y-%m-%d %H:%M")
+        fetched = row["fetched_at"].astimezone(zone).strftime("%Y-%m-%d %H:%M") if row["fetched_at"] else ""
+        cells = [
+            _safe(row["title"]),
+            _safe(row["topic"]),
+            _safe(row["page_name"]),
+            published,
+            row["permalink"],
+            fetched,
+        ]
+        writer.writerow([*cells, *(row["metrics"].get(m, "") for m in METRICS)])
+    # The byte order mark makes Excel read UTF-8 correctly.
+    return "\ufeff" + out.getvalue()
+
+
+def _safe(value: str) -> str:
+    """Stop spreadsheet apps from running text as a formula."""
+    return f"'{value}" if value[:1] in {"=", "+", "-", "@", "\t", "\r"} else value
+
+
+def summary_text(session: Session) -> str:
+    """Compact table for AI analysis. Empty when there is no real data."""
+    rows = [r for r in latest_rows(session) if r["metrics"]][:40]
+    if not rows:
+        return ""
+    zone = ZoneInfo(load_settings(session).timezone)
+    lines = [f"Số video có số liệu: {len(rows)}. Lấy lúc {utcnow().astimezone(zone):%Y-%m-%d %H:%M}."]
+    for row in rows:
+        when = row["published_at"].astimezone(zone).strftime("%Y-%m-%d %H:%M (thứ %u)")
+        numbers = ", ".join(f"{METRICS[k]}: {v:g}" for k, v in row["metrics"].items() if k in METRICS)
+        title, topic = row["title"] or "(không tiêu đề)", row["topic"] or "không rõ"
+        lines.append(f"- {title} | chủ đề: {topic} | dài {row['duration']:.0f} giây | đăng {when} | {numbers}")
+    return "\n".join(lines)
