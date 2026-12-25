@@ -1,0 +1,80 @@
+<!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
+# Kiến trúc
+
+```mermaid
+flowchart LR
+  UI[Trình duyệt<br/>React] -->|HTTP, SSE| API[FastAPI<br/>127.0.0.1:8790]
+  API --> DB[(SQLite WAL)]
+  API --> FILES[storage/]
+  API -->|tùy chọn| OLLAMA[Ollama]
+  WORKER[Worker] --> DB
+  WORKER --> FILES
+  WORKER --> FFMPEG[FFmpeg]
+  WORKER -->|tùy chọn| WHISPER[Faster Whisper]
+  WORKER -->|đăng bài| META[Graph API]
+  API -->|kết nối, số liệu| META
+```
+
+API và worker là hai tiến trình độc lập, chỉ trao đổi qua SQLite. Đóng trình duyệt không ảnh hưởng tới lịch đăng.
+
+## Backend (`backend/app`)
+
+| Thư mục | Vai trò |
+| --- | --- |
+| `api/` | Đường dẫn HTTP, chỉ kiểm tra đầu vào và gọi service |
+| `services/` | Nghiệp vụ: video, nội dung, duyệt, lịch, prompt, affiliate, sao lưu |
+| `scheduler/` | Nhận việc nguyên tử, đăng bài, chạy tác vụ video |
+| `integrations/` | `PublisherAdapter` và bản cho Facebook; YouTube, Instagram, TikTok chỉ khai báo là chưa hỗ trợ |
+| `video_engine/` | Đọc thông tin, dựng lệnh FFmpeg, phụ đề, Whisper |
+| `ai_engine/` | Ollama, ghép biến vào prompt, đọc kết quả AI |
+| `core/` | Cấu hình, DB, kho bí mật, che token, chặn yêu cầu chéo trang |
+
+## Frontend (`frontend/src`)
+
+`pages/` là từng trang, `features/` là phần nghiệp vụ dùng lại (Studio, AI, hộp thoại đăng bài, affiliate), `components/ui/` là bộ UI trên nền Radix, `lib/` là API client, thời gian, định dạng. TanStack Query giữ dữ liệu từ máy chủ; React Hook Form và Zod quản lý biểu mẫu Studio.
+
+## Vòng đời một bài đăng
+
+```mermaid
+stateDiagram-v2
+  [*] --> draft
+  [*] --> scheduled
+  draft --> scheduled: kích hoạt
+  scheduled --> uploading: đến giờ
+  scheduled --> missed: trễ quá mức
+  scheduled --> needs_review: nội dung đổi sau duyệt
+  uploading --> platform_processing: đã gửi lệnh đăng
+  uploading --> scheduled: lỗi tạm thời, thử lại
+  uploading --> failed
+  platform_processing --> published: Meta xác nhận
+  platform_processing --> failed
+  platform_processing --> needs_review: không rõ kết quả
+  missed --> scheduled: bạn chọn lại
+  failed --> scheduled: thử lại
+  needs_review --> platform_processing: đối chiếu
+```
+
+### Vì sao không đăng trùng
+
+1. Khóa duy nhất trong DB theo nền tảng, Page và mã băm của tệp.
+2. Worker nhận bài bằng một câu `UPDATE ... RETURNING`, nên hai worker không nhận cùng một bài.
+3. Bước hiện tại được ghi vào DB **trước** mỗi lời gọi tới Meta. Nếu tiến trình chết giữa chừng, ứng dụng biết lệnh nào có thể đã tới nơi.
+4. Khi không rõ kết quả, ứng dụng hỏi trạng thái video cũ. Nó không bao giờ mở phiên tải mới khi chưa rõ kết quả.
+5. Chỉ ghi "Đã đăng" khi Meta trả về `publish_status = published`.
+
+### Duyệt nội dung
+
+Duyệt tạo một bản chụp gồm nội dung, link sản phẩm và mã băm video. Worker đăng đúng bản chụp đó. Sửa bất kỳ phần nào ảnh hưởng tới bài sẽ hủy duyệt và dừng các bài đang chờ.
+
+## Bảo mật
+
+- Lắng nghe trên 127.0.0.1, không có đăng nhập. **Không** mở ra mạng ngoài.
+- Yêu cầu ghi từ nguồn lạ bị chặn theo `Origin`; tên miền lạ trỏ về máy bị chặn theo `Host`.
+- Token nằm trong kho bí mật của hệ điều hành hoặc tệp Fernet, không nằm trong DB, không trả về giao diện, và được che trong nhật ký.
+- Chỉ tải video tới `https://rupload.facebook.com`; không theo chuyển hướng.
+- Tệp tải lên được đặt tên ngẫu nhiên và kiểm tra bằng ffprobe. FFmpeg được gọi bằng danh sách tham số, không qua shell.
+- Tệp bảng có giới hạn kích thước; CSV xuất ra được vô hiệu hóa công thức.
+
+## Kiểm thử
+
+Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn.

@@ -1,0 +1,60 @@
+<!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
+# Kế hoạch triển khai ContentFlow AI
+
+Ký hiệu: ✅ đã kiểm chứng · 🟡 đã viết, chưa kiểm chứng bằng dịch vụ/mô hình thật · ⬜ chưa làm
+
+## Quyết định thiết kế
+
+| Chủ đề | Quyết định | Lý do |
+| --- | --- | --- |
+| Tiến trình | API và worker là hai tiến trình riêng, dùng chung SQLite (WAL) | Lịch đăng chạy tiếp khi đóng trình duyệt; không cần Redis |
+| Hàng đợi | Bảng SQLite, nhận job bằng một câu `UPDATE ... RETURNING` | Nguyên tử, bền qua khởi động lại |
+| Lập lịch | Worker quét bảng job thay cho APScheduler | SQLite là nguồn sự thật duy nhất, không phải đồng bộ hai nơi |
+| Tầng repository | Bỏ, service dùng thẳng SQLAlchemy | Chỉ một loại DB; thêm lớp sẽ chỉ chuyển tiếp lời gọi |
+| Cập nhật trạng thái | Polling bằng TanStack Query; SSE cho AI cục bộ | Đơn giản, đủ cho một người dùng |
+| Token | OS keyring, dự phòng tệp mã hóa Fernet ngoài DB | Không để token plaintext trong DB |
+| Lịch của Facebook | Worker cục bộ đăng đúng giờ, chưa dùng `SCHEDULED` của Meta | Hủy/sửa được đến phút cuối, một luồng duy nhất |
+
+## Checklist
+
+"Đã kiểm chứng" nghĩa là có test tự động hoặc đã thao tác trong Chrome thật (2026-12-25). Meta luôn là máy chủ giả lập.
+
+### 1. Nền tảng
+- ✅ FastAPI, SQLite WAL, Alembic (nâng, hạ, nâng lại), cấu hình, nhật ký có che token
+- ✅ Worker riêng, heartbeat, khôi phục sau khi tiến trình chết
+- ✅ Kho bí mật bằng tệp mã hóa · 🟡 OS keyring, Windows Credential Manager
+- ✅ `setup.sh` trên thư mục sạch, `start.sh` chạy và dừng cả hai tiến trình
+- 🟡 `setup.ps1`, `start.ps1`
+
+### 2. Video
+- ✅ Nhập nhiều tệp, thư mục, kéo thả; phát hiện trùng; ảnh bìa; tìm, lọc, sắp xếp, thẻ, thư mục; thao tác hàng loạt
+- ✅ Cắt đoạn, cắt hình, nền mờ, nền ảnh, logo, âm lượng, preset; hủy và chạy lại
+- ✅ Phụ đề: soạn, SRT, gắn cứng · 🟡 Faster Whisper
+
+### 3. Nội dung và AI
+- ✅ Studio ba vùng, duyệt theo phiên bản, nội dung riêng từng Page, gói đăng tay
+- ✅ Ngữ cảnh, Prompt Library có phiên bản, Prompt Builder, AI bên ngoài
+- ✅ Ollama: liệt kê mô hình, hiện dần (đã chạy thật với `qwen3:4b-instruct-2507-q4_K_M`)
+
+### 4. Đăng bài
+- ✅ Hàng đợi, lịch ngày/tuần/tháng/danh sách, kéo đổi giờ, khung giờ dùng lại, lên lịch hàng loạt có xem lại
+- ✅ Chống trùng, thử lại, đối chiếu khi không rõ kết quả, chế độ an toàn, tạm dừng tất cả
+- 🟡 Facebook Reels, bình luận, số liệu trên Page thật
+- ⬜ OAuth, lịch gốc của Facebook (`SCHEDULED`), YouTube Shorts, Instagram Reels, TikTok
+
+### 5. Affiliate
+- ✅ Sản phẩm: thêm tay, CSV, Excel, JSON; gắn một hay nhiều sản phẩm, nhiều video một lúc
+- ✅ Biến sản phẩm và ba prompt Affiliate; prompt yêu cầu chỉ dùng thông tin đã nhập
+- ✅ Link giữ nguyên từng ký tự; thông báo tiếp thị liên kết bắt buộc; đổi link thì phải duyệt lại
+- ✅ Việc làm tay: gắn thẻ sản phẩm, nhắc nhãn Hợp tác trả phí
+- ✅ Nhập báo cáo với cột do người dùng xác nhận; phân tích theo trạng thái, sản phẩm, Sub ID, ngày
+- 🟡 Tên cột báo cáo Shopee thật (chưa có tệp thật để đối chiếu)
+- ⬜ API của mạng Affiliate
+
+### 6. Giao diện
+- ✅ 13 trang, nền tối và sáng, không trang nào tràn ngang ở bề rộng 390 px, không có lỗi console trong các luồng đã chạy
+- 🔶 Tiếng Anh: có khung chuyển ngữ, chưa dịch
+
+## Lỗi chỉ lộ ra khi chạy trình duyệt thật
+
+Khung cắt hình lệch tỷ lệ; lớp tối tràn khỏi video; thông báo che nút trong Studio; trang bị cuộn lệch vì ô chọn ẩn; prompt sửa tay vẫn bị khóa nút tạo; Studio tràn ngang trên điện thoại. Tất cả đã sửa và chạy lại.

@@ -1,0 +1,81 @@
+<!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
+# ContentFlow AI
+
+Studio nội dung cá nhân chạy trên máy của bạn: nhập video, xử lý, viết nội dung với AI, duyệt, lên lịch và đăng Facebook Reels qua API chính thức. Có sẵn Affiliate Manager. Không cần API AI trả phí, không có máy chủ trung gian.
+
+> **Trạng thái:** luồng đăng bài đã được kiểm thử với máy chủ Meta giả lập, **chưa** được chạy với một Facebook Page thật. Làm theo [docs/REAL_PUBLISH_CHECK.md](docs/REAL_PUBLISH_CHECK.md) trước khi dùng cho lịch đăng thật.
+
+## Bắt đầu
+
+Cần Python 3.11+, Node.js 18+ và FFmpeg.
+
+```powershell
+# Windows
+powershell -ExecutionPolicy Bypass -File scripts\setup.ps1
+powershell -ExecutionPolicy Bypass -File scripts\start.ps1
+```
+
+```bash
+# Linux, macOS
+scripts/setup.sh
+scripts/start.sh
+```
+
+Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL.md](docs/INSTALL.md).
+
+## Quy trình dùng
+
+1. **Nhập video** ở Thư viện. Tệp gốc của bạn không bị thay đổi; tệp trùng được phát hiện.
+2. **Xử lý** trong Studio: cắt, đổi khung hình 9:16, phụ đề, logo, chuẩn hóa âm lượng. Mỗi lần tạo một phiên bản mới.
+3. **Viết nội dung** bằng tay, bằng ChatGPT/Claude/Gemini qua sao chép và dán, hoặc bằng Ollama trên máy.
+4. **Lưu, xem trước, duyệt.** Bài đăng dùng đúng bản đã duyệt.
+5. **Đăng ngay hoặc lên lịch.** Máy phải bật và ứng dụng phải chạy vào giờ đăng.
+6. **Theo dõi** ở Hàng đợi, Lịch sử và Phân tích.
+
+## Tính năng
+
+| Tính năng | Trạng thái |
+| --- | --- |
+| Thư viện, xử lý video bằng FFmpeg, phụ đề SRT | Đã kiểm chứng |
+| Prompt Library, Prompt Builder, AI bên ngoài | Đã kiểm chứng |
+| AI trên máy bằng Ollama | Đã chạy thử với `qwen3:4b-instruct` |
+| Duyệt, lịch, hàng đợi, thử lại, chống đăng trùng | Đã kiểm chứng với Meta giả lập |
+| Đăng Facebook Reels, bình luận Affiliate, số liệu | Đã viết theo tài liệu Meta, chưa chạy với Page thật |
+| Affiliate Manager, nhập báo cáo CSV/Excel | Đã kiểm chứng với tệp mẫu tự tạo, chưa thử báo cáo thật từ Shopee |
+| Nhận dạng giọng nói bằng Faster Whisper | Đã viết, chưa chạy với mô hình thật |
+| Script Windows | Đã viết, chưa chạy trên Windows |
+| Đăng YouTube Shorts, Instagram Reels, TikTok | **Chưa hỗ trợ.** Dùng "Xuất gói để đăng tay" |
+| Đăng nhập Facebook bằng OAuth | **Chưa hỗ trợ.** Dán token theo hướng dẫn |
+| Gắn thẻ sản phẩm, nhãn Hợp tác trả phí | Tài liệu Reels API không có tham số; ứng dụng nhắc bạn làm tay |
+
+## An toàn
+
+- **Chế độ an toàn** (mặc định bật): các bài trên một Page cách nhau ít nhất 15 phút, tối đa 5 bài trong 24 giờ, không đăng lại cùng một video.
+- Bài lỡ giờ quá 10 phút không tự đăng bù mà chờ bạn quyết định.
+- Khi không rõ Facebook đã nhận bài chưa, ứng dụng đối chiếu trước, không gửi lại ngay.
+- Token được cất ngoài cơ sở dữ liệu và che trong nhật ký.
+- Ứng dụng không có đăng nhập và chỉ lắng nghe trên 127.0.0.1. Đừng mở ra Internet.
+
+Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân thủ chính sách của nền tảng.
+
+## Tài liệu
+
+- [Cài đặt, FFmpeg, Ollama, Whisper](docs/INSTALL.md)
+- [Tạo ứng dụng Meta, token, quyền](docs/FACEBOOK_SETUP.md)
+- [Kiểm tra đăng bài thật](docs/REAL_PUBLISH_CHECK.md)
+- [AI bên ngoài, Prompt Library, biến](docs/AI_AND_PROMPTS.md)
+- [Affiliate Manager](docs/AFFILIATE.md)
+- [Kiến trúc](docs/ARCHITECTURE.md) và [API](docs/API.md)
+- [Kế hoạch, checklist đã làm và chưa làm](IMPLEMENTATION_PLAN.md)
+
+## Phát triển
+
+```bash
+cd backend && .venv/bin/pip install -r requirements-dev.txt
+.venv/bin/pytest && .venv/bin/ruff check . && .venv/bin/mypy app
+cd ../frontend && npm run typecheck && npm run lint && npm test && npm run build
+```
+
+Test không gọi mạng thật. Test video cần FFmpeg. Đổi schema: thêm migration mới trong `backend/alembic/versions`, không sửa migration cũ.
+
+Phím tắt: `[` thu gọn thanh bên, `/` tìm kiếm, `Ctrl+S` lưu trong Studio, `Space` phát hoặc dừng, `?` xem tất cả.
