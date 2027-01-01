@@ -43,8 +43,12 @@ def run() -> list[Check]:
         add("fail", "FFmpeg", f"Không tìm thấy: {', '.join(ffmpeg['missing'])}. Xem docs/INSTALL.md.")
     free = shutil.disk_usage(settings.storage_dir).free / 1024**3
     add("ok" if free > 5 else "warn", "Ổ đĩa", f"Còn {free:.1f} GB")
-    built = (settings.frontend_dist / "index.html").is_file()
-    add("ok" if built else "fail", "Giao diện", "Đã build" if built else "Chưa build. Chạy script setup.")
+    missing = settings.missing_frontend()
+    add(
+        "fail" if missing else "ok",
+        "Giao diện",
+        f"Thiếu {missing[0]}. Chạy script setup." if missing else f"Đã build tại {settings.frontend_dist}",
+    )
     add("ok", "Kho token", get_secret_store().name)
     if not settings.database_path.exists():
         add("warn", "Cơ sở dữ liệu", "Chưa có. Sẽ được tạo ở lần chạy đầu.")

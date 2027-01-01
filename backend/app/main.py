@@ -3,6 +3,7 @@
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
+import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
@@ -19,6 +20,8 @@ from app.core.errors import NotFound, install_error_handlers
 from app.core.http_guard import OriginGuard
 from app.core.logging import setup_logging
 from app.services.seed import seed_prompts
+
+logger = logging.getLogger("contentflow.frontend")
 
 
 @asynccontextmanager
@@ -47,6 +50,8 @@ def create_app() -> FastAPI:
 
 def _serve_frontend(app: FastAPI) -> None:
     dist = get_settings().frontend_dist
+    if missing := get_settings().missing_frontend():
+        logger.warning("The interface is not built, missing: %s", missing[0])
 
     @app.get("/api/{path:path}", include_in_schema=False)
     def unknown_api(path: str) -> None:

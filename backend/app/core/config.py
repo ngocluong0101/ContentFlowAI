@@ -3,6 +3,7 @@
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
+import re
 from functools import lru_cache
 from pathlib import Path
 
@@ -39,6 +40,7 @@ class Settings(BaseSettings):
     secret_backend: str = "auto"
     log_level: str = "INFO"
 
+    # Relative values start at the project folder, whatever folder the process was started in.
     @field_validator("data_dir", "storage_dir", "backup_dir", "frontend_dist")
     @classmethod
     def _absolute(cls, value: Path) -> Path:
@@ -56,6 +58,15 @@ class Settings(BaseSettings):
     def allowed_origins(self) -> list[str]:
         own = [f"http://127.0.0.1:{self.port}", f"http://localhost:{self.port}"]
         return own + [o.strip() for o in self.frontend_origins.split(",") if o.strip()]
+
+    def missing_frontend(self) -> list[Path]:
+        """Files the built interface needs but does not have, as absolute paths."""
+        index = self.frontend_dist / "index.html"
+        if not index.is_file():
+            return [index]
+        used = re.findall(r'(?:src|href)="/(assets/[^"]+)"', index.read_text(encoding="utf-8"))
+        files = [self.frontend_dist / name for name in used] or [self.frontend_dist / "assets"]
+        return [f for f in files if not f.exists()]
 
     def ensure_dirs(self) -> None:
         self.data_dir.mkdir(parents=True, exist_ok=True)

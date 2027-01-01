@@ -8,6 +8,7 @@ reach a real Page, and it never touches the user's data.
 
 import os
 import shutil
+import sys
 import tempfile
 import threading
 from pathlib import Path
@@ -28,6 +29,14 @@ os.environ.update(
 
 
 def main() -> None:
+    from app.core.config import get_settings
+
+    settings = get_settings()
+    print(f"Interface: {settings.frontend_dist}", file=sys.stderr, flush=True)
+    if missing := settings.missing_frontend():
+        # The API would still look healthy, and every browser test would fail for an unrelated reason.
+        shutil.rmtree(ROOT, ignore_errors=True)
+        sys.exit(f"The interface is not built, missing {missing[0]}. Run `npm run build` in frontend/.")
     from app.cli import migrate, serve
     from app.core.db import session_scope
     from app.integrations import registry
