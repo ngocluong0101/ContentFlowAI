@@ -53,6 +53,8 @@ class VideoMetadata(Base, IdMixin, TimestampMixin):
     transcript_language: Mapped[str] = mapped_column(String(20), default="")
     segments: Mapped[list[Any]] = mapped_column(JSON, default=list)
     subtitle_style: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+    # Measured silences and scene changes: {"silences": [[start, end]], "scenes": [time]}. Empty until asked for.
+    analysis: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
 
 
 class MediaAsset(Base, IdMixin, TimestampMixin):

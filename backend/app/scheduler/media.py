@@ -8,24 +8,29 @@ import os
 import shutil
 import tempfile
 import time
-from collections.abc import Callable
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from sqlalchemy import select
+
 from app.core.config import get_settings
 from app.core.db import session_scope
-from app.core.errors import AppError, Conflict
+from app.core.errors import AppError, Conflict, NotFound
 from app.core.time import utcnow
-from app.models import MediaAsset, ProcessingTask, Video, VideoMetadata, VideoVersion
-from app.services import backup, workflow
+from app.models import Clip, MediaAsset, ProcessingTask, Video, VideoVersion
+from app.services import backup, clips, workflow
 from app.services.settings import load_settings
 from app.services.storage import new_file, sha256_file, storage_path
 from app.services.videos import register_video
 from app.video_engine import whisper
-from app.video_engine.command import Source, build_args
+from app.video_engine.analyse import measure
+from app.video_engine.command import Insert, Source, build_args
 from app.video_engine.probe import probe
-from app.video_engine.spec import PRESETS, ProcessSpec, Segment
-from app.video_engine.subtitles import SubtitleSegment, SubtitleStyle, clip, to_ass
+from app.video_engine.spec import ProcessSpec, Segment
+from app.video_engine.subtitles import SubtitleSegment, SubtitleStyle, remap, to_ass
 from app.video_engine.tools import FFmpegError, TaskCancelled, run_ffmpeg
 
 logger = logging.getLogger("contentflow.media")
@@ -65,6 +70,8 @@ def run_task(task_id: int) -> None:
     reporter = TaskReporter(task_id)
     handlers: dict[str, Callable[[], dict[str, Any]]] = {
         "process": lambda: _process(reporter, video_id or 0, params),
+        "render_clip": lambda: _render_clip(reporter, video_id or 0, params),
+        "analyse": lambda: _analyse(reporter, video_id or 0),
         "transcribe": lambda: _transcribe(reporter, video_id or 0, params),
         "whisper_download": lambda: _download(reporter, params),
         "backup_full": lambda: _backup_full(reporter),
@@ -106,90 +113,196 @@ def _backup_full(reporter: TaskReporter) -> dict[str, Any]:
     return {"name": path.name, "size": path.stat().st_size}
 
 
-def _process(reporter: TaskReporter, video_id: int, params: dict[str, Any]) -> dict[str, Any]:
+@dataclass(frozen=True)
+class _Job:
+    """Everything a render needs from the database, read once."""
+
+    source: Source
+    spec: ProcessSpec
+    subtitles: list[SubtitleSegment]
+    style: SubtitleStyle
+    background: Path | None
+    logo: Path | None
+    intro: Insert | None
+    outro: Insert | None
+    encoder: str
+    name: str
+    folder: str
+
+
+def _load(video_id: int, params: dict[str, Any]) -> _Job:
     spec = ProcessSpec.model_validate(params["spec"])
     with session_scope() as session:
-        video = session.get_one(Video, video_id)
         version = session.get_one(VideoVersion, params["version_id"])
-        details: VideoMetadata = video.details
-        subtitles = [SubtitleSegment.model_validate(s) for s in details.segments] if spec.burn_subtitles else []
-        style = SubtitleStyle.model_validate(details.subtitle_style or {})
-        source = Source(
-            path=storage_path(version.path),
-            width=version.width,
-            height=version.height,
-            duration=version.duration,
-            fps=version.fps,
-            has_audio=bool(version.audio_codec),
-        )
-        background = session.get(MediaAsset, spec.background_asset_id) if spec.background_asset_id else None
-        logo = session.get(MediaAsset, spec.logo.asset_id) if spec.logo else None
-        background_path = storage_path(background.path) if background else None
-        logo_path = storage_path(logo.path) if logo else None
-        video_name, folder = video.name, video.folder
+        video = version.video
 
-    segments: list[Segment | None] = list(spec.segments) or [None]
-    width = spec.width or (spec.crop.width if spec.crop else source.width)
-    height = spec.height or (spec.crop.height if spec.crop else source.height)
+        def asset(asset_id: int | None) -> Path | None:
+            found = session.get(MediaAsset, asset_id) if asset_id else None
+            if asset_id and found is None:
+                raise NotFound("Một tệp nền, logo, mở đầu hoặc kết thúc đã bị xóa.")
+            return storage_path(found.path) if found else None
+
+        def insert(asset_id: int | None) -> Insert | None:
+            path = asset(asset_id)
+            if path is None:
+                return None
+            info, _ = probe(path)
+            return Insert(path, info.duration, bool(info.audio_codec))
+
+        return _Job(
+            source=Source(
+                path=storage_path(version.path),
+                width=version.width,
+                height=version.height,
+                duration=version.duration,
+                fps=version.fps,
+                has_audio=bool(version.audio_codec),
+            ),
+            spec=spec,
+            subtitles=[SubtitleSegment.model_validate(x) for x in video.details.segments],
+            style=SubtitleStyle.model_validate(params.get("subtitle_style") or video.details.subtitle_style or {}),
+            background=asset(spec.background_asset_id),
+            logo=asset(spec.logo.asset_id if spec.logo else None),
+            intro=insert(spec.intro_asset_id),
+            outro=insert(spec.outro_asset_id),
+            encoder=load_settings(session).video_encoder,
+            name=video.name,
+            folder=video.folder,
+        )
+
+
+def _encode(job: _Job, segments: list[Segment], work: Path, reporter: TaskReporter, base: float, share: float) -> Path:
+    """One output file. Progress runs from `base` to `base + share`."""
+    spec, source = job.spec, job.source
+    ranges = [(s.start, min(s.end, source.duration)) for s in segments] or [(0.0, source.duration)]
+    length = sum(b - a for a, b in ranges) / spec.speed
+    lines = remap(job.subtitles, ranges, spec.speed) if spec.burn_subtitles else []
+    subtitles_file = None
+    if spec.burn_subtitles or spec.texts:
+        width = spec.width or (spec.crop.width if spec.crop else source.width)
+        height = spec.height or (spec.crop.height if spec.crop else source.height)
+        subtitles_file = "subtitles.ass"
+        text = to_ass(lines, job.style, width, height, spec.texts, length)
+        (work / subtitles_file).write_text(text, encoding="utf-8")
+    output = work / f"output.{spec.container}"
+    total = length + sum(i.duration for i in (job.intro, job.outro) if i)
+
+    def run(encoder: str) -> None:
+        args = build_args(
+            source,
+            spec,
+            segments,
+            output,
+            subtitles_file=subtitles_file,
+            background=job.background,
+            logo=job.logo,
+            intro=job.intro,
+            outro=job.outro,
+            encoder=encoder,
+        )
+        run_ffmpeg(args, total, lambda p: reporter.progress(base + p * share), reporter.cancelled, cwd=work)
+
+    try:
+        run(job.encoder)
+    except FFmpegError as exc:
+        if job.encoder == "cpu" or spec.container == "webm":
+            raise
+        logger.warning("Graphics card encoding failed, using the processor: %s", str(exc)[-300:])
+        reporter.progress(base, "Card đồ họa không dùng được, đang dựng bằng CPU")
+        run("cpu")
+    return output
+
+
+@contextmanager
+def _workspace() -> Iterator[Path]:
+    work = Path(tempfile.mkdtemp(prefix="task-", dir=get_settings().storage_dir / "tmp"))
+    try:
+        yield work
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
+
+
+def _process(reporter: TaskReporter, video_id: int, params: dict[str, Any]) -> dict[str, Any]:
+    job = _load(video_id, params)
+    spec = job.spec
+    parts = [spec.segments] if spec.join or not spec.segments else [[s] for s in spec.segments]
     created: list[int] = []
     skipped = 0
-    tmp_root = get_settings().storage_dir / "tmp"
-    for index, segment in enumerate(segments):
-        prefix = f"Đoạn {index + 1}/{len(segments)}" if len(segments) > 1 else "Đang xử lý"
-        reporter.progress(index / len(segments), prefix)
-        length = (segment.end - segment.start) if segment else source.duration
-        work = Path(tempfile.mkdtemp(prefix="task-", dir=tmp_root))
-        try:
-            subtitles_file = None
-            if spec.burn_subtitles:
-                start, end = (segment.start, segment.end) if segment else (0.0, source.duration)
-                subtitles_file = "subtitles.ass"
-                text = to_ass(clip(subtitles, start, end), style, width, height)
-                (work / subtitles_file).write_text(text, encoding="utf-8")
-            output = work / f"output.{spec.container}"
-            run_ffmpeg(
-                build_args(
-                    source,
-                    spec,
-                    segment,
-                    output,
-                    subtitles_file=subtitles_file,
-                    background=background_path,
-                    logo=logo_path,
-                ),
-                length,
-                lambda p, i=index: reporter.progress((i + p) / len(segments)),  # type: ignore[misc]
-                reporter.cancelled,
-                cwd=work,
-            )
-            suffix = f" - phần {index + 1}" if len(segments) > 1 else ""
-            label = spec.label or next((p["name"] for p in PRESETS if p["id"] == spec.preset), "Đã xử lý")
+    for index, part in enumerate(parts):
+        reporter.progress(index / len(parts), f"Đoạn {index + 1}/{len(parts)}" if len(parts) > 1 else "Đang xử lý")
+        with _workspace() as work:
+            output = _encode(job, part, work, reporter, index / len(parts), 1 / len(parts))
+            suffix = f" - phần {index + 1}" if len(parts) > 1 else ""
+            label = spec.label or "Đã xử lý"
             if spec.output == "video":
-                digest = sha256_file(output)
-                filename = f"{video_name}{suffix or f' - {label}'}.{spec.container}"
+                name = f"{job.name}{suffix or f' - {label}'}"
                 try:
-                    with session_scope() as session:
-                        clip_video = register_video(
-                            session,
-                            output,
-                            digest,
-                            filename,
-                            folder=folder,
-                            parent_id=video_id,
-                            name=filename.rsplit(".", 1)[0],
-                            destination="processed",
-                            params=params["spec"],
-                        )
-                        created.append(clip_video.id)
+                    created.append(_register(output, job, name, video_id, params["spec"]))
                 except Conflict:
                     # A retry after partial success reproduces the same bytes.
                     skipped += 1
             else:
                 created.append(_save_version(output, video_id, label, params["spec"]))
-        finally:
-            shutil.rmtree(work, ignore_errors=True)
     key = "video_ids" if spec.output == "video" else "version_ids"
     return {key: created, "skipped_duplicates": skipped}
+
+
+def _register(output: Path, job: _Job, name: str, parent_id: int, spec: dict[str, Any]) -> int:
+    digest = sha256_file(output)
+    with session_scope() as session:
+        return register_video(
+            session,
+            output,
+            digest,
+            f"{name}{output.suffix}",
+            folder=job.folder,
+            parent_id=parent_id,
+            name=name,
+            destination="processed",
+            params=spec,
+        ).id
+
+
+def _render_clip(reporter: TaskReporter, video_id: int, params: dict[str, Any]) -> dict[str, Any]:
+    """The first render adds a library video; later ones add versions to it, so an approved file never changes."""
+    clip_id, job = params["clip_id"], _load(video_id, params)
+    reporter.progress(0, job.spec.label[:300])
+    with _workspace() as work:
+        output = _encode(job, job.spec.segments, work, reporter, 0, 1)
+        with session_scope() as session:
+            target = session.scalar(select(Clip.output_video_id).where(Clip.id == clip_id))
+        if target:
+            _save_version(output, target, f"Dựng lại lần {params['revision']}", params["spec"])
+        else:
+            try:
+                target = _register(output, job, job.spec.label, video_id, params["spec"])
+            except Conflict as exc:
+                # The same bytes exist: this clip's own file from an interrupted run, or another clip's.
+                target = exc.details.get("video_id") if isinstance(exc.details, dict) else None
+                with session_scope() as session:
+                    taken = session.scalar(select(Clip.id).where(Clip.output_video_id == target))
+                    own = target and session.get_one(Video, target).parent_video_id == video_id
+                if taken or not own or not target:
+                    raise
+    ranges = [(s.start, s.end) for s in job.spec.segments]
+    left = [] if job.spec.burn_subtitles else remap(job.subtitles, ranges, job.spec.speed)
+    shift = job.intro.duration if job.intro else 0
+    subtitles = [{"start": round(s.start + shift, 2), "end": round(s.end + shift, 2), "text": s.text} for s in left]
+    with session_scope() as session:
+        clips.finish_render(session, clip_id, params["revision"], target, subtitles)
+    return {"video_ids": [target]}
+
+
+def _analyse(reporter: TaskReporter, video_id: int) -> dict[str, Any]:
+    with session_scope() as session:
+        video = session.get_one(Video, video_id)
+        path, duration, sound = storage_path(video.path), video.duration, bool(video.audio_codec)
+    reporter.progress(0, "Đang tìm khoảng lặng và chuyển cảnh")
+    with _workspace() as work:
+        silences, scenes = measure(path, duration, sound, work, reporter.progress, reporter.cancelled)
+    with session_scope() as session:
+        session.get_one(Video, video_id).details.analysis = {"silences": silences, "scenes": scenes}
+    return {"silences": len(silences), "scenes": len(scenes)}
 
 
 def _save_version(output: Path, video_id: int, label: str, spec: dict[str, Any]) -> int:

@@ -13,7 +13,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from app.api import affiliate, ai, content, publishing, revenue, system, videos
+from app.api import affiliate, ai, clips, content, publishing, revenue, system, videos
 from app.core.config import get_settings
 from app.core.db import session_scope
 from app.core.errors import NotFound, install_error_handlers
@@ -42,7 +42,7 @@ def create_app() -> FastAPI:
     # Rejects DNS-rebinding: a foreign hostname pointing at 127.0.0.1.
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", settings.host])
     install_error_handlers(app)
-    for module in (videos, content, ai, publishing, affiliate, revenue, system):
+    for module in (videos, clips, content, ai, publishing, affiliate, revenue, system):
         app.include_router(module.router)
     _serve_frontend(app)
     return app

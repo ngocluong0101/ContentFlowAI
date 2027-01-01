@@ -144,6 +144,12 @@ def _load_json(text: str) -> tuple[dict[str, Any] | None, bool, str]:
     return None, False, error
 
 
+def load_object(text: str) -> tuple[dict[str, Any] | None, str]:
+    """The JSON object inside an AI answer, with small mistakes repaired. Returns (data, error)."""
+    data, _, error = _load_json(text.strip().lstrip("\ufeff")[:MAX_INPUT])
+    return data, error
+
+
 def _from_mapping(data: dict[str, Any]) -> tuple[dict[str, Any], list[str]]:
     fields: dict[str, Any] = {}
     ignored = []

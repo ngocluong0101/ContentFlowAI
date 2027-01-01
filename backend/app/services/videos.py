@@ -34,7 +34,7 @@ from app.services.storage import display_name, new_file, remove_files, safe_suff
 from app.services.upload_sessions import forget_sessions
 from app.video_engine.command import IMAGE_SUFFIXES, estimate_size
 from app.video_engine.probe import MediaInfo, make_thumbnail, probe
-from app.video_engine.spec import ProcessSpec
+from app.video_engine.spec import PRESETS, ProcessSpec
 from app.video_engine.tools import FFmpegError, ensure_disk_space, require_tool
 
 logger = logging.getLogger("contentflow.videos")
@@ -268,7 +268,7 @@ def delete_version(session: Session, video_id: int, version_id: int) -> None:
 # Background tasks
 
 
-def _enqueue(session: Session, kind: str, video_id: int | None, params: dict[str, Any]) -> ProcessingTask:
+def enqueue(session: Session, kind: str, video_id: int | None, params: dict[str, Any]) -> ProcessingTask:
     task = ProcessingTask(kind=kind, video_id=video_id, params=params, result={})
     session.add(task)
     if video_id is not None:
@@ -277,9 +277,33 @@ def _enqueue(session: Session, kind: str, video_id: int | None, params: dict[str
     return task
 
 
+def all_presets(session: Session) -> list[dict[str, Any]]:
+    """Built-in sizes, then the user's own, then "custom"."""
+    return [*PRESETS[:-1], *(p.model_dump() for p in load_settings(session).video_presets), PRESETS[-1]]
+
+
+def output_size(version: VideoVersion, spec: ProcessSpec) -> int:
+    """Rough number of bytes one render needs."""
+    length = sum(s.end - s.start for s in spec.segments) or version.duration
+    return estimate_size(version.size, version.duration, length / spec.speed, spec.video_bitrate_kbps)
+
+
+def check_space(session: Session, needed: int) -> None:
+    ensure_disk_space(get_settings().storage_dir, needed, load_settings(session).min_free_disk_mb)
+
+
 def enqueue_processing(session: Session, video_id: int, version_id: int | None, spec: ProcessSpec) -> ProcessingTask:
     require_tool("ffmpeg")
-    video, version = get_video(session, video_id), get_version(session, video_id, version_id)
+    version = get_version(session, video_id, version_id)
+    check_spec(session, version, spec)
+    check_space(session, output_size(version, spec))
+    spec.label = spec.label or next((p["name"] for p in all_presets(session) if p["id"] == spec.preset), "")
+    return enqueue(session, "process", video_id, {"version_id": version.id, "spec": spec.model_dump()})
+
+
+def check_spec(session: Session, version: VideoVersion, spec: ProcessSpec) -> None:
+    """Reject what FFmpeg could not do with this file, before anything is queued."""
+    video = version.video
     for segment in spec.segments:
         if segment.start >= version.duration or segment.end > version.duration + 0.5:
             raise Invalid(f"Đoạn {segment.start:g}–{segment.end:g} giây vượt quá thời lượng video.")
@@ -291,13 +315,10 @@ def enqueue_processing(session: Session, video_id: int, version_id: int | None, 
         raise Invalid(
             "Chỉ ghi phụ đề từ bản gốc để thời gian luôn khớp.", hint="Chọn “Bản gốc” làm nguồn rồi xử lý một lần."
         )
-    for asset_id in (spec.background_asset_id, spec.logo.asset_id if spec.logo else None):
+    wanted = (spec.background_asset_id, spec.logo.asset_id if spec.logo else None, spec.intro_asset_id)
+    for asset_id in (*wanted, spec.outro_asset_id):
         if asset_id is not None and session.get(MediaAsset, asset_id) is None:
-            raise NotFound("Không tìm thấy tệp nền hoặc logo.")
-    length = sum(s.end - s.start for s in spec.segments) or version.duration
-    needed = estimate_size(version.size, version.duration, length, spec.video_bitrate_kbps)
-    ensure_disk_space(get_settings().storage_dir, needed, load_settings(session).min_free_disk_mb)
-    return _enqueue(session, "process", video_id, {"version_id": version.id, "spec": spec.model_dump()})
+            raise NotFound("Không tìm thấy tệp nền, logo, mở đầu hoặc kết thúc.")
 
 
 def enqueue_transcription(session: Session, video_id: int, language: str) -> ProcessingTask:
@@ -308,7 +329,33 @@ def enqueue_transcription(session: Session, video_id: int, language: str) -> Pro
         raise Invalid("Video không có âm thanh để nhận dạng.")
     model = load_settings(session).whisper_model
     whisper.require_ready(model)
-    return _enqueue(session, "transcribe", video_id, {"model": model, "language": language})
+    return enqueue(session, "transcribe", video_id, {"model": model, "language": language})
+
+
+def enqueue_analysis(session: Session, video_id: int) -> ProcessingTask:
+    require_tool("ffmpeg")
+    get_video(session, video_id)
+    pending = select(ProcessingTask.id).where(
+        ProcessingTask.kind == "analyse",
+        ProcessingTask.video_id == video_id,
+        ProcessingTask.status.in_(["queued", "running"]),
+    )
+    if session.scalar(pending.limit(1)):
+        raise Conflict("Video này đang được phân tích.")
+    return enqueue(session, "analyse", video_id, {})
+
+
+def save_frame(session: Session, video_id: int, version_id: int | None, at: float) -> Path:
+    """One full-size frame as JPEG. Kept with the exports, so it is cleaned up later."""
+    version = get_version(session, video_id, version_id)
+    if at >= version.duration:
+        raise Invalid("Thời điểm nằm ngoài thời lượng video.")
+    target, _ = new_file("exports", ".jpg")
+    try:
+        make_thumbnail(storage_path(version.path), target, at, width=None)
+    except FFmpegError as exc:
+        raise Invalid("Không lấy được khung hình ở thời điểm này.", details=str(exc)) from exc
+    return target
 
 
 def enqueue_single(session: Session, kind: str, params: dict[str, Any]) -> ProcessingTask:
@@ -318,7 +365,7 @@ def enqueue_single(session: Session, kind: str, params: dict[str, Any]) -> Proce
     )
     if session.scalar(pending.limit(1)):
         raise Conflict("Tác vụ này đang chạy.")
-    return _enqueue(session, kind, None, params)
+    return enqueue(session, kind, None, params)
 
 
 def enqueue_whisper_download(session: Session, model: str) -> ProcessingTask:
@@ -336,7 +383,7 @@ def enqueue_whisper_download(session: Session, model: str) -> ProcessingTask:
     settings = load_settings(session)
     size = whisper.MODEL_SIZES[model] * 1024 * 1024
     ensure_disk_space(get_settings().storage_dir, size, settings.min_free_disk_mb)
-    return _enqueue(session, "whisper_download", None, {"model": model})
+    return enqueue(session, "whisper_download", None, {"model": model})
 
 
 def get_task(session: Session, task_id: int) -> ProcessingTask:

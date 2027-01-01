@@ -70,6 +70,18 @@ class AffiliateCampaign(BaseModel):
         return self
 
 
+class VideoPreset(BaseModel):
+    """An output size of the user's own, offered next to the built-in ones."""
+
+    id: str = Field(default_factory=lambda: f"own_{uuid4().hex[:8]}", pattern=r"^own_[0-9a-z]{1,20}$")
+    name: str = Field(min_length=1, max_length=100)
+    width: int = Field(ge=64, le=3840, multiple_of=2)
+    height: int = Field(ge=64, le=3840, multiple_of=2)
+    fps: float = Field(default=30, ge=1, le=120)
+    fit: Literal["blur", "crop", "pad"] = "blur"
+    container: Literal["mp4", "mov", "mkv", "webm"] = "mp4"
+
+
 class UserSettings(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -87,6 +99,9 @@ class UserSettings(BaseModel):
     youtube_unit_quota: int = Field(default=10_000, ge=1, le=100_000_000)
     posting_slots: list[PostingSlot] = Field(default_factory=list)
 
+    video_presets: list[VideoPreset] = Field(default_factory=list, max_length=50)
+    # "nvidia" falls back to the processor when the card cannot be used.
+    video_encoder: Literal["cpu", "nvidia"] = "cpu"
     max_concurrent_tasks: int = Field(default=1, ge=1, le=4)
     max_upload_mb: int = Field(default=4096, ge=10, le=51200)
     min_free_disk_mb: int = Field(default=1024, ge=100)

@@ -9,6 +9,7 @@ from typing import Annotated, Any, Generic, Literal, TypeVar
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
 from app.core.time import UtcInput
+from app.video_engine.spec import LogoOptions, ProcessSpec, Segment
 from app.video_engine.subtitles import SubtitleSegment, SubtitleStyle
 
 T = TypeVar("T")
@@ -132,6 +133,96 @@ class AssetOut(Out):
     kind: str
     size: int
     created_at: datetime
+
+
+# Clips
+
+
+ClipKind = Literal["", "intro", "tutorial", "comparison", "pros", "cons", "review"]
+
+
+class ClipDraft(Input):
+    title: str = Field(default="", max_length=300)
+    hook: str = Field(default="", max_length=2000)
+    caption: str = Field(default="", max_length=20_000)
+    cta: str = Field(default="", max_length=2000)
+
+
+class ClipIn(Input):
+    name: Name
+    kind: ClipKind = ""
+    ranges: list[Segment] = Field(min_length=1, max_length=50)
+    # None uses the recipe of a vertical Reels clip.
+    recipe: ProcessSpec | None = None
+    brand_kit_id: int | None = None
+    draft: ClipDraft = Field(default_factory=ClipDraft)
+    product_ids: list[int] = Field(default=[], max_length=20)
+    source: Literal["manual", "detected", "ai"] = "manual"
+    reason: str = Field(default="", max_length=2000)
+
+
+class ClipsIn(Input):
+    clips: list[ClipIn] = Field(min_length=1, max_length=50)
+
+
+class ClipUpdate(Input):
+    name: Name | None = None
+    kind: ClipKind | None = None
+    ranges: list[Segment] | None = Field(default=None, min_length=1, max_length=50)
+    recipe: ProcessSpec | None = None
+    brand_kit_id: int | None = None
+    draft: ClipDraft | None = None
+    product_ids: list[int] | None = Field(default=None, max_length=20)
+
+
+class ClipOut(Out):
+    id: int
+    video_id: int
+    name: str
+    kind: str
+    ranges: list[Segment]
+    recipe: dict[str, Any]
+    brand_kit_id: int | None
+    draft: ClipDraft
+    product_ids: list[int]
+    source: str
+    reason: str
+    revision: int
+    # draft, queued, running, failed, cancelled, outdated or succeeded
+    status: str
+    progress: float
+    error: str
+    task_id: int | None
+    output_video_id: int | None
+
+
+class SplitIn(Input):
+    # Seconds of the source video.
+    at: float = Field(gt=0)
+
+
+class ClipAnswerIn(Input):
+    text: str = Field(min_length=1, max_length=200_000)
+
+
+class BrandKitIn(Input):
+    name: Name
+    color: str = Field(default="#FFFFFF", pattern=r"^#[0-9a-fA-F]{6}$")
+    logo_asset_id: int | None = None
+    logo_options: LogoOptions = Field(default_factory=LogoOptions)
+    subtitle_style: SubtitleStyle = Field(default_factory=SubtitleStyle)
+    intro_asset_id: int | None = None
+    outro_asset_id: int | None = None
+    cta: str = Field(default="", max_length=2000)
+    language: str = Field(default="", max_length=20)
+    tone: str = Field(default="", max_length=300)
+    account_ids: list[int] = Field(default=[], max_length=50)
+
+
+class BrandKitOut(BrandKitIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
 
 
 # Content

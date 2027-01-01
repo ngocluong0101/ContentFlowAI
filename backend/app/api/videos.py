@@ -3,6 +3,7 @@
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
+from collections.abc import Callable
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
@@ -18,8 +19,8 @@ from app.models import MediaAsset, ProcessingTask, Video
 from app.services import videos as service
 from app.services.settings import load_settings
 from app.services.storage import download_name, existing_file, remove_files
-from app.video_engine.spec import PRESETS, ProcessSpec
-from app.video_engine.subtitles import SubtitleSegment, SubtitleStyle, parse_srt, to_srt
+from app.video_engine.spec import ProcessSpec
+from app.video_engine.subtitles import SubtitleSegment, SubtitleStyle, parse_srt, to_srt, to_vtt
 
 router = APIRouter(prefix="/api", tags=["videos"])
 Db = Annotated[Session, Depends(get_session)]
@@ -183,9 +184,17 @@ def set_thumbnail(video_id: int, body: s.ThumbnailIn, db: Db) -> s.VideoDetail:
     return video_detail(video)
 
 
+@router.get("/videos/{video_id}/frame")
+def frame(video_id: int, db: Db, at: Annotated[float, Query(ge=0)], version_id: int | None = None) -> FileResponse:
+    """A full-size frame to use as a cover candidate."""
+    path = service.save_frame(db, video_id, version_id, at)
+    name = download_name(f"{service.get_video(db, video_id).name} {at:.2f}s", ".jpg")
+    return FileResponse(path, media_type="image/jpeg", filename=name)
+
+
 @router.get("/presets")
-def presets() -> list[dict[str, Any]]:
-    return PRESETS
+def presets(db: Db) -> list[dict[str, Any]]:
+    return service.all_presets(db)
 
 
 @router.post("/videos/{video_id}/process", status_code=202)
@@ -217,16 +226,27 @@ def import_subtitles(video_id: int, body: s.SrtIn, db: Db) -> s.VideoDetail:
 
 
 @router.get("/videos/{video_id}/subtitles.srt")
-def export_subtitles(video_id: int, db: Db) -> Response:
+def export_srt(video_id: int, db: Db) -> Response:
+    return _subtitle_file(db, video_id, ".srt", "application/x-subrip", to_srt)
+
+
+@router.get("/videos/{video_id}/subtitles.vtt")
+def export_vtt(video_id: int, db: Db) -> Response:
+    return _subtitle_file(db, video_id, ".vtt", "text/vtt", to_vtt)
+
+
+def _subtitle_file(
+    db: Session, video_id: int, suffix: str, media: str, write: Callable[[list[SubtitleSegment]], str]
+) -> Response:
     video = service.get_video(db, video_id)
     if not video.details.segments:
         raise NotFound("Video chưa có phụ đề.")
-    text = to_srt([SubtitleSegment.model_validate(x) for x in video.details.segments])
+    text = write([SubtitleSegment.model_validate(x) for x in video.details.segments])
     from urllib.parse import quote
 
-    name = quote(download_name(video.name, ".srt"))
+    name = quote(download_name(video.name, suffix))
     headers = {"Content-Disposition": f"attachment; filename*=utf-8''{name}"}
-    return Response(text, media_type="application/x-subrip; charset=utf-8", headers=headers)
+    return Response(text, media_type=f"{media}; charset=utf-8", headers=headers)
 
 
 @router.get("/tasks")

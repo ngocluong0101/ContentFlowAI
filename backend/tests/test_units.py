@@ -130,7 +130,7 @@ class TestCommand:
     SOURCE = Source(Path("/v/in put;rm -rf.mp4"), 1920, 1080, 10, 25, True)
 
     def args(self, spec: ProcessSpec, segment: Segment | None = None, **extra: object) -> list[str]:
-        return build_args(self.SOURCE, spec, segment, Path("/o/out.mp4"), **extra)  # type: ignore[arg-type]
+        return build_args(self.SOURCE, spec, [segment] if segment else [], Path("/o/out.mp4"), **extra)  # type: ignore[arg-type]
 
     # Both kinds of path are checked on every system, against the exact text FFmpeg must receive.
     @pytest.mark.parametrize(
@@ -141,7 +141,7 @@ class TestCommand:
         ],
     )
     def test_filename_stays_one_argument(self, path: Path, argument: str) -> None:
-        args = build_args(replace(self.SOURCE, path=path), ProcessSpec(), None, Path("out.mp4"))
+        args = build_args(replace(self.SOURCE, path=path), ProcessSpec(), [], Path("out.mp4"))
         assert args[args.index("-i") + 1] == argument
         assert sum("in put" in a or "-rf" in a for a in args) == 1
 

@@ -13,6 +13,7 @@ from app.models.affiliate import (
     VideoProduct,
 )
 from app.models.base import Base
+from app.models.clip import BrandKit, Clip
 from app.models.content import ApprovalSnapshot, ContentContext, ContentProject
 from app.models.prompt import PromptRun, PromptTemplate, PromptVersion
 from app.models.publishing import (
@@ -36,6 +37,8 @@ __all__ = [
     "ApprovalSnapshot",
     "AttributionDecision",
     "Base",
+    "BrandKit",
+    "Clip",
     "ContentContext",
     "ContentProject",
     "MediaAsset",

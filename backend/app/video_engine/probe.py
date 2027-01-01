@@ -102,17 +102,15 @@ def probe(path: Path) -> tuple[MediaInfo, dict[str, Any]]:
     return info, data
 
 
-def make_thumbnail(source: Path, target: Path, at: float) -> None:
+def make_thumbnail(source: Path, target: Path, at: float, width: int | None = 480) -> None:
+    """One JPEG frame. `width=None` keeps the full size."""
     command = [require_tool("ffmpeg"), "-hide_banner", "-nostdin", "-v", "error", "-y", "-ss", f"{at:.3f}"]
     command += [
         "-i",
         f"file:{source}",
         "-frames:v",
         "1",
-        "-vf",
-        "scale=480:-2",
-        "-q:v",
-        "4",
+        *(["-vf", f"scale={width}:-2", "-q:v", "4"] if width else ["-q:v", "2"]),
         f"file:{target}",
     ]
     out = subprocess.run(
