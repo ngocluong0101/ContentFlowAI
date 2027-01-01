@@ -18,7 +18,8 @@ from app.models import ApprovalSnapshot, PublishHistory, PublishingJob, Video
 from app.services import workflow, youtube
 from app.services.accounts import get_account
 from app.services.content import youtube_options
-from app.services.jobs import NATIVE_LEAD, forget_session, get_job
+from app.services.jobs import NATIVE_LEAD, get_job
+from app.services.upload_sessions import forget_session
 
 
 def refresh(session: Session, job_id: int) -> PublishingJob:

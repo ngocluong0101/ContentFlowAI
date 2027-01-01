@@ -136,7 +136,6 @@ def interpret(item: dict[str, Any]) -> RemoteStatus:
     upload, privacy = status.get("uploadStatus", ""), status.get("privacyStatus", "")
     publish_at = datetime.fromisoformat(status["publishAt"]) if status.get("publishAt") else None
     common: dict[str, Any] = {
-        "raw": {"id": item.get("id"), "status": status},
         "visibility": privacy,
         "publish_at": publish_at,
         "owner_id": str((item.get("snippet") or {}).get("channelId", "")),

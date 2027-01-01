@@ -115,6 +115,8 @@ def make_thumbnail(source: Path, target: Path, at: float) -> None:
         "4",
         f"file:{target}",
     ]
-    out = subprocess.run(command, capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW)
+    out = subprocess.run(
+        command, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=60, creationflags=NO_WINDOW
+    )
     if out.returncode != 0 or not target.exists():
         raise FFmpegError(out.stderr.strip()[-500:] or "Không tạo được ảnh thu nhỏ.")

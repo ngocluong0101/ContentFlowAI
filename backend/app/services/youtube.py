@@ -10,6 +10,7 @@ import hmac
 import json
 import logging
 import secrets
+import socket
 import threading
 import time
 from dataclasses import dataclass, field
@@ -114,6 +115,17 @@ def forget_access_tokens() -> None:
 # Connection flow
 
 
+class Loopback(HTTPServer):
+    """A random port that no other program can share. Windows would allow sharing with the default options."""
+
+    allow_reuse_address = False
+
+    def server_bind(self) -> None:
+        if exclusive := getattr(socket, "SO_EXCLUSIVEADDRUSE", None):
+            self.socket.setsockopt(socket.SOL_SOCKET, exclusive, 1)
+        super().server_bind()
+
+
 @dataclass
 class Flow:
     id: str
@@ -149,6 +161,9 @@ _PAGE = """<!doctype html><html lang="vi"><meta charset="utf-8"><title>ContentFl
 
 def _handler(flow: Flow) -> type[BaseHTTPRequestHandler]:
     class Handler(BaseHTTPRequestHandler):
+        # Browsers open spare connections and send nothing on them. Without a limit one would block the real answer.
+        timeout = 3
+
         def do_GET(self) -> None:
             query = {k: v[0] for k, v in parse_qs(urlparse(self.path).query).items()}
             same_host = self.headers.get("Host") == flow.redirect_uri.removeprefix("http://")
@@ -194,7 +209,7 @@ def start_flow(session: Session, manage: bool, account_id: int | None = None) ->
         expected = account.external_id
     cancel_flow()
     scopes = [*oauth.REQUIRED_SCOPES, *([oauth.SCOPE_MANAGE] if manage else [])]
-    server = HTTPServer(("127.0.0.1", 0), BaseHTTPRequestHandler)
+    server = Loopback(("127.0.0.1", 0), BaseHTTPRequestHandler)
     server.timeout = 0.5
     flow = Flow(
         id=secrets.token_urlsafe(12),
@@ -210,6 +225,10 @@ def start_flow(session: Session, manage: bool, account_id: int | None = None) ->
     with _flow_lock:
         _flow = flow
     threading.Thread(target=_serve, args=(flow,), name="oauth-loopback", daemon=True).start()
+    # A window closed without an answer must not leave tokens in memory.
+    expiry = threading.Timer(FLOW_SECONDS * 2, cancel_flow, [flow.id])
+    expiry.daemon = True
+    expiry.start()
     return flow
 
 

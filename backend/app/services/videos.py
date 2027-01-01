@@ -31,6 +31,7 @@ from app.models import (
 from app.services import workflow
 from app.services.settings import load_settings
 from app.services.storage import display_name, new_file, remove_files, safe_suffix, sha256_file, storage_path
+from app.services.upload_sessions import forget_sessions
 from app.video_engine.command import IMAGE_SUFFIXES, estimate_size
 from app.video_engine.probe import MediaInfo, make_thumbnail, probe
 from app.video_engine.spec import ProcessSpec
@@ -232,6 +233,9 @@ def delete_video(session: Session, video_id: int) -> None:
     if session.scalar(running.limit(1)):
         raise Conflict("Video đang được xử lý. Hãy hủy tác vụ trước khi xóa.", code="video_in_use")
     files = [video.path, video.thumbnail_path, *(v.path for v in video.versions)]
+    jobs = select(PublishingJob).join(ContentProject, ContentProject.id == PublishingJob.content_id)
+    forget_sessions(session, jobs.where(ContentProject.video_id == video_id))
+    session.flush()
     session.expunge_all()
     session.execute(delete(Video).where(Video.id == video_id))
     session.commit()

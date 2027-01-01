@@ -18,6 +18,7 @@ from app.integrations.registry import get_publisher
 from app.models import AnalyticsSnapshot, PublishHistory, SocialAccount
 from app.services.accounts import token_for
 from app.services.settings import load_settings
+from app.services.youtube import KEEP_UNVERIFIED
 
 # What the YouTube Data API returns for a video. Kept apart from Facebook: a "view" is not the same thing there.
 YOUTUBE_METRICS = {"views": "Lượt xem", "reactions": "Lượt thích", "comments": "Bình luận"}
@@ -38,6 +39,8 @@ SYNC_BATCH = 50
 MILESTONES = {"24h": timedelta(days=1), "72h": timedelta(days=3), "7d": timedelta(days=7)}
 # Later than this and the number no longer describes that age.
 MILESTONE_SLACK = timedelta(hours=12)
+# Early enough to try for several days before KEEP_UNVERIFIED runs out.
+REVERIFY_AFTER = timedelta(days=25)
 
 
 def with_engagement(metrics: dict[str, Any], unavailable: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -124,6 +127,38 @@ def sync_due(session: Session, limit: int = 20) -> int:
         for history, account in found:
             due[history.id] = (history, account)
     return _fetch(session, list(due.values())[:limit])[0] if due else 0
+
+
+def reverify_youtube(session: Session, limit: int = SYNC_BATCH) -> int:
+    """YouTube lets us keep a video's numbers only while we confirm every 30 days that the video still exists.
+
+    Fetching them again is that confirmation. Numbers that could not be confirmed in time are deleted.
+    """
+    now = utcnow()
+    newest = (
+        select(AnalyticsSnapshot.history_id, func.max(AnalyticsSnapshot.created_at).label("at"))
+        .join(PublishHistory, PublishHistory.id == AnalyticsSnapshot.history_id)
+        .where(PublishHistory.platform == "youtube")
+        .group_by(AnalyticsSnapshot.history_id)
+        .subquery()
+    )
+    due = session.execute(
+        select(PublishHistory, SocialAccount)
+        .join(SocialAccount, SocialAccount.id == PublishHistory.account_id)
+        .join(newest, newest.c.history_id == PublishHistory.id)
+        .where(SocialAccount.status == "connected", newest.c.at < now - REVERIFY_AFTER)
+        .order_by(newest.c.at)
+        .limit(limit)
+    )
+    updated = _fetch(session, [(h, a) for h, a in due])[0]
+    stale = select(newest.c.history_id).where(newest.c.at < now - KEEP_UNVERIFIED)
+    session.execute(
+        delete(AnalyticsSnapshot)
+        .where(AnalyticsSnapshot.history_id.in_(stale))
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
+    return updated
 
 
 def at_milestones(session: Session, rows: list[dict[str, Any]]) -> dict[int, dict[str, dict[str, Any]]]:

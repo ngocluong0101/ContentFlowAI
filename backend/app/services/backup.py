@@ -8,6 +8,7 @@ untrusted input and never writes over live data unless `apply_restore` is called
 
 import hashlib
 import json
+import logging
 import os
 import re
 import shutil
@@ -26,6 +27,8 @@ from app.core.errors import Conflict, Invalid, NotFound
 from app.core.time import utcnow
 from app.services.maintenance import strip_youtube_data
 from app.video_engine.tools import TaskCancelled
+
+logger = logging.getLogger("contentflow.backup")
 
 FORMAT = 1
 PREFIX = "contentflow-full-"
@@ -349,4 +352,12 @@ def apply_restore(path: Path) -> dict[str, Any]:
     finally:
         shutil.rmtree(staging, ignore_errors=True)
     settings.ensure_dirs()
+    previous = aside / "database" / settings.database_path.name
+    try:
+        if previous.is_file():
+            with closing(sqlite3.connect(previous)) as old:
+                strip_youtube_data(old)
+    except sqlite3.Error as exc:
+        # A damaged database may be the reason for restoring.
+        logger.warning("YouTube data was not removed from the previous database: %s", type(exc).__name__)
     return {**result, "previous_data": str(aside)}

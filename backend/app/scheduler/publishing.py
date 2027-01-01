@@ -68,10 +68,11 @@ from app.services.content import (
     snapshot_intact,
     youtube_options,
 )
-from app.services.jobs import SECRET_PREFIX, forget_session, published_last_day, reset_remote
+from app.services.jobs import published_last_day, reset_remote
 from app.services.quota import next_reset
 from app.services.settings import UserSettings, load_settings
 from app.services.storage import storage_path
+from app.services.upload_sessions import SECRET_PREFIX, forget_session
 from app.services.videos import file_unchanged
 
 logger = logging.getLogger("contentflow.publishing")
@@ -344,9 +345,10 @@ class PublishRunner:
             self._check_publish_time(context)
             url = adapter.open_session(context.token, context.post, size, context.publish_at)
             reference = f"upload-session-{uuid4().hex}"
-            get_secret_store().set(reference, url)
             context.upload_url = SECRET_PREFIX + reference
+            # The reference first: a crash in between leaves a dead reference instead of a forgotten secret.
             self._update(context, stage="started", upload_url=context.upload_url, progress=0)
+            get_secret_store().set(reference, url)
             context.responses.append({"step": "open_session"})
         while True:
             final = received + adapter.chunk_size >= size
@@ -370,7 +372,7 @@ class PublishRunner:
                 self._drop_session(context)
                 raise
             if probe.state == "complete":
-                context.responses.append({"step": "upload", "response": probe.raw})
+                context.responses.append({"step": "upload", "state": probe.state})
                 return self._received(context, probe)
             if probe.state == "expired":
                 self._require_nothing_sent(context)

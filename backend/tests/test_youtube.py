@@ -4,11 +4,13 @@
 """
 
 import json
+import socket
 import sqlite3
 import time
 import urllib.error
 import urllib.request
 from collections.abc import Callable
+from contextlib import closing
 from datetime import timedelta
 from pathlib import Path
 from typing import Any
@@ -19,14 +21,15 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.core import db
-from app.core.secrets import get_secret_store
+from app.core.secrets import EncryptedFileStore, get_secret_store
 from app.core.time import utcnow
 from app.integrations.youtube.client import check_session_url
 from app.integrations.youtube.publisher import YouTubePublisher, tags_length
 from app.models import AnalyticsSnapshot, PublishHistory, PublishingJob, SocialAccount
 from app.scheduler import queue
-from app.services import quota
+from app.services import analytics, backup, maintenance, quota
 from app.services import youtube as service
+from app.services.upload_sessions import forget_idle_sessions
 from tests.conftest import Clock, FakeMeta
 from tests.fake_youtube import ALL_SCOPES, CHANNEL_ID, CLIENT_JSON, REFRESH, FakeYouTube
 
@@ -878,6 +881,160 @@ def test_unverified_channel_loses_its_data_before_30_days(
             assert service.verify_due(session) == 1
         with db.session_scope() as session:
             assert session.query(AnalyticsSnapshot).count() == left
+
+
+def age_numbers(days: int) -> None:
+    with db.session_scope() as session:
+        for snapshot in session.query(AnalyticsSnapshot):
+            snapshot.created_at = utcnow() - timedelta(days=days)
+
+
+def test_numbers_are_confirmed_again_within_30_days(
+    client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock
+) -> None:
+    clock.run_until_idle(client, publish(client, ready(privacy="public"), channel["id"]))
+    client.post("/api/analytics/sync", params={"platform": "youtube"})
+
+    def numbers() -> int:
+        with db.session_scope() as session:
+            analytics.reverify_youtube(session)
+            return session.query(AnalyticsSnapshot).count()
+
+    age_numbers(10)
+    assert numbers() == 1
+    age_numbers(26)
+    assert numbers() == 2
+    # Google cannot be reached: kept until the 30 days run out, then deleted.
+    age_numbers(26)
+    youtube.drop("videos.list", httpx.ConnectError)
+    assert numbers() == 2
+    age_numbers(30)
+    youtube.drop("videos.list", httpx.ConnectError)
+    assert numbers() == 0
+
+
+def test_numbers_of_a_deleted_video_are_removed(
+    client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock
+) -> None:
+    clock.run_until_idle(client, publish(client, ready(privacy="public"), channel["id"]))
+    client.post("/api/analytics/sync", params={"platform": "youtube"})
+    age_numbers(26)
+    youtube.videos.clear()
+    with db.session_scope() as session:
+        analytics.reverify_youtube(session)
+        assert session.query(AnalyticsSnapshot).count() == 0
+
+
+def test_raw_answers_are_not_stored(
+    client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock, env: Path
+) -> None:
+    clock.run_until_idle(client, publish(client, ready(privacy="public"), channel["id"]))
+    with db.session_scope() as session:
+        assert session.query(PublishHistory).one().response == {}
+    dump = "\n".join(sqlite3.connect(env / "data" / "contentflow.db").iterdump())
+    assert "uploadStatus" not in dump
+
+
+def test_restore_removes_numbers_from_the_database_it_sets_aside(
+    client: TestClient,
+    youtube: FakeYouTube,
+    channel: dict[str, Any],
+    ready: Approve,
+    clock: Clock,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock.run_until_idle(client, publish(client, ready(privacy="public"), channel["id"]))
+    client.post("/api/analytics/sync", params={"platform": "youtube"})
+    copy = maintenance.backup_database(keep=3)
+    monkeypatch.setattr(backup, "app_is_running", lambda: False)
+    aside = Path(backup.apply_restore(copy)["previous_data"]) / "database" / "contentflow.db"
+    with closing(sqlite3.connect(aside)) as old:
+        assert old.execute("SELECT count(*) FROM publish_history").fetchone() == (1,)
+        assert old.execute("SELECT count(*) FROM analytics_snapshots").fetchone() == (0,)
+
+
+# Upload addresses
+
+
+def interrupted(client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock) -> int:
+    """A post whose upload stopped half way, with its address in the secret store."""
+    job_id = publish(client, ready(), channel["id"])
+    youtube.drop("last_chunk", httpx.ConnectError)
+    clock.step()
+    assert len(upload_secrets()) == 1
+    return job_id
+
+
+def upload_secrets() -> list[str]:
+    store = get_secret_store()
+    assert isinstance(store, EncryptedFileStore)
+    return [key for key in store._load() if key.startswith("upload-session-")]
+
+
+def test_disconnect_forgets_upload_addresses(
+    client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock
+) -> None:
+    interrupted(client, youtube, channel, ready, clock)
+    assert client.post(f"/api/accounts/{channel['id']}/disconnect").status_code == 200
+    assert upload_secrets() == []
+
+
+def test_deleting_the_video_forgets_upload_addresses(
+    client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock
+) -> None:
+    job_id = interrupted(client, youtube, channel, ready, clock)
+    with db.session_scope() as session:
+        job = session.get_one(PublishingJob, job_id)
+        job.status = "failed"
+    video_id = client.get(f"/api/jobs/{job_id}").json()["job"]["video_id"]
+    response = client.delete(f"/api/videos/{video_id}")
+    assert response.status_code == 204, response.text
+    assert upload_secrets() == []
+
+
+def test_abandoned_upload_addresses_expire_without_a_second_video(
+    client: TestClient, youtube: FakeYouTube, channel: dict[str, Any], ready: Approve, clock: Clock
+) -> None:
+    job_id = interrupted(client, youtube, channel, ready, clock)
+    with db.session_scope() as session:
+        session.get_one(PublishingJob, job_id).status = "failed"
+    with db.session_scope() as session:
+        assert forget_idle_sessions(session) == 0
+        assert forget_idle_sessions(session, timedelta(0)) == 1
+    assert upload_secrets() == []
+    assert client.post(f"/api/jobs/{job_id}/retry").status_code == 200
+    assert clock.run_until_idle(client, job_id)["status"] == "uploaded_private"
+    assert len(youtube.videos) == 1
+
+
+# Loopback
+
+
+def test_silent_connection_does_not_block_the_answer(client: TestClient, youtube: FakeYouTube) -> None:
+    """Chrome opens spare connections and sends nothing on them."""
+    client.put("/api/youtube/client", json={"config": CLIENT_JSON})
+    flow = client.post("/api/youtube/connect", json={}).json()
+    address = urlparse(redirect_of(flow))
+    with socket.create_connection((address.hostname or "", address.port or 0)):
+        with urllib.request.urlopen(redirect_of(flow), timeout=10) as response:
+            assert response.status == 200
+    assert settle(client, flow["id"])["status"] == "choose"
+
+
+def test_unconfirmed_tokens_do_not_stay_in_memory(
+    client: TestClient, youtube: FakeYouTube, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(service, "FLOW_SECONDS", 2)
+    client.put("/api/youtube/client", json={"config": CLIENT_JSON})
+    flow = client.post("/api/youtube/connect", json={}).json()
+    pending = service.get_flow(flow["id"])
+    visit(redirect_of(flow))
+    assert pending.tokens is not None
+    deadline = time.monotonic() + 10
+    while pending.tokens is not None and time.monotonic() < deadline:
+        time.sleep(0.1)
+    assert pending.tokens is None
+    assert client.get(f"/api/youtube/connect/{flow['id']}").status_code == 404
 
 
 def test_platform_matrix(client: TestClient) -> None:

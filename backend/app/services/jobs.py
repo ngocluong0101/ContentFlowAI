@@ -14,7 +14,6 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, Conflict, Invalid, NotFound
-from app.core.secrets import get_secret_store
 from app.core.time import utcnow
 from app.integrations.registry import get_publisher, supports
 from app.models import (
@@ -39,12 +38,12 @@ from app.services.content import (
     youtube_options,
 )
 from app.services.settings import UserSettings, load_settings
+from app.services.upload_sessions import SECRET_PREFIX, forget_session
 from app.services.videos import file_unchanged
 
 MAX_AHEAD = timedelta(days=365)
 # A platform schedule needs time for the upload before the video goes public.
 NATIVE_LEAD = timedelta(minutes=15)
-SECRET_PREFIX = "secret:"
 # Publishing was requested, so the post may exist even though it is not confirmed.
 UNKNOWN_STAGES = {"finishing", "finished"}
 
@@ -262,13 +261,6 @@ def _arm(
     job.error_code = job.error = ""
     if job.status != workflow.SCHEDULED or job.id is None:
         workflow.transition(job, workflow.SCHEDULED)
-
-
-def forget_session(job: PublishingJob) -> None:
-    """Upload addresses of some platforms work like passwords, so they are removed as soon as possible."""
-    if job.upload_url.startswith(SECRET_PREFIX):
-        get_secret_store().delete(job.upload_url.removeprefix(SECRET_PREFIX))
-    job.upload_url = ""
 
 
 def reset_remote(job: PublishingJob) -> None:

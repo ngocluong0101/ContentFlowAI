@@ -19,6 +19,7 @@ from app.integrations.youtube.oauth import REQUIRED_SCOPES
 from app.models import PublishingJob, SocialAccount
 from app.services import workflow, youtube
 from app.services.settings import load_settings
+from app.services.upload_sessions import forget_sessions
 
 
 def as_app_error(exc: PublishError) -> AppError:
@@ -167,6 +168,8 @@ def disconnect(session: Session, account_id: int) -> SocialAccount:
         workflow.transition(job, workflow.NEEDS_REVIEW)
         job.error_code = "account_disconnected"
         job.error = "Kênh đã ngắt kết nối. Lịch công khai vẫn còn trên YouTube, hãy tự kiểm tra trong YouTube Studio."
+    # An upload address works without a login, so it goes together with the authorization.
+    forget_sessions(session, active)
     if account.platform == "youtube":
         youtube.forget_data(session, account)
     if account.secret_key:

@@ -11,7 +11,7 @@ from urllib.parse import urlparse
 
 import httpx
 
-from app.core.redact import redact, redact_text
+from app.core.redact import redact_text
 from app.integrations.base import (
     NetworkDownError,
     PermissionDenied,
@@ -211,8 +211,8 @@ class YouTubeClient:
         data = self._json(response)
         if not data.get("id"):
             raise TransientError("YouTube không trả về mã video.", "bad_response")
-        raw = {k: data[k] for k in ("id", "status") if k in data}
-        return UploadProbe("complete", remote_video_id=str(data["id"]), raw=redact(raw))
+        # The rest of the answer is not kept: YouTube limits how long its data may be stored.
+        return UploadProbe("complete", remote_video_id=str(data["id"]))
 
 
 def _auth(token: str) -> dict[str, str]:

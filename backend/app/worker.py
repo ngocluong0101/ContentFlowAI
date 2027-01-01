@@ -28,9 +28,10 @@ from app.scheduler import queue
 from app.scheduler.media import run_task
 from app.scheduler.publishing import PublishRunner
 from app.services import workflow, youtube
-from app.services.analytics import sync_due
+from app.services.analytics import reverify_youtube, sync_due
 from app.services.maintenance import backup_database, backup_is_due, cleanup
 from app.services.settings import load_settings
+from app.services.upload_sessions import forget_idle_sessions
 
 logger = logging.getLogger("contentflow.worker")
 TICK = 1.0
@@ -119,6 +120,8 @@ class Worker:
     def _collect_metrics() -> None:
         with session_scope() as session:
             youtube.verify_due(session)
+            reverify_youtube(session)
+            forget_idle_sessions(session)
             if saved := sync_due(session):
                 log_event(
                     "info", "analytics", f"Đã tự cập nhật số liệu của {saved} bài theo mốc 24 giờ, 72 giờ, 7 ngày."
