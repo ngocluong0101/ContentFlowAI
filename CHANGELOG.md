@@ -1,7 +1,21 @@
 <!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
 # Nhật ký thay đổi
 
-## 2.1 (đang phát triển)
+## 3.0 (đang phát triển)
+
+### Thêm mới
+- Thẻ **Clip** trong Studio: tạo nhiều clip từ một video, mỗi clip thành video riêng có nội dung, lượt duyệt và lịch riêng. Dựng hàng loạt, hủy, chạy lại, tách, hoàn tác.
+- Gợi ý đoạn cắt theo khoảng lặng, chuyển cảnh và lời thoại, kèm lý do. Nhờ AI chọn đoạn theo số dòng phụ đề.
+- Ghép đoạn, tốc độ, âm lượng, hiện và mờ dần, chữ trên hình, mở đầu và kết thúc.
+- Brand Kit cho từng Page hoặc kênh; cỡ video riêng; preset YouTube 16:9.
+- Nhập, xuất phụ đề VTT; hộp nền sau chữ; vùng an toàn ước lượng; lưu khung hình thành ảnh.
+- Tùy chọn mã hóa bằng card NVIDIA, tự quay về CPU khi lỗi.
+
+### Thay đổi khác
+- Rời Studio khi phụ đề hoặc clip chưa lưu giờ cũng được hỏi lại.
+- Migration `0005`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
+
+## 2.1
 
 ### Thêm mới
 - Kết nối kênh YouTube bằng OAuth 2.0; bạn xác nhận đúng kênh trước khi lưu.

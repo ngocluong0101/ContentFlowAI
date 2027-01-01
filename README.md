@@ -26,7 +26,7 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 ## Quy trình dùng
 
 1. **Nhập video** ở Thư viện. Tệp gốc của bạn không bị thay đổi; tệp trùng được phát hiện.
-2. **Xử lý** trong Studio: cắt, đổi khung hình 9:16, phụ đề, logo, chuẩn hóa âm lượng. Mỗi lần tạo một phiên bản mới.
+2. **Xử lý** trong Studio: cắt, đổi khung hình 9:16, phụ đề, logo, chuẩn hóa âm lượng. Mỗi lần tạo một phiên bản mới. Với video dài, thẻ **Clip** tạo nhiều video ngắn cùng lúc.
 3. **Viết nội dung** bằng tay, bằng ChatGPT/Claude/Gemini qua sao chép và dán, hoặc bằng Ollama trên máy.
 4. **Lưu, xem trước, duyệt.** Bài đăng dùng đúng bản đã duyệt.
 5. **Đăng ngay hoặc lên lịch.** Máy phải bật và ứng dụng phải chạy vào giờ đăng, trừ bài đã giao cho YouTube giữ lịch.
@@ -37,6 +37,8 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 | Tính năng | Trạng thái |
 | --- | --- |
 | Thư viện, xử lý video bằng FFmpeg, phụ đề SRT | Đã kiểm chứng |
+| Nhiều clip từ một video, gợi ý đoạn cắt, Brand Kit, dựng hàng loạt | Đã kiểm chứng |
+| Mã hóa bằng card NVIDIA | Chưa chạy được trên máy phát triển vì driver cũ; tự quay về CPU |
 | Prompt Library, Prompt Builder, AI bên ngoài | Đã kiểm chứng |
 | AI trên máy bằng Ollama | Đã chạy thử với `qwen3:4b-instruct` |
 | Duyệt, lịch, hàng đợi, thử lại, chống đăng trùng, tạm dừng từng bài, chạy thử trước khi đăng | Đã kiểm chứng với Meta giả lập |
@@ -72,7 +74,7 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 - [Affiliate Manager](docs/AFFILIATE.md)
 - [Sao lưu và khôi phục](docs/BACKUP_RESTORE.md)
 - [Khả năng của từng nền tảng](docs/PLATFORMS.md)
-- Kế hoạch nâng cấp [2.1](docs/UPGRADE_2_1.md), [2.0](docs/UPGRADE_PLAN.md) và [nhật ký thay đổi](CHANGELOG.md)
+- Kế hoạch nâng cấp [3.0](docs/UPGRADE_3_0.md), [2.1](docs/UPGRADE_2_1.md), [2.0](docs/UPGRADE_PLAN.md) và [nhật ký thay đổi](CHANGELOG.md)
 - [Kiến trúc](docs/ARCHITECTURE.md) và [API](docs/API.md)
 - [Kế hoạch, checklist đã làm và chưa làm](IMPLEMENTATION_PLAN.md)
 

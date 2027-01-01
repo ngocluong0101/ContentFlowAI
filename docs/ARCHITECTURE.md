@@ -112,6 +112,12 @@ erDiagram
 - Tệp bảng có giới hạn kích thước; CSV xuất ra được vô hiệu hóa công thức.
 - Bản sao lưu không chứa token. Khi khôi phục, tệp zip được coi là dữ liệu lạ: kiểm tra đường dẫn, liên kết tượng trưng và SHA-256 của từng tệp trước khi dùng.
 
+## Clip và Brand Kit
+
+`Clip` lưu các đoạn và lựa chọn dựng trên bản gốc của video nguồn. Worker dựng xong thì đăng ký một `Video` mới có `parent_video_id`, nên phần nội dung, duyệt và lịch dùng lại nguyên vẹn. Dựng lại thêm `VideoVersion` vào video đó, không đụng tới phiên bản đã duyệt. Trạng thái clip được suy ra từ tác vụ và dấu vân tay của cách cắt, không lưu riêng.
+
+Gợi ý đoạn dùng số đo của FFmpeg và phụ đề đã lưu. AI chỉ trả số dòng phụ đề kèm mã `ref`; máy chủ đổi số dòng thành thời gian và từ chối mã không khớp.
+
 ## Kiểm thử
 
 Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta và Google giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn. `frontend/e2e` chạy API và worker thật trong Chrome với Meta giả, Google giả và dữ liệu tạm (`backend/tests/e2e_server.py`).

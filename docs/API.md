@@ -13,6 +13,8 @@ Tài liệu tương tác, luôn khớp với mã: <http://127.0.0.1:8790/api/doc
 | Nhóm | Đường dẫn chính |
 | --- | --- |
 | Video | `GET /videos`, `POST /videos/import?filename=` (thân là tệp), `GET/PATCH/DELETE /videos/{id}`, `POST /videos/{id}/process`, `/transcribe`, `/thumbnail`, `PUT /videos/{id}/subtitles` |
+| Clip | `GET/POST /videos/{id}/clips`, `PATCH/DELETE /clips/{id}`, `POST /clips/{id}/split`, `POST /clips/render` (danh sách `ids`), `POST /videos/{id}/analyse`, `GET /videos/{id}/clip-suggestions?target=`, `GET /videos/{id}/clip-prompt`, `POST /videos/{id}/clip-answer` (chỉ đọc, không lưu) |
+| Brand Kit, tệp phụ | `/brand-kits`, `/assets`, `GET /presets`, `GET /videos/{id}/frame?at=`, `/subtitles.srt`, `/subtitles.vtt` |
 | Tác vụ | `GET /tasks`, `POST /tasks/{id}/cancel`, `/retry` |
 | Nội dung | `POST /videos/{id}/content`, `PATCH /content/{id}`, `POST /content/{id}/status`, `/approve`, `/export` |
 | Prompt và AI | `/prompts`, `/prompts/render`, `/contexts`, `POST /ai/import-result`, `GET /ai/models`, `POST /ai/generate` (SSE) |

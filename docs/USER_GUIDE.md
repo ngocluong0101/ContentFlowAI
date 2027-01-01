@@ -102,13 +102,14 @@ Bên trái là danh sách video, giữa là phần xem trước với thanh th�
 | AI Context | Tài liệu tham khảo cho AI |
 | Prompt | Dựng prompt và đưa kết quả AI vào bài |
 | Video | Cắt, đổi khung hình, logo, âm thanh |
+| Clip | Tạo nhiều video ngắn từ một video |
 | Phụ đề | Soạn, nhập, xuất phụ đề |
 | Affiliate | Gắn sản phẩm và chọn nơi đặt link |
 | Xuất bản | Chọn Page, xem trước, duyệt, đăng |
 
 ### Xử lý video
 
-1. Chọn **Preset**: Facebook Reels, YouTube Shorts, Instagram Reels, TikTok hoặc Tùy chỉnh.
+1. Chọn **Preset**: Facebook Reels, YouTube Shorts, Instagram Reels, TikTok, YouTube video dài 16:9, Tùy chỉnh hoặc cỡ bạn tự thêm trong Cài đặt.
 2. Ở **Khi khác tỷ lệ**, chọn cách đưa video vào khung mới, ví dụ giữ trọn hình trên nền mờ.
 3. Muốn cắt thời lượng, bấm **Thêm đoạn** rồi kéo hai đầu trên thanh thời gian. Nhiều đoạn tạo ra nhiều video riêng.
 4. Nếu cần, chọn **Cắt vùng hình**, **Tắt tiếng**, **Chuẩn hóa âm lượng**, **Gắn cứng phụ đề vào hình** hoặc thêm logo.
@@ -116,9 +117,27 @@ Bên trái là danh sách video, giữa là phần xem trước với thanh th�
 
 Mỗi lần xử lý tạo một phiên bản mới, bản gốc luôn được giữ. Reels cần dài 3 đến 90 giây, tối thiểu 540×960.
 
+### Nhiều clip từ một video
+
+Mở video dài, chọn thẻ **Clip**. Có ba cách tạo clip:
+
+- **Bằng tay:** dừng video ở chỗ muốn bắt đầu, bấm **Thêm clip tại vị trí phát**.
+- **Gợi ý đoạn:** chọn độ dài, bấm **Phân tích video**. Mỗi đoạn có lý do, ví dụ bắt đầu sau khoảng lặng. Có phụ đề thì đoạn sẽ cắt đúng câu. Đây không phải dự đoán lượt xem.
+- **Hỏi AI** (cần có phụ đề): bấm **Sao chép prompt**, dán vào ChatGPT, Claude hoặc Gemini, mang câu trả lời về và bấm **Đọc câu trả lời**. Bỏ chọn đoạn không thích rồi thêm phần còn lại.
+
+Bấm vào tên clip để sửa: kéo hai đầu trên thanh thời gian, thêm đoạn để ghép, đổi tốc độ, âm lượng, thêm chữ, chọn Brand Kit, sản phẩm và nội dung nháp. `Ctrl+Z` hoàn tác, `Ctrl+Y` làm lại khi con trỏ không nằm trong ô nhập.
+
+Đánh dấu các clip rồi bấm **Dựng**. Mỗi clip thành một video riêng trong thư viện; bấm **Mở video đã dựng** để sửa nội dung, duyệt và đăng. Sửa clip sau khi dựng thì clip báo **Cần dựng lại**; dựng lại thêm một phiên bản, bài đã duyệt vẫn dùng tệp cũ cho tới khi bạn đổi.
+
+Chữ trên hình chỉ thấy trong video đã dựng. Nút khung vuông dưới video bật **vùng an toàn**, là ước lượng chỗ ứng dụng xem video thường che.
+
+### Brand Kit
+
+Vào **Cài đặt > Brand Kit** để lưu logo, kiểu phụ đề, video mở đầu, kết thúc và lời kêu gọi cho từng Page hoặc kênh. Chọn Brand Kit khi sửa clip.
+
 ### Phụ đề
 
-Dừng video ở chỗ cần chữ, bấm **Thêm dòng tại vị trí phát**, gõ chữ rồi **Lưu phụ đề**. Bạn cũng có thể **Nhập SRT** hoặc **Xuất SRT**. Muốn chữ nằm hẳn trong video, bật **Gắn cứng phụ đề vào hình** khi tạo phiên bản.
+Dừng video ở chỗ cần chữ, bấm **Thêm dòng tại vị trí phát**, gõ chữ rồi **Lưu phụ đề**. Bạn cũng có thể **Nhập SRT, VTT**, **Xuất SRT** hoặc **Xuất VTT**. Muốn chữ nằm hẳn trong video, bật **Gắn cứng phụ đề vào hình** khi tạo phiên bản.
 
 Nhận dạng giọng nói tự động cần cài thêm Faster Whisper, xem [INSTALL.md](INSTALL.md). Phần này chưa được thử với mô hình thật.
 
@@ -275,6 +294,9 @@ Bấm **Cập nhật số liệu** để lấy số mới từ Facebook (cần q
 | Affiliate | Câu thông báo tiếp thị liên kết mặc định |
 | AI trên máy | Địa chỉ Ollama, mô hình mặc định, system prompt |
 | Nhận dạng giọng nói | Chọn và tải mô hình Whisper |
+| Xử lý và lưu trữ | Số video xử lý cùng lúc, mức ổ đĩa tối thiểu, mã hóa bằng CPU hoặc card NVIDIA |
+| Cỡ video của bạn | Cỡ khung hình riêng để chọn khi xử lý |
+| Brand Kit | Nhận diện cho từng Page hoặc kênh |
 | Sao lưu và dọn dẹp | **Sao lưu đầy đủ**, kiểm tra bản sao lưu, tự sao lưu dữ liệu hằng ngày, **Dọn tệp tạm** |
 
 Nhớ bấm **Lưu thay đổi**.

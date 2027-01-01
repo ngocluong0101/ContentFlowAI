@@ -16,7 +16,7 @@ Bản 2.0 (`1c81554`): 224 test backend, 8 test frontend đạt; Ruff, MyPy, Typ
 | 2. YouTube OAuth | ✅ giả lập, ⛔ thật | [YOUTUBE_SETUP.md](YOUTUBE_SETUP.md) |
 | 3. Đăng YouTube Shorts | ✅ giả lập, ⛔ thật | Tải tiếp, hai kiểu lịch, hạn mức |
 | 4. Đăng nhiều nền tảng | 🔶 | Nằm trong thẻ Xuất bản của Studio, chưa có trang soạn bài riêng |
-| 5. Studio tạo nhiều clip | ⬜ | **Giai đoạn tiếp theo** |
+| 5. Studio tạo nhiều clip | ✅ | Làm ở [3.0](UPGRADE_3_0.md) |
 | 6. AI theo nền tảng | ⬜ | Prompt Library của bản cũ vẫn dùng được |
 | 7. Affiliate cho YouTube | 🔶 | Link theo kênh, nhắc đặt link bằng tay; chưa có YouTube Shopping |
 | 8. YouTube Analytics | 🔶 | Lượt xem, thích, bình luận; chưa dùng YouTube Analytics API |
@@ -103,7 +103,7 @@ Không thêm thư viện nào. OAuth và lệnh tải lên dùng `httpx` có s�
 | Lịch trên YouTube vẫn chạy khi ứng dụng tạm dừng | Giao diện nói rõ; muốn dừng phải hủy trên YouTube |
 | Chính sách hoặc hạn mức của Google thay đổi | Hạn mức sửa được trong Cài đặt; đọc lại tài liệu trước khi nâng cấp |
 
-## Giai đoạn tiếp theo: Studio tạo nhiều clip
+## Giai đoạn tiếp theo: Studio tạo nhiều clip (đã làm ở 3.0)
 
 | Việc | Tận dụng | Nghiệm thu |
 | --- | --- | --- |
