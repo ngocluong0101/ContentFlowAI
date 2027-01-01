@@ -5,7 +5,7 @@
  * @author: Ngoc Luong <ngocluongg0101@gmail.com>
  */
 import { join } from 'node:path'
-import { expect, test, type Page } from '@playwright/test'
+import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import { call, connectYouTube, importVideo, makeVideo } from './helpers'
 
 interface Idea { id: number; title: string; stage: string; planned_on: string | null; video_id: number | null; script: string }
@@ -36,7 +36,9 @@ test('write down a niche and a reference', async ({ page }) => {
   await expect(page.getByRole('heading', { name: 'Kênh Bếp Xinh' })).toBeVisible()
 })
 
-test('bring ideas back from an outside AI, plan them and link a video', async ({ page, request }) => {
+const ideas = async (request: APIRequestContext) => (await call<{ items: Idea[] }>(request, 'GET', '/ideas')).items
+
+test('bring ideas back from an outside AI and plan them', async ({ page, request }) => {
   await page.goto('/ideas')
   await page.getByRole('main').getByRole('button', { name: 'Thêm từ AI' }).first().click()
   const dialog = page.getByRole('dialog')
@@ -62,12 +64,15 @@ test('bring ideas back from an outside AI, plan them and link a video', async ({
   await dialog.getByRole('button', { name: 'Xếp thử' }).click()
   await dialog.getByRole('button', { name: /^Lưu \d+ ngày/ }).click()
   await expect(dialog).toBeHidden()
-  const ideas = async () => (await call<{ items: Idea[] }>(request, 'GET', '/ideas')).items
-  expect((await ideas()).filter((i) => i.title.startsWith('Mẹo')).every((i) => i.planned_on)).toBe(true)
+  expect((await ideas(request)).filter((i) => i.title.startsWith('Mẹo')).every((i) => i.planned_on)).toBe(true)
   await page.goto('/calendar')
   await expect(page.getByTitle('Ý tưởng: Mẹo Một')).toBeVisible()
   await shot(page, 'calendar-ideas')
+})
 
+test('write a script and link a video to an idea', async ({ page, request }) => {
+  const board = page.getByRole('group', { name: 'Bảng ý tưởng theo giai đoạn' })
+  const dialog = page.getByRole('dialog')
   const videoId = await importVideo(page, request, makeVideo('clip-idea', 880, 40))
   await page.goto('/ideas')
   await board.getByRole('button', { name: /Mẹo Một/ }).click()
@@ -78,7 +83,7 @@ test('bring ideas back from an outside AI, plan them and link a video', async ({
   await shot(page, 'idea')
   await dialog.getByRole('button', { name: 'Gắn video' }).click()
   await expect(dialog).toBeHidden()
-  const linked = (await ideas()).find((i) => i.title === 'Mẹo Một')!
+  const linked = (await ideas(request)).find((i) => i.title === 'Mẹo Một')!
   expect([linked.video_id, linked.script]).toEqual([videoId, 'Cảnh một'])
   expect((await call<{ hook: string }>(request, 'POST', `/videos/${videoId}/content`)).hook).toBe('Đừng làm thế này')
   await shot(page, 'ideas-board')

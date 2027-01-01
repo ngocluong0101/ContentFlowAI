@@ -42,6 +42,7 @@ test('approve one video for both platforms and schedule them separately', async 
   await page.getByRole('button', { name: 'Lưu', exact: true }).click()
   // The user has to answer YouTube's question about children before approval.
   await panel.getByRole('button', { name: 'Duyệt nội dung' }).click()
+  await page.getByRole('button', { name: 'Đã xem, duyệt nội dung' }).click()
   await expect(panel.getByRole('button', { name: 'Rút duyệt' })).toBeHidden()
   await panel.getByLabel('Video có dành cho trẻ em không?').selectOption('false')
   await panel.getByLabel('Hiển thị').selectOption('public')
@@ -49,6 +50,7 @@ test('approve one video for both platforms and schedule them separately', async 
   await expect(panel.getByText('Tiêu đề cho Shorts')).toBeVisible()
   if (process.env.E2E_SHOTS) await page.screenshot({ path: join(process.env.E2E_SHOTS, 'youtube-form.png') })
   await panel.getByRole('button', { name: 'Duyệt nội dung' }).click()
+  await page.getByRole('button', { name: 'Đã xem, duyệt nội dung' }).click()
   await panel.getByRole('button', { name: 'Lên lịch', exact: true }).click()
 
   const dialog = page.getByRole('dialog')

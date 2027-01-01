@@ -5,12 +5,12 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type APIRequestContext, type Page } from '@playwright/test'
 
-/** A few seconds of test pattern. The tone makes each file different, so none counts as a duplicate. */
-export function makeVideo(name = 'clip-a', tone = 440, seconds = 4): string {
+/** A few seconds of test pattern, silent for a second after `pause`. The tone makes each file different, so none counts as a duplicate. */
+export function makeVideo(name = 'clip-a', tone = 440, seconds = 4, pause = 0): string {
   const bundled = join('..', 'tools', 'ffmpeg', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg')
   const file = join(mkdtempSync(join(tmpdir(), 'contentflow-')), `${name}.mp4`)
   const inputs = ['-f', 'lavfi', '-i', `testsrc2=size=540x960:rate=30:duration=${seconds}`, '-f', 'lavfi', '-i', `sine=frequency=${tone}:duration=${seconds}`]
-  execFileSync(existsSync(bundled) ? bundled : 'ffmpeg', ['-v', 'error', ...inputs, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file])
+  execFileSync(existsSync(bundled) ? bundled : 'ffmpeg', ['-v', 'error', ...inputs, ...(pause ? ['-af', `volume=0:enable='between(t,${pause},${pause + 1})'`] : []), '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file])
   return file
 }
 

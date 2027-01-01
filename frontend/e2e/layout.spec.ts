@@ -6,7 +6,7 @@
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
 
-const ROUTES = ['/', '/library', '/studio', '/assistant', '/prompts', '/affiliate', '/affiliate?tab=links', '/revenue', '/research', '/research?tab=references', '/ideas', '/facebook/page', '/facebook/posts', '/facebook/comments', '/facebook/insights', '/youtube/channel', '/youtube/posts', '/youtube/seo', '/youtube/thumbnail', '/youtube/playlists', '/youtube/captions', '/youtube/comments', '/youtube/analytics', '/calendar', '/queue', '/accounts', '/history', '/analytics', '/logs', '/settings']
+const ROUTES = ['/', '/library', '/studio', '/assistant', '/prompts', '/affiliate', '/affiliate?tab=links', '/revenue', '/research', '/research?tab=references', '/ideas', '/facebook/page', '/facebook/posts', '/facebook/comments', '/facebook/insights', '/youtube/channel', '/youtube/posts', '/youtube/seo', '/youtube/thumbnail', '/youtube/playlists', '/youtube/captions', '/youtube/comments', '/youtube/analytics', '/calendar', '/queue', '/accounts', '/history', '/analytics', '/automation', '/growth', '/growth?tab=experiments', '/system', '/logs', '/settings']
 for (const [width, scheme] of [[1440, 'light'], [1280, 'dark'], [768, 'light'], [390, 'dark']] as const)
   test(`no page overflows at ${width}px, ${scheme}`, async ({ browser, baseURL }) => {
     // About thirty pages in one test.

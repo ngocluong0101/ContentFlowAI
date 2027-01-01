@@ -19,7 +19,8 @@ export default defineConfig({
   outputDir: 'test-results',
   timeout: 50_000,
   workers: 1,
-  reporter: process.env.CI ? [['list'], ['html', { open: 'never' }]] : 'list',
+  // `github` puts the name of a failed test on the run's page, which is readable without signing in.
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never' }]] : 'list',
   use: { baseURL: `http://127.0.0.1:${port}`, channel: 'chrome', locale: 'vi-VN', timezoneId: 'Asia/Ho_Chi_Minh', screenshot: 'only-on-failure', trace: 'retain-on-failure', actionTimeout: 8_000, contextOptions: { reducedMotion: 'reduce' } },
   webServer: {
     command: `${python} -m tests.e2e_server`,
