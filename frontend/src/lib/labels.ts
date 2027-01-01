@@ -44,6 +44,7 @@ const statuses: Record<string, [string, Tone, LucideIcon]> = {
   queued: ['Đang chờ', 'neutral', CircleDashed],
   running: ['Đang chạy', 'info', LoaderCircle],
   succeeded: ['Hoàn tất', 'good', CircleCheck],
+  outdated: ['Cần dựng lại', 'warn', TriangleAlert],
   connected: ['Đã kết nối', 'good', CircleCheck],
   error: ['Có lỗi', 'bad', CircleX],
   disconnected: ['Đã ngắt', 'neutral', Ban],
@@ -134,8 +135,21 @@ export const TASK_KINDS: Record<string, string> = {
   process: 'Xử lý video',
   transcribe: 'Nhận dạng giọng nói',
   whisper_download: 'Tải mô hình Whisper',
+  render_clip: 'Dựng clip',
+  analyse: 'Phân tích video',
   backup_full: 'Sao lưu đầy đủ',
   backup_verify: 'Kiểm tra bản sao lưu',
+}
+
+/** Same keys as KINDS in backend/app/services/clips.py. */
+export const CLIP_KINDS: Record<string, string> = {
+  '': 'Chưa phân loại',
+  intro: 'Giới thiệu',
+  tutorial: 'Hướng dẫn',
+  comparison: 'So sánh',
+  pros: 'Ưu điểm',
+  cons: 'Nhược điểm',
+  review: 'Đánh giá',
 }
 
 export const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']

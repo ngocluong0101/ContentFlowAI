@@ -1,6 +1,6 @@
 /** Media library, preview with timeline, and the properties inspector. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Camera, Clapperboard, Download, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Trash2, Upload } from 'lucide-react'
+import { Camera, Clapperboard, Download, ImageDown, MoreHorizontal, PanelLeftClose, PanelLeftOpen, Trash2, Upload } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { Resizer } from '@/components/Resizer'
@@ -10,6 +10,8 @@ import { Button, IconButton } from '@/components/ui/button'
 import { Badge, EmptyState, ErrorState, PageHeader, Panel, Progress, RowsSkeleton, Skeleton, StatusBadge } from '@/components/ui/display'
 import { SearchInput, Segmented, Select } from '@/components/ui/form'
 import { ActionMenu, Tip, useConfirm } from '@/components/ui/overlay'
+import { ClipPanel } from '@/features/studio/ClipPanel'
+import { useClipEditor } from '@/features/studio/clipEditor'
 import { Inspector } from '@/features/studio/Inspector'
 import { Player, type CropRect } from '@/features/studio/Player'
 import { ProcessPanel } from '@/features/studio/ProcessPanel'
@@ -17,7 +19,7 @@ import { SubtitlePanel } from '@/features/studio/SubtitlePanel'
 import { Timeline } from '@/features/studio/Timeline'
 import type { Part } from '@/features/studio/time'
 import { useAction, useDebounced, useHotkey, useStored, useTasks, useZone } from '@/hooks/data'
-import { api } from '@/lib/api'
+import { api, withQuery } from '@/lib/api'
 import { formatBytes, formatDuration } from '@/lib/format'
 import { TASK_KINDS } from '@/lib/labels'
 import { cn, downloadUrl } from '@/lib/utils'
@@ -130,7 +132,7 @@ function Workspace({ id }: { id: number }) {
   useEffect(() => {
     // A finished task may have added a version, subtitles or a new video.
     if (before.current !== undefined && active !== undefined && active < before.current)
-      for (const key of ['video', 'videos', 'render', 'content']) void client.invalidateQueries({ queryKey: [key] })
+      for (const key of ['video', 'videos', 'render', 'content', 'clips', 'clip-suggestions']) void client.invalidateQueries({ queryKey: [key] })
     before.current = active
   }, [active, client])
   const error = video.error ?? content.error
@@ -148,6 +150,8 @@ function Editor({ video, content, tasks, active }: { video: VideoDetail; content
   const [versionId, setVersionId] = useState(content.version_id)
   const [crop, setCrop] = useState<CropRect | null>(null)
   const [parts, setParts] = useState<Part[]>([])
+  const clip = useClipEditor()
+  const clipping = panel === 'clips' && clip.form !== null
   const saved = useMemo(() => JSON.stringify([video.segments, video.subtitle_style]), [video.segments, video.subtitle_style])
   const [subtitles, setSubtitles] = useState<[Segment[], SubtitleStyle]>([video.segments, video.subtitle_style])
   const [base, setBase] = useState(saved)
@@ -156,7 +160,10 @@ function Editor({ video, content, tasks, active }: { video: VideoDetail; content
     setBase(saved)
     setSubtitles([video.segments, video.subtitle_style])
   }
-  const version = video.versions.find((v) => v.id === versionId) ?? video.versions[0]
+  const original = video.versions.find((v) => v.kind === 'original') ?? video.versions[0]
+  // Clip times count in the original, so that is what the player shows while editing one.
+  const chosen = video.versions.find((v) => v.id === versionId) ?? video.versions[0]
+  const version = panel === 'clips' ? original : chosen
   const src = `/api/videos/${video.id}/file?version_id=${version.id}`
   const running = tasks?.find((t) => t.status === 'running') ?? tasks?.find((t) => t.status === 'queued')
   const choose = (next: number) => {
@@ -186,7 +193,7 @@ function Editor({ video, content, tasks, active }: { video: VideoDetail; content
               {version.width}×{version.height} ({version.aspect_ratio}), {formatDuration(version.duration)}, {Math.round(version.fps * 100) / 100} fps, {formatBytes(version.size)}
             </p>
           </div>
-          {video.versions.length > 1 ? (
+          {video.versions.length > 1 && panel !== 'clips' ? (
             <Select aria-label="Phiên bản đang xem" className="w-44 min-w-24 shrink" value={version.id} onChange={(e) => choose(Number(e.target.value))} options={video.versions.map((v) => [v.id, `${v.label}${v.id === content.version_id ? ' (dùng để đăng)' : ''}`])} />
           ) : (
             <Badge>{version.label}</Badge>
@@ -195,6 +202,7 @@ function Editor({ video, content, tasks, active }: { video: VideoDetail; content
             trigger={<IconButton label="Thao tác với phiên bản" icon={MoreHorizontal} />}
             items={[
               { label: 'Lấy khung hình này làm ảnh bìa', icon: Camera, onSelect: () => thumbnail.mutate(undefined) },
+              { label: 'Lưu khung hình thành ảnh', icon: ImageDown, onSelect: () => downloadUrl(withQuery(`/api/videos/${video.id}/frame`, { at: player.current?.currentTime ?? 0, version_id: version.id })) },
               { label: 'Tải phiên bản này', icon: Download, onSelect: () => download(version.id) },
             ]}
           />
@@ -206,9 +214,9 @@ function Editor({ video, content, tasks, active }: { video: VideoDetail; content
           </button>
         )}
         <div className="h-[58vh] min-h-0 xl:h-auto xl:flex-1">
-          <Player video={video} versionId={version.id} player={player} crop={panel === 'video' ? crop : null} segments={version.kind === 'original' ? subtitles[0] : []} style={subtitles[1]} />
+          <Player video={video} versionId={version.id} player={player} crop={clipping ? clip.form!.recipe.crop : panel === 'video' ? crop : null} segments={version.kind === 'original' ? subtitles[0] : []} style={subtitles[1]} />
         </div>
-        <Timeline src={src} duration={version.duration} player={player} parts={parts} onParts={setParts} segments={version.kind === 'original' ? subtitles[0] : []} onSegment={() => setPanel('subtitles')} />
+        <Timeline src={src} duration={version.duration} player={player} parts={clipping ? clip.form!.parts : panel === 'clips' ? [] : parts} onParts={clipping ? (next) => clip.set({ parts: next }, 'timeline') : setParts} segments={version.kind === 'original' ? subtitles[0] : []} onSegment={() => setPanel('subtitles')} />
       </section>
       <Resizer label="Độ rộng bảng thuộc tính" value={width} min={380} max={680} side="right" onChange={setWidth} />
       <Inspector
@@ -220,13 +228,15 @@ function Editor({ video, content, tasks, active }: { video: VideoDetail; content
         subtitleCount={subtitles[0].length}
         activeTasks={active}
         subtitles={<SubtitlePanel video={video} player={player} segments={subtitles[0]} style={subtitles[1]} dirty={JSON.stringify(subtitles) !== saved} onChange={(segments, style) => setSubtitles([segments, style])} />}
+        unsaved={clip.dirty || JSON.stringify(subtitles) !== saved}
+        clips={<ClipPanel video={video} player={player} editor={clip} tasks={tasks} subtitlesDirty={JSON.stringify(subtitles) !== saved} onSubtitles={() => setPanel('subtitles')} />}
         tools={
           <div className="p-5">
             <Segmented className="mb-5 flex" label="Công cụ video" value={tool} onChange={setTool} options={[{ value: 'process', label: 'Xử lý' }, { value: 'versions', label: `Phiên bản (${video.versions.length})` }, { value: 'tasks', label: active ? `Tác vụ (${active})` : 'Tác vụ' }]} />
             <div className={cn(tool !== 'process' && 'hidden')}>
-              <ProcessPanel key={version.id} video={video} versionId={version.id} player={player} crop={crop} onCrop={setCrop} parts={parts} onParts={setParts} onQueued={() => setTool('tasks')} />
+              <ProcessPanel key={chosen.id} video={video} versionId={chosen.id} player={player} crop={crop} onCrop={setCrop} parts={parts} onParts={setParts} onQueued={() => setTool('tasks')} />
             </div>
-            {tool === 'versions' && <Versions video={video} current={version.id} used={content.version_id} onChoose={choose} onDownload={download} onRemove={(id, label) => void askRemove(id, label)} />}
+            {tool === 'versions' && <Versions video={video} current={chosen.id} used={content.version_id} onChoose={choose} onDownload={download} onRemove={(id, label) => void askRemove(id, label)} />}
             {tool === 'tasks' && <div className="overflow-hidden rounded-lg border"><TaskList tasks={tasks} /></div>}
           </div>
         }

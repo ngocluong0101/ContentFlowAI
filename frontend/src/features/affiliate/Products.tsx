@@ -179,7 +179,7 @@ function ProductDialog({ draft, onClose }: { draft: ProductDraft; onClose: () =>
         <Field label="Mô tả" className="sm:col-span-2" hint="AI chỉ được dùng thông tin ở đây, nên hãy ghi đúng thực tế"><Textarea rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })} /></Field>
         <Field label="Lợi ích chính" className="sm:col-span-2"><Textarea value={form.benefits} onChange={(e) => set({ benefits: e.target.value })} /></Field>
         <Field label="Đối tượng"><Input value={form.target_audience} onChange={(e) => set({ target_audience: e.target.value })} /></Field>
-        <AssetPicker label="Ảnh sản phẩm" imagesOnly assets={assets} value={form.image_asset_id ? String(form.image_asset_id) : ''} onChange={(id) => set({ image_asset_id: Number(id) || null })} />
+        <AssetPicker label="Ảnh sản phẩm" kind="image" assets={assets} value={form.image_asset_id ? String(form.image_asset_id) : ''} onChange={(id) => set({ image_asset_id: Number(id) || null })} />
         <Field label="Ghi chú riêng" className="sm:col-span-2"><Textarea rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
         <Checkbox label="Đang dùng" hint="Bỏ chọn để ẩn khỏi danh sách chọn trong Studio" checked={form.is_active} onChange={(is_active) => set({ is_active })} />
       </div>

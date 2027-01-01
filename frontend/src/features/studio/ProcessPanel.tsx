@@ -19,7 +19,7 @@ const RATIOS: [string, number][] = [
   ['1:1', 1],
   ['16:9', 16 / 9],
 ]
-const POSITIONS: [string, string][] = [
+export const POSITIONS: [string, string][] = [
   ['top_left', 'Trên trái'],
   ['top_right', 'Trên phải'],
   ['bottom_left', 'Dưới trái'],
@@ -82,12 +82,6 @@ export function ProcessPanel(props: {
   )
   const now = () => formatClock(props.player.current?.currentTime ?? 0)
   const setPart = (index: number, change: Partial<Part>) => setParts(parts.map((p, i) => (i === index ? { ...p, ...change } : p)))
-  const cropTo = (ratio: number) => {
-    const wide = source.width / source.height > ratio
-    const width = even(wide ? source.height * ratio : source.width)
-    const height = even(wide ? source.height : source.width / ratio)
-    onCrop({ width, height, x: Math.floor((source.width - width) / 2), y: Math.floor((source.height - height) / 2) })
-  }
 
   return (
     <div className="space-y-5">
@@ -131,19 +125,7 @@ export function ProcessPanel(props: {
       </Group>
 
       <Group title="Cắt vùng hình">
-        <div className="flex flex-wrap gap-2">
-          {RATIOS.map(([name, ratio]) => <Button key={name} size="sm" onClick={() => cropTo(ratio)}>{name}</Button>)}
-          {crop && <Button size="sm" variant="ghost" onClick={() => onCrop(null)}>Bỏ cắt</Button>}
-        </div>
-        {crop && (
-          <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {(['x', 'y', 'width', 'height'] as const).map((key) => (
-              <Field key={key} label={{ x: 'Từ trái', y: 'Từ trên', width: 'Rộng', height: 'Cao' }[key]}>
-                <Input type="number" min={0} value={crop[key]} onChange={(e) => onCrop({ ...crop, [key]: Number(e.target.value) })} />
-              </Field>
-            ))}
-          </div>
-        )}
+        <CropFields source={source} crop={crop} onCrop={onCrop} />
       </Group>
 
       <Group title="Âm thanh và chữ">
@@ -156,7 +138,7 @@ export function ProcessPanel(props: {
 
       <Group title="Logo">
         <div className="grid gap-3 sm:grid-cols-2">
-          <AssetPicker label="Ảnh logo" imagesOnly assets={assets} value={logo.asset} onChange={(asset) => setLogo({ ...logo, asset })} />
+          <AssetPicker label="Ảnh logo" kind="image" assets={assets} value={logo.asset} onChange={(asset) => setLogo({ ...logo, asset })} />
           {logo.asset && (
             <>
               <Field label="Vị trí"><Select value={logo.position} onChange={(e) => setLogo({ ...logo, position: e.target.value })} options={POSITIONS} /></Field>
@@ -178,7 +160,33 @@ export function ProcessPanel(props: {
   )
 }
 
-const Group = ({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) => (
+export function CropFields({ source, crop, onCrop }: { source: { width: number; height: number }; crop: CropRect | null; onCrop: (crop: CropRect | null) => void }) {
+  const cropTo = (ratio: number) => {
+    const wide = source.width / source.height > ratio
+    const width = even(wide ? source.height * ratio : source.width)
+    const height = even(wide ? source.height : source.width / ratio)
+    onCrop({ width, height, x: Math.floor((source.width - width) / 2), y: Math.floor((source.height - height) / 2) })
+  }
+  return (
+    <>
+      <div className="flex flex-wrap gap-2">
+        {RATIOS.map(([name, ratio]) => <Button key={name} size="sm" onClick={() => cropTo(ratio)}>{name}</Button>)}
+        {crop && <Button size="sm" variant="ghost" onClick={() => onCrop(null)}>Bỏ cắt</Button>}
+      </div>
+      {crop && (
+        <div className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {(['x', 'y', 'width', 'height'] as const).map((key) => (
+            <Field key={key} label={{ x: 'Từ trái', y: 'Từ trên', width: 'Rộng', height: 'Cao' }[key]}>
+              <Input type="number" min={0} value={crop[key]} onChange={(e) => onCrop({ ...crop, [key]: Number(e.target.value) })} />
+            </Field>
+          ))}
+        </div>
+      )}
+    </>
+  )
+}
+
+export const Group = ({ title, action, children }: { title: string; action?: React.ReactNode; children: React.ReactNode }) => (
   <section className="border-t pt-5 first:border-t-0 first:pt-0">
     <div className="mb-3 flex min-h-8 items-center justify-between">
       <h3 className="font-semibold">{title}</h3>
@@ -188,21 +196,21 @@ const Group = ({ title, action, children }: { title: string; action?: React.Reac
   </section>
 )
 
-export function AssetPicker(props: { label: string; assets: Asset[]; value: string; onChange: (id: string) => void; imagesOnly?: boolean }) {
+export function AssetPicker(props: { label: string; assets: Asset[]; value: string; onChange: (id: string) => void; kind?: Asset['kind'] }) {
   const input = useRef<HTMLInputElement>(null)
   const upload = useAction((file: File) => uploadFile<Asset>(withQuery('/assets', { filename: file.name }), file), {
     success: 'Đã tải tệp lên.',
     refresh: ['assets'],
-    onDone: (asset) => (!props.imagesOnly || asset.kind === 'image') && props.onChange(String(asset.id)),
+    onDone: (asset) => (!props.kind || asset.kind === props.kind) && props.onChange(String(asset.id)),
   })
-  const list = props.assets.filter((a) => !props.imagesOnly || a.kind === 'image')
+  const list = props.assets.filter((a) => !props.kind || a.kind === props.kind)
   return (
     <div className="flex items-end gap-2">
       <Field label={props.label} className="min-w-0 flex-1">
         <Select value={props.value} onChange={(e) => props.onChange(e.target.value)} options={[['', 'Không dùng'], ...list.map((a) => [a.id, a.name] as [number, string])]} />
       </Field>
       <IconButton label="Tải tệp lên" icon={ImagePlus} variant="secondary" className="h-9 w-9" loading={upload.isPending} onClick={() => input.current?.click()} />
-      <input ref={input} type="file" hidden accept={props.imagesOnly ? 'image/*' : 'image/*,video/*'} onChange={(e) => (e.target.files?.[0] && upload.mutate(e.target.files[0]), (e.target.value = ''))} />
+      <input ref={input} type="file" hidden accept={props.kind ? `${props.kind}/*` : 'image/*,video/*'} onChange={(e) => (e.target.files?.[0] && upload.mutate(e.target.files[0]), (e.target.value = ''))} />
     </div>
   )
 }

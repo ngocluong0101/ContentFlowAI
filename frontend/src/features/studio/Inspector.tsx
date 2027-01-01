@@ -9,6 +9,7 @@ import {
   Check,
   Download,
   FileText,
+  Film,
   Maximize2,
   Minimize2,
   PencilLine,
@@ -96,6 +97,9 @@ interface InspectorProps {
   subtitles: ReactNode
   subtitleCount: number
   tools: ReactNode
+  clips: ReactNode
+  /** Unsaved work in the other tabs, lost on leaving like the form itself. */
+  unsaved: boolean
   activeTasks: number
 }
 
@@ -150,17 +154,17 @@ export function Inspector(props: InspectorProps) {
   }
   useHotkey('s', () => void (dirty && !patch.isPending && save()), { ctrl: true })
 
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => dirty && currentLocation.pathname !== nextLocation.pathname)
+  const blocker = useBlocker(({ currentLocation, nextLocation }) => (dirty || props.unsaved) && currentLocation.pathname !== nextLocation.pathname)
   useEffect(() => {
     if (blocker.state !== 'blocked') return
-    void confirm({ title: 'Rời đi mà không lưu?', body: 'Thay đổi chưa lưu trong nội dung sẽ mất.', action: 'Rời đi', danger: true }).then((ok) => (ok ? blocker.proceed() : blocker.reset()))
+    void confirm({ title: 'Rời đi mà không lưu?', body: 'Thay đổi chưa lưu trong Studio sẽ mất.', action: 'Rời đi', danger: true }).then((ok) => (ok ? blocker.proceed() : blocker.reset()))
   }, [blocker, confirm])
   useEffect(() => {
-    if (!dirty) return
+    if (!dirty && !props.unsaved) return
     const warn = (event: BeforeUnloadEvent) => event.preventDefault()
     window.addEventListener('beforeunload', warn)
     return () => window.removeEventListener('beforeunload', warn)
-  }, [dirty])
+  }, [dirty, props.unsaved])
 
   useEffect(() => {
     if (!wide) return
@@ -174,6 +178,7 @@ export function Inspector(props: InspectorProps) {
     { id: 'context', label: 'AI Context', icon: BookText, content: <div className="p-5"><ContextManager videoId={video.id} /></div> },
     { id: 'prompt', label: 'Prompt', icon: Sparkles, content: <div className="p-5"><AiWorkbench videoId={video.id} content={content} onApply={applyFields} /></div> },
     { id: 'video', label: 'Video', icon: Scissors, badge: props.activeTasks, content: props.tools },
+    { id: 'clips', label: 'Clip', icon: Film, content: props.clips },
     { id: 'subtitles', label: 'Phụ đề', icon: Captions, badge: props.subtitleCount, content: props.subtitles },
     { id: 'affiliate', label: 'Affiliate', icon: ShoppingBag, badge: form.watch('product_ids').length, content: <ProductFields form={form} videoId={video.id} /> },
     { id: 'publish', label: 'Xuất bản', icon: Send, badge: jobs.filter((j) => j.status !== 'cancelled').length, content: <PublishFields form={form} content={content} video={video} jobs={jobs} dirty={dirty} onOpen={setDialog} /> },

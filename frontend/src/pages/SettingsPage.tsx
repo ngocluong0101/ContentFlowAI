@@ -1,18 +1,19 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { Archive, Brush, Captions, Clock, Database, Download, HardDrive, Plus, Save, Send, Server, ShoppingBag, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, Brush, Captions, Clock, Database, Download, HardDrive, Palette, Plus, Ratio, Save, Send, Server, ShoppingBag, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
 import { ErrorState, Notice, PageHeader, Panel, Progress, RowsSkeleton } from '@/components/ui/display'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
 import { useConfirm } from '@/components/ui/overlay'
+import { BrandKits } from '@/features/settings/BrandKits'
 import { useAction, useHealth, useSettings, useTasks } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
 import { TASK_KINDS, WEEKDAYS } from '@/lib/labels'
 import { cn } from '@/lib/utils'
-import type { ModelList, SettingsResponse, Task, UserSettings } from '@/types'
+import type { ModelList, OwnPreset, SettingsResponse, Task, UserSettings } from '@/types'
 
 export default function SettingsPage() {
   const { data, error, refetch } = useSettings()
@@ -33,7 +34,7 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
     })
   const dirty = Object.keys(changes).length > 0
   const confirm = useConfirm()
-  const save = useAction((body: Partial<UserSettings>) => api.patch('/settings', body), { success: 'Đã lưu cài đặt.', refresh: ['settings', 'health', 'models'], onDone: () => setChanges({}) })
+  const save = useAction((body: Partial<UserSettings>) => api.patch('/settings', body), { success: 'Đã lưu cài đặt.', refresh: ['settings', 'health', 'models', 'presets'], onDone: () => setChanges({}) })
   const submit = async () => {
     if (changes.safety_mode === false && !(await confirm({ title: 'Tắt Chế độ an toàn?', body: 'Ứng dụng sẽ không còn giữ khoảng cách giữa các bài và cho phép đăng lại cùng một video. Tài khoản có thể bị hạn chế nếu đăng dồn dập.', action: 'Tắt', danger: true }))) return
     save.mutate(changes)
@@ -92,8 +93,11 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
             {number('max_upload_mb', 'Dung lượng tệp tối đa (MB)', 10, 51200)}
             {number('min_free_disk_mb', 'Dừng khi ổ đĩa còn dưới (MB)', 100, 1000000)}
             {number('log_retention_days', 'Giữ nhật ký (ngày)', 1, 365)}
+            <Field label="Mã hóa video bằng" hint="Card NVIDIA cần driver mới. Nếu không dùng được, ứng dụng tự chuyển về CPU."><Select value={values.video_encoder} onChange={(e) => set('video_encoder', e.target.value as UserSettings['video_encoder'])} options={[['cpu', 'CPU'], ['nvidia', 'Card NVIDIA']]} /></Field>
           </div>
         </Panel>
+        <PresetsPanel presets={values.video_presets} onChange={(presets) => set('video_presets', presets)} />
+        <BrandKits />
         <MaintenancePanel values={values} set={set} />
         <Panel id="environment" title="Môi trường">
           <dl className="grid gap-x-6 gap-y-2.5 text-support sm:grid-cols-[12rem_1fr]">
@@ -115,6 +119,8 @@ const SECTIONS: [string, string, LucideIcon][] = [
   ['ai', 'AI trên máy', Sparkles],
   ['whisper', 'Giọng nói', Captions],
   ['storage', 'Lưu trữ', HardDrive],
+  ['presets', 'Cỡ video', Ratio],
+  ['brand', 'Brand Kit', Palette],
   ['backup', 'Sao lưu', Archive],
   ['environment', 'Môi trường', Server],
 ]
@@ -164,6 +170,28 @@ function SlotsPanel({ slots, onChange }: { slots: UserSettings['posting_slots'];
           ))}
         </ul>
       ) : <p className="text-muted">Lưu các giờ đăng quen thuộc để chọn nhanh khi lên lịch.</p>}
+    </Panel>
+  )
+}
+
+function PresetsPanel({ presets, onChange }: { presets: OwnPreset[]; onChange: (presets: OwnPreset[]) => void }) {
+  const set = (index: number, change: Partial<OwnPreset>) => onChange(presets.map((p, i) => (i === index ? { ...p, ...change } : p)))
+  return (
+    <Panel id="presets" title="Cỡ video của bạn" actions={<Button size="sm" icon={Plus} onClick={() => onChange([...presets, { name: 'Vuông', width: 1080, height: 1080, fps: 30, fit: 'blur', container: 'mp4' }])}>Thêm cỡ</Button>}>
+      {presets.length ? (
+        <ul className="space-y-4">
+          {presets.map((p, i) => (
+            <li key={p.id ?? i} className="flex flex-wrap items-end gap-3">
+              <Field label="Tên" className="w-40"><Input maxLength={100} value={p.name} onChange={(e) => set(i, { name: e.target.value })} /></Field>
+              <Field label="Rộng" className="w-24"><Input type="number" min={64} max={3840} step={2} value={p.width} onChange={(e) => set(i, { width: Number(e.target.value) })} /></Field>
+              <Field label="Cao" className="w-24"><Input type="number" min={64} max={3840} step={2} value={p.height} onChange={(e) => set(i, { height: Number(e.target.value) })} /></Field>
+              <Field label="FPS" className="w-20"><Input type="number" min={1} max={120} value={p.fps} onChange={(e) => set(i, { fps: Number(e.target.value) })} /></Field>
+              <Field label="Khi khác tỷ lệ" className="w-40"><Select value={p.fit} onChange={(e) => set(i, { fit: e.target.value })} options={[['blur', 'Nền mờ'], ['crop', 'Cắt đầy khung'], ['pad', 'Nền màu']]} /></Field>
+              <IconButton label={`Xóa cỡ ${p.name}`} icon={Trash2} onClick={() => onChange(presets.filter((_, x) => x !== i))} />
+            </li>
+          ))}
+        </ul>
+      ) : <p className="text-muted">Thêm cỡ riêng để chọn cạnh Facebook Reels và YouTube Shorts khi xử lý video. Chiều rộng và cao phải là số chẵn.</p>}
     </Panel>
   )
 }

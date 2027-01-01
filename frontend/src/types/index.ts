@@ -49,8 +49,105 @@ export interface SubtitleStyle {
   outline_color: string
   outline: number
   bold: boolean
+  background: boolean
+  background_color: string
   position: 'top' | 'middle' | 'bottom'
   margin: number
+}
+export interface Range {
+  start: number
+  end: number
+}
+export interface TextOverlay {
+  text: string
+  start: number
+  end: number | null
+  position: 'top' | 'middle' | 'bottom'
+  size: number
+  color: string
+  background: boolean
+}
+/** The editing choices of a clip. Other fields of the server's recipe travel along untouched. */
+export interface Recipe {
+  preset: string
+  width: number | null
+  height: number | null
+  fps: number | null
+  container: string
+  fit: string
+  pad_color: string
+  background_asset_id: number | null
+  crop: { x: number; y: number; width: number; height: number } | null
+  speed: number
+  audio: 'keep' | 'mute'
+  volume: number
+  normalize_loudness: boolean
+  fade_in: number
+  fade_out: number
+  burn_subtitles: boolean
+  texts: TextOverlay[]
+}
+export interface ClipDraft {
+  title: string
+  hook: string
+  caption: string
+  cta: string
+}
+export interface Clip {
+  id: number
+  video_id: number
+  name: string
+  kind: string
+  ranges: Range[]
+  recipe: Recipe
+  brand_kit_id: number | null
+  draft: ClipDraft
+  product_ids: number[]
+  source: 'manual' | 'detected' | 'ai'
+  reason: string
+  revision: number
+  status: string
+  progress: number
+  error: string
+  task_id: number | null
+  output_video_id: number | null
+}
+/** What may become a clip once the user picks it. */
+export interface ClipProposal {
+  name: string
+  kind?: string
+  ranges: Range[]
+  draft?: ClipDraft
+  reason: string
+  source: Clip['source']
+}
+export interface ClipSuggestions {
+  analysed: boolean
+  has_transcript: boolean
+  items: { start: number; end: number; reasons: string[]; text: string }[]
+}
+export interface BrandKit {
+  id: number
+  name: string
+  color: string
+  logo_asset_id: number | null
+  logo_options: { position: string; width_percent: number; opacity: number; margin: number }
+  subtitle_style: SubtitleStyle
+  intro_asset_id: number | null
+  outro_asset_id: number | null
+  cta: string
+  language: string
+  tone: string
+  account_ids: number[]
+}
+export interface OwnPreset {
+  id?: string
+  name: string
+  width: number
+  height: number
+  fps: number
+  fit: string
+  container: string
 }
 export interface VideoDetail extends Video {
   versions: Version[]
@@ -354,6 +451,8 @@ export interface UserSettings {
   youtube_unit_quota: number
   posting_slots: Slot[]
   max_concurrent_tasks: number
+  video_encoder: 'cpu' | 'nvidia'
+  video_presets: OwnPreset[]
   max_upload_mb: number
   min_free_disk_mb: number
   ollama_url: string

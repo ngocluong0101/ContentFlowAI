@@ -43,9 +43,10 @@ export function SubtitlePanel(props: {
             <Button icon={Mic} loading={transcribe.isPending} disabled={!video.audio_codec} onClick={() => transcribe.mutate(undefined)}>Nhận dạng giọng nói</Button>
           </>
         ) : null}
-        <Button icon={FileUp} loading={load.isPending} onClick={() => file.current?.click()}>Nhập SRT</Button>
+        <Button icon={FileUp} loading={load.isPending} onClick={() => file.current?.click()}>Nhập SRT, VTT</Button>
         <Button icon={Download} disabled={!video.segments.length} onClick={() => downloadUrl(`/api/videos/${video.id}/subtitles.srt`)}>Xuất SRT</Button>
-        <input ref={file} type="file" hidden accept=".srt,.txt" onChange={(e) => (e.target.files?.[0] && load.mutate(e.target.files[0]), (e.target.value = ''))} />
+        <Button icon={Download} disabled={!video.segments.length} onClick={() => downloadUrl(`/api/videos/${video.id}/subtitles.vtt`)}>Xuất VTT</Button>
+        <input ref={file} type="file" hidden accept=".srt,.vtt,.txt" onChange={(e) => (e.target.files?.[0] && load.mutate(e.target.files[0]), (e.target.value = ''))} />
       </div>
       {whisper && !whisper.ready && (
         <Notice title="Nhận dạng giọng nói chưa sẵn sàng">
@@ -70,20 +71,31 @@ export function SubtitlePanel(props: {
       <Button size="sm" icon={Plus} onClick={add}>Thêm dòng tại vị trí phát</Button>
       <fieldset className="grid grid-cols-2 gap-3 border-t pt-5">
         <legend className="sr-only">Kiểu chữ</legend>
-        <Field label="Phông chữ" hint="Phải có trên máy"><Input value={style.font} maxLength={80} onChange={(e) => setStyle({ font: e.target.value })} /></Field>
-        <Field label="Cỡ chữ"><Input type="number" min={10} max={300} value={style.size} onChange={(e) => setStyle({ size: Number(e.target.value) })} /></Field>
-        <Field label="Vị trí"><Select value={style.position} onChange={(e) => setStyle({ position: e.target.value as SubtitleStyle['position'] })} options={[['top', 'Trên'], ['middle', 'Giữa'], ['bottom', 'Dưới']]} /></Field>
-        <Field label="Cách mép"><Input type="number" min={0} max={1500} value={style.margin} onChange={(e) => setStyle({ margin: Number(e.target.value) })} /></Field>
-        <Field label="Màu chữ"><input type="color" className="field h-9 p-1" value={style.color} onChange={(e) => setStyle({ color: e.target.value })} /></Field>
-        <Field label="Màu viền"><input type="color" className="field h-9 p-1" value={style.outline_color} onChange={(e) => setStyle({ outline_color: e.target.value })} /></Field>
-        <Field label="Độ dày viền"><Input type="number" min={0} max={20} step={0.5} value={style.outline} onChange={(e) => setStyle({ outline: Number(e.target.value) })} /></Field>
-        <Checkbox label="Chữ đậm" className="mt-7" checked={style.bold} onChange={(bold) => setStyle({ bold })} />
+        <StyleFields style={style} onChange={setStyle} />
       </fieldset>
       <div className="flex items-center gap-3">
         <Button variant="primary" icon={Save} disabled={!props.dirty || invalid} loading={save.isPending} onClick={() => save.mutate(undefined)}>Lưu phụ đề</Button>
         {invalid ? <span className="text-xs text-bad">Có dòng kết thúc trước khi bắt đầu.</span> : props.dirty && <span className="text-xs text-warn">Chưa lưu</span>}
       </div>
     </div>
+  )
+}
+
+/** Look of burned-in subtitles. Brand kits use the same fields. */
+export function StyleFields({ style, onChange }: { style: SubtitleStyle; onChange: (change: Partial<SubtitleStyle>) => void }) {
+  return (
+    <>
+        <Field label="Phông chữ" hint="Phải có trên máy"><Input value={style.font} maxLength={80} onChange={(e) => onChange({ font: e.target.value })} /></Field>
+        <Field label="Cỡ chữ"><Input type="number" min={10} max={300} value={style.size} onChange={(e) => onChange({ size: Number(e.target.value) })} /></Field>
+        <Field label="Vị trí"><Select value={style.position} onChange={(e) => onChange({ position: e.target.value as SubtitleStyle['position'] })} options={[['top', 'Trên'], ['middle', 'Giữa'], ['bottom', 'Dưới']]} /></Field>
+        <Field label="Cách mép"><Input type="number" min={0} max={1500} value={style.margin} onChange={(e) => onChange({ margin: Number(e.target.value) })} /></Field>
+        <Field label="Màu chữ"><input type="color" className="field h-9 p-1" value={style.color} onChange={(e) => onChange({ color: e.target.value })} /></Field>
+        <Field label="Màu viền"><input type="color" className="field h-9 p-1" value={style.outline_color} onChange={(e) => onChange({ outline_color: e.target.value })} /></Field>
+        <Field label={style.background ? 'Đệm quanh chữ' : 'Độ dày viền'}><Input type="number" min={0} max={20} step={0.5} value={style.outline} onChange={(e) => onChange({ outline: Number(e.target.value) })} /></Field>
+        <Checkbox label="Chữ đậm" className="mt-7" checked={style.bold} onChange={(bold) => onChange({ bold })} />
+        <Checkbox label="Hộp nền sau chữ" className="mt-7" checked={style.background} onChange={(background) => onChange({ background })} />
+        {style.background && <Field label="Màu hộp nền"><input type="color" className="field h-9 p-1" value={style.background_color} onChange={(e) => onChange({ background_color: e.target.value })} /></Field>}
+    </>
   )
 }
 
