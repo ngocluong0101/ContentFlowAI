@@ -20,7 +20,7 @@ from app.core.time import UtcInput
 from app.models import AffiliateProduct, AffiliateRecord, ApprovalSnapshot, MediaAsset, PublishingJob, VideoProduct
 from app.services import affiliate as service
 from app.services import affiliate_reports as reports
-from app.services import workflow
+from app.services import campaigns, workflow
 from app.services.content import compose_comment, links_for
 from app.services.storage import sha256_file, storage_path
 from app.services.tabular import MAX_BYTES, Table, read_table, suggest_mapping
@@ -260,3 +260,14 @@ def manual_tasks(db: Db, done: bool = False) -> list[dict[str, Any]]:
             }
         )
     return result
+
+
+@router.get("/campaigns/{campaign_id}")
+def campaign_overview(campaign_id: str, db: Db) -> dict[str, Any]:
+    """Everything linked to one campaign on every platform. Money comes only from imported reports."""
+    return campaigns.overview(db, campaign_id)
+
+
+@router.get("/products/{product_id}/links")
+def product_links(product_id: int, db: Db) -> dict[str, Any]:
+    return campaigns.product_links(db, product_id)

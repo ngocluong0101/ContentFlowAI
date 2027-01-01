@@ -37,6 +37,8 @@ class ContentProject(Base, IdMixin, TimestampMixin):
     extra_content: Mapped[str] = mapped_column(Text, default="")
     custom_instruction: Mapped[str] = mapped_column(Text, default="")
     notes: Mapped[str] = mapped_column(Text, default="")
+    # Search preparation for YouTube: keywords, title variants, chapters and playlist. Never published by itself.
+    seo: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
     rights_info: Mapped[str] = mapped_column(Text, default="")
     is_ai_generated: Mapped[bool] = mapped_column(default=False)
 

@@ -3,7 +3,9 @@
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
+import json
 import re
+import secrets
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -26,10 +28,25 @@ from app.integrations.base import (
 
 API = "https://www.googleapis.com/youtube/v3"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos"
+UPLOAD_ROOT = "https://www.googleapis.com/upload/youtube/v3"
+REPORTS = "https://youtubeanalytics.googleapis.com/v2/reports"
 UPLOAD_HOSTS = {"www.googleapis.com", "youtube.googleapis.com"}
 READ = 1024 * 1024
 # Documented costs (checked 2027-01). Uploads have their own daily bucket.
-COSTS = {"videos.list": 1, "channels.list": 1, "videos.update": 50}
+COSTS = {
+    "videos.list": 1,
+    "channels.list": 1,
+    "playlists.list": 1,
+    "playlistItems.list": 1,
+    "commentThreads.list": 1,
+    "captions.list": 50,
+    "videos.update": 50,
+    "playlists.insert": 50,
+    "playlistItems.insert": 50,
+    "comments.insert": 50,
+    "captions.insert": 400,
+    "thumbnails.set": 50,
+}
 
 # Called with (bucket, units) for every request that reaches Google, and with units=-1 when a bucket is empty.
 Meter = Callable[[str, int], None]
@@ -44,6 +61,8 @@ HINTS = {
     "invalidCategoryId": "Danh mục video không hợp lệ.",
     "invalidPublishAt": "Giờ công khai không hợp lệ.",
     "forbiddenPrivacySetting": "YouTube không cho đặt chế độ hiển thị này.",
+    "commentsDisabled": "Video này đã tắt bình luận.",
+    "captionExists": "Video đã có phụ đề cùng ngôn ngữ và cùng tên. Hãy đổi tên phụ đề.",
     "mediaBodyRequired": "YouTube không nhận được nội dung video.",
 }
 
@@ -163,6 +182,60 @@ class YouTubeClient:
             "PUT", f"{API}/videos", params={"part": part}, json=body, headers=_auth(token)
         )
         return self._json(self._counted("default", COSTS["videos.update"], request))
+
+    def insert(self, resource: str, token: str, body: dict[str, Any]) -> dict[str, Any]:
+        """Create one item. The parts sent are the parts of the body."""
+        parts = ",".join(k for k in body if k != "id")
+        request = self._http.build_request(
+            "POST", f"{API}/{resource}", params={"part": parts}, json=body, headers=_auth(token)
+        )
+        return self._json(self._counted("default", COSTS[f"{resource}.insert"], request))
+
+    def upload_caption(self, token: str, snippet: dict[str, Any], data: bytes) -> dict[str, Any]:
+        """Metadata and track in one multipart/related request."""
+        boundary = secrets.token_hex(16)
+        content = b"".join(
+            [
+                f"--{boundary}\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n".encode(),
+                json.dumps({"snippet": snippet}, ensure_ascii=False).encode(),
+                f"\r\n--{boundary}\r\nContent-Type: application/octet-stream\r\n\r\n".encode(),
+                data,
+                f"\r\n--{boundary}--\r\n".encode(),
+            ]
+        )
+        request = self._http.build_request(
+            "POST",
+            f"{UPLOAD_ROOT}/captions",
+            params={"uploadType": "multipart", "part": "snippet"},
+            headers={**_auth(token), "Content-Type": f"multipart/related; boundary={boundary}"},
+            content=content,
+        )
+        return self._json(self._counted("default", COSTS["captions.insert"], request))
+
+    def set_thumbnail(self, token: str, video_id: str, data: bytes, mime: str) -> dict[str, Any]:
+        request = self._http.build_request(
+            "POST",
+            f"{UPLOAD_ROOT}/thumbnails/set",
+            params={"uploadType": "media", "videoId": video_id},
+            headers={**_auth(token), "Content-Type": mime},
+            content=data,
+            timeout=httpx.Timeout(120, connect=10),
+        )
+        return self._json(self._counted("default", COSTS["thumbnails.set"], request))
+
+    def report(self, token: str, **params: str) -> dict[str, Any]:
+        """One YouTube Analytics API query. It has its own quota, separate from the Data API."""
+        response = self._send(self._http.build_request("GET", REPORTS, params=params, headers=_auth(token)))
+        if response.status_code != 200:
+            error = error_from_response(response)
+            if error.code == "yt_api_disabled":
+                raise PlatformRejected(
+                    "YouTube Analytics API chưa được bật trong dự án Google Cloud.",
+                    "yt_analytics_disabled",
+                    hint="Mở Google Cloud Console, bật YouTube Analytics API, chờ vài phút rồi thử lại.",
+                )
+            raise error
+        return self._json(response)
 
     # Resumable upload
 

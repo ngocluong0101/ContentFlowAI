@@ -3,7 +3,7 @@
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Annotated, Any, Generic, Literal, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
@@ -253,7 +253,26 @@ class PageOverride(Input):
     youtube: YouTubeOptions | None = None
 
 
+class Chapter(Input):
+    at: float = Field(ge=0)
+    title: str = Field(default="", max_length=200)
+
+
+class SeoIn(Input):
+    """Search preparation. Nothing here is published unless the user copies it into the post."""
+
+    main_keyword: str = Field(default="", max_length=200)
+    secondary_keywords: list[Annotated[str, StringConstraints(max_length=200)]] = Field(default=[], max_length=30)
+    chapters: list[Chapter] = Field(default=[], max_length=100)
+
+
+class SeoPlan(SeoIn):
+    title_variants: list[Annotated[str, StringConstraints(max_length=300)]] = Field(default=[], max_length=20)
+    thumbnail_text: str = Field(default="", max_length=200)
+
+
 class ContentUpdate(Input):
+    seo: SeoPlan | None = None
     version_id: int | None = None
     title: str | None = Field(default=None, max_length=300)
     caption: str | None = Field(default=None, max_length=20000)
@@ -330,6 +349,7 @@ class ContentOut(Out):
     is_ai_generated: bool
     target_account_ids: list[int]
     page_overrides: dict[str, PageOverride]
+    seo: SeoPlan
     prompt_template_id: int | None
     affiliate_placement: str
     disclosure_text: str
@@ -454,8 +474,11 @@ class GenerateIn(Input):
     temperature: float | None = Field(default=None, ge=0, le=2)
     json_output: bool = False
     history: list[ChatTurn] = Field(default=[], max_length=40)
+    conversation: str = Field(default="", pattern=r"^[\w-]{0,40}$")
     video_id: int | None = None
     template_id: int | None = None
+    # Off for prompts that hold viewers' comments, which must not stay on disk.
+    keep: bool = True
 
 
 class ParseIn(Input):
@@ -475,6 +498,7 @@ class RunOut(Out):
     template_version: int | None
     video_id: int | None
     mode: str
+    conversation: str
     model: str
     temperature: float | None
     prompt: str
@@ -514,7 +538,18 @@ class DiscoveredPage(Out):
     has_token: bool
 
 
+class ChannelDefaults(Input):
+    """Starting values for a new YouTube post. The question about children is never answered in advance."""
+
+    privacy: Literal["private", "unlisted", "public"] = "private"
+    category_id: str = Field(default="22", pattern=r"^\d{1,4}$")
+    language: str = Field(default="vi", pattern=r"^([A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*)?$")
+
+
 class PostingPreferences(Input):
+    caption_style: str = Field(default="", max_length=2000)
+    default_playlist_id: str = Field(default="", max_length=100)
+    youtube: ChannelDefaults = ChannelDefaults()
     default_hashtags: list[str] = Field(default=[], max_length=30)
     default_cta: str = Field(default="", max_length=2000)
 
@@ -574,6 +609,7 @@ class ClientConfigIn(Input):
 class FlowIn(Input):
     # Also ask for the permission to change or remove a schedule that is already on YouTube.
     manage: bool = False
+    extras: list[Literal["manage", "engage", "analytics", "revenue"]] = Field(default=[], max_length=4)
     account_id: int | None = None
 
 
@@ -711,6 +747,11 @@ class ProductIn(Input):
     product_url: str = Field(default="", max_length=4000)
     affiliate_url: str = Field(default="", max_length=4000)
     notes: str = Field(default="", max_length=20_000)
+    price_checked_at: UtcInput | None = None
+    commission_source: str = Field(default="", max_length=300)
+    market: Literal["", "vn", "global"] = ""
+    selling_points: str = Field(default="", max_length=20_000)
+    verified_claims: str = Field(default="", max_length=20_000)
     is_active: bool = True
 
 
@@ -730,6 +771,11 @@ class ProductOut(Out):
     product_url: str
     affiliate_url: str
     notes: str
+    price_checked_at: datetime | None
+    commission_source: str
+    market: str
+    selling_points: str
+    verified_claims: str
     is_active: bool
     updated_at: datetime
     video_count: int = 0
@@ -798,7 +844,7 @@ class TrackingLinkIn(Input):
     product_id: int | None = None
     video_id: int | None = None
     account_id: int | None = None
-    campaign_id: str = Field(default="", max_length=20)
+    campaign_id: str = Field(default="", max_length=40)
     status: Literal["active", "archived"] = "active"
     starts_at: UtcInput | None = None
     ends_at: UtcInput | None = None
@@ -830,3 +876,217 @@ class AttributionIn(Input):
     row_key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
     link_id: int | None
     note: str = Field(default="", max_length=1000)
+
+
+# Management centers
+
+RemoteId = Annotated[str, StringConstraints(pattern=r"^[\w.-]{1,200}$")]
+
+
+class PostCampaignIn(Input):
+    campaign_id: str = Field(default="", max_length=40)
+
+
+class SeoCheckIn(SeoIn):
+    title: str = Field(default="", max_length=300)
+    description: str = Field(default="", max_length=20_000)
+    tags: list[str] = Field(default=[], max_length=100)
+    duration: float | None = Field(default=None, ge=0)
+
+
+class TrackIn(Input):
+    """SRT or VTT text, or the subtitles of a library video when `text` is empty."""
+
+    video_id: int | None = None
+    text: str = Field(default="", max_length=2_000_000)
+
+
+class CommentMarkIn(Input):
+    comment_id: RemoteId
+    state: Literal["open", "handled", "replied"]
+
+
+class ReplyPromptIn(Input):
+    text: str = Field(min_length=1, max_length=10_000)
+    video_id: int | None = None
+
+
+class ReplyIn(Input):
+    comment_id: RemoteId
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+    confirm: Literal[True]
+    # The user looked at the platform after an earlier attempt with an unknown result.
+    checked: bool = False
+
+
+class PlaylistIn(Input):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=150)]
+    description: str = Field(default="", max_length=5000)
+    privacy: Literal["private", "unlisted", "public"] = "private"
+    confirm: Literal[True]
+    checked: bool = False
+
+
+class PlaylistAddIn(Input):
+    video_id: RemoteId
+    playlist_id: RemoteId
+    playlist_title: str = Field(default="", max_length=300)
+    confirm: Literal[True]
+
+
+class CaptionIn(TrackIn):
+    remote_id: RemoteId
+    language: str = Field(pattern=r"^[A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*$")
+    name: str = Field(default="", max_length=150)
+    confirm: Literal[True]
+    checked: bool = False
+
+
+class RemoteThumbnailIn(Input):
+    remote_id: RemoteId
+    asset_id: int
+    confirm: Literal[True]
+
+
+class ActionOut(Out):
+    id: int
+    account_id: int
+    kind: str
+    target_id: str
+    params: dict[str, Any]
+    status: str
+    remote_id: str
+    error: str
+    created_at: datetime
+
+
+# Research and planning
+
+Ids50 = Annotated[list[int], Field(max_length=50)]
+Language = Annotated[str, StringConstraints(strip_whitespace=True, max_length=20)]
+
+
+class NicheIn(Input):
+    name: Name
+    market: Literal["vn", "global"] = "vn"
+    language: Language = "vi"
+    audience: str = Field(default="", max_length=5000)
+    pillars: list[Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)]] = Field(
+        default=[], max_length=20
+    )
+    goal: str = Field(default="", max_length=5000)
+    needs: str = Field(default="", max_length=5000)
+    product_ids: Ids50 = []
+    account_ids: Ids50 = []
+    notes: str = Field(default="", max_length=50_000)
+
+
+class NicheOut(NicheIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    updated_at: datetime
+
+
+class ReferenceIn(Input):
+    niche_id: int | None = None
+    kind: Literal["page", "channel", "video", "other"] = "video"
+    name: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+    url: str = Field(default="", max_length=2000)
+    hook: str = Field(default="", max_length=5000)
+    format: str = Field(default="", max_length=300)
+    topic: str = Field(default="", max_length=500)
+    cta: str = Field(default="", max_length=2000)
+    lesson: str = Field(default="", max_length=20_000)
+    notes: str = Field(default="", max_length=50_000)
+    tags: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=50)]] = Field(
+        default=[], max_length=30
+    )
+    source: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] = "manual"
+
+    @field_validator("url")
+    @classmethod
+    def _url(cls, value: str) -> str:
+        value = value.strip()
+        if value and not value.lower().startswith(("http://", "https://")):
+            raise ValueError("Liên kết phải bắt đầu bằng http:// hoặc https://.")
+        return value
+
+
+class ReferenceOut(ReferenceIn):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    created_at: datetime
+
+
+class IdeaFields(Input):
+    topic: str = Field(default="", max_length=500)
+    hook: str = Field(default="", max_length=2000)
+    format: str = Field(default="", max_length=300)
+    script: str = Field(default="", max_length=50_000)
+    notes: str = Field(default="", max_length=50_000)
+    source: Annotated[str, StringConstraints(strip_whitespace=True, max_length=50)] = "manual"
+    platform: Literal["", "facebook", "youtube_shorts", "youtube_long"] = ""
+    account_id: int | None = None
+    niche_id: int | None = None
+    product_ids: Ids50 = []
+    campaign_id: str = Field(default="", max_length=40)
+    series: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    episode: int | None = Field(default=None, ge=1, le=1000)
+    priority: Literal["low", "normal", "high"] = "normal"
+    stage: Literal["idea", "research", "script", "media_ready", "editing"] = "idea"
+    planned_on: date | None = None
+    deadline: date | None = None
+
+
+class IdeaIn(IdeaFields):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
+
+class IdeasIn(Input):
+    items: list[IdeaIn] = Field(min_length=1, max_length=100)
+
+
+class IdeaUpdate(IdeaFields):
+    title: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)] | None = None
+    archived: bool | None = None
+
+
+class IdeaVideoIn(Input):
+    video_id: int | None = None
+    copy_text: bool = False
+
+
+class PlanIn(Input):
+    start: date
+    days: Literal[7, 14, 30] = 7
+    # 0 is Monday.
+    weekdays: list[Annotated[int, Field(ge=0, le=6)]] = Field(default=[0, 1, 2, 3, 4, 5, 6], min_length=1, max_length=7)
+    per_day: int = Field(default=1, ge=1, le=10)
+    idea_ids: list[int] = Field(default=[], max_length=500)
+
+
+class PlanItem(Input):
+    idea_id: int
+    planned_on: date
+
+
+class PlanApplyIn(Input):
+    items: list[PlanItem] = Field(min_length=1, max_length=500)
+
+
+class TaskPromptIn(Input):
+    video_id: int | None = None
+    account_id: int | None = None
+    niche_id: int | None = None
+    idea_id: int | None = None
+    product_ids: Ids50 = []
+    wish: str = Field(default="", max_length=10_000)
+    language: Language = "vi"
+    count: int = Field(default=5, ge=1, le=30)
+
+
+class TaskAnswerIn(Input):
+    text: str = Field(min_length=1, max_length=200_000)
+    video_id: int | None = None

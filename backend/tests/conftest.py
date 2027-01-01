@@ -7,7 +7,7 @@ import json
 import shutil
 import subprocess
 from collections.abc import Callable, Iterator
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -133,6 +133,19 @@ class FakeMeta:
         self.upload_url = "https://rupload.facebook.com/video-upload/v27.0/{id}"
         self.scopes = ["pages_show_list", "pages_read_engagement", "pages_manage_posts", "pages_manage_engagement"]
         self.polls_until_published = 1
+        # Posts on the Page that were not made by the app. Reels are missing, as in the real API.
+        self.posts = [
+            {
+                "id": f"{PAGE_ID}_{n}",
+                "message": f"Bài cũ {n}",
+                "created_time": f"2026-12-{n:02}T03:00:00+0000",
+                "permalink_url": f"https://www.facebook.com/{PAGE_ID}/posts/{n}",
+            }
+            for n in range(1, 4)
+        ]
+        # object id -> comments as the API returns them
+        self.threads: dict[str, list[dict[str, Any]]] = {}
+        self.page_metrics = {"page_media_view": [10, 20], "page_follows": [100, 101]}
 
     def fail(self, call: str, status: int = 400, code: int = 100, message: str = "boom", **headers: str) -> None:
         body = {"error": {"code": code, "message": message}}
@@ -155,6 +168,10 @@ class FakeMeta:
             return "upload"
         if path.endswith("/video_reels"):
             return str(json.loads(request.content)["upload_phase"])
+        if path.endswith("/insights"):
+            return "page_insights"
+        if path.endswith("/comments") and request.method == "GET":
+            return "read_comments"
         if path.endswith("/video_insights"):
             return "insights"
         fields = request.url.params.get("fields", "")
@@ -235,6 +252,28 @@ class FakeMeta:
             else:
                 status["publishing_phase"] = {"status": "in_progress"}
         return httpx.Response(200, json={"id": video_id, "status": status})
+
+    def _published_posts(self, request: httpx.Request) -> httpx.Response:
+        start = int(request.url.params.get("after", "0"))
+        body: dict[str, Any] = {"data": self.posts[start : start + 2]}
+        if start + 2 < len(self.posts):
+            body["paging"] = {"cursors": {"after": str(start + 2)}, "next": "https://graph.facebook.com/next"}
+        return httpx.Response(200, json=body)
+
+    def _read_comments(self, request: httpx.Request) -> httpx.Response:
+        return httpx.Response(200, json={"data": self.threads.get(request.url.path.split("/")[-2], [])})
+
+    def _page_insights(self, request: httpx.Request) -> httpx.Response:
+        name = request.url.params["metric"]
+        if name not in self.page_metrics:
+            message = "(#100) The value must be a valid insights metric"
+            return httpx.Response(400, json={"error": {"code": 100, "message": message}})
+        since = datetime.fromisoformat(request.url.params["since"])
+        values = [
+            {"value": v, "end_time": f"{since + timedelta(days=n + 1):%Y-%m-%d}T08:00:00+0000"}
+            for n, v in enumerate(self.page_metrics[name])
+        ]
+        return httpx.Response(200, json={"data": [{"name": name, "period": "day", "values": values}]})
 
     def _comments(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)

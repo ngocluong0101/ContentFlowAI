@@ -15,6 +15,10 @@ class GenerationRequest:
     system: str = ""
     temperature: float = 0.7
     json_output: bool = False
+    # 0 leaves the size to the model.
+    context_tokens: int = 0
+    # Longest silence between two pieces of the answer, in seconds.
+    timeout: float = 300
     # Earlier turns as (role, text), oldest first.
     history: tuple[tuple[str, str], ...] = ()
 

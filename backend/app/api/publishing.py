@@ -15,7 +15,7 @@ from app.core.db import get_session, matches
 from app.core.time import UtcInput
 from app.integrations.facebook.publisher import COMMENT_PERMISSION, INSIGHT_PERMISSION, REQUIRED_PERMISSIONS
 from app.integrations.registry import PLATFORMS
-from app.integrations.youtube.oauth import REQUIRED_SCOPES, SCOPE_MANAGE
+from app.integrations.youtube.oauth import OPTIONAL_SCOPES, REQUIRED_SCOPES, SCOPE_MANAGE
 from app.models import ContentProject, PublishHistory, PublishingJob, SocialAccount
 from app.services import accounts, analytics, jobs, quota, remote, youtube
 
@@ -68,7 +68,12 @@ def all_accounts(db: Db) -> dict[str, Any]:
         "required_permissions": REQUIRED_PERMISSIONS,
         "insight_permission": INSIGHT_PERMISSION,
         "comment_permission": COMMENT_PERMISSION,
-        "youtube": {**youtube.client_state(), "required_scopes": REQUIRED_SCOPES, "manage_scope": SCOPE_MANAGE},
+        "youtube": {
+            **youtube.client_state(),
+            "required_scopes": REQUIRED_SCOPES,
+            "manage_scope": SCOPE_MANAGE,
+            "optional_scopes": OPTIONAL_SCOPES,
+        },
     }
 
 
@@ -114,7 +119,7 @@ def flow_out(flow: youtube.Flow) -> dict[str, Any]:
 @router.post("/youtube/connect", status_code=201)
 def start_connect(body: s.FlowIn, db: Db) -> dict[str, Any]:
     """The browser opens `auth_url`. Nothing is stored until the user confirms the channel."""
-    flow = youtube.start_flow(db, body.manage, body.account_id)
+    flow = youtube.start_flow(db, [*body.extras, *(["manage"] if body.manage else [])], body.account_id)
     return {**flow_out(flow), "auth_url": flow.url}
 
 
@@ -368,9 +373,14 @@ def get_analytics(
 
 
 @router.post("/analytics/sync")
-def sync_analytics(db: Db, before_id: int | None = None, platform: str = "") -> dict[str, Any]:
+def sync_analytics(
+    db: Db,
+    before_id: int | None = None,
+    platform: str = "",
+    stale_hours: Annotated[int, Query(ge=0, le=720)] = 0,
+) -> dict[str, Any]:
     """One batch of up to 50 posts. Repeat with `before_id=next_id` until `next_id` is null."""
-    return analytics.sync(db, before_id, platform=platform)
+    return analytics.sync(db, before_id, platform=platform, stale_hours=stale_hours)
 
 
 @router.get("/analytics/export.csv")

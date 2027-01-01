@@ -29,6 +29,8 @@ PRODUCT_FIELDS = {
     "description": "Mô tả",
     "benefits": "Lợi ích",
     "target_audience": "Đối tượng",
+    "selling_points": "Điểm bán hàng",
+    "commission_source": "Nguồn tỷ lệ hoa hồng",
 }
 PRODUCT_ALIASES = {
     "name": ["name", "product name", "ten san pham", "item name", "ten", "title"],
@@ -50,6 +52,8 @@ PRODUCT_ALIASES = {
     "description": ["description", "mo ta"],
     "benefits": ["benefits", "loi ich", "uu diem", "diem noi bat"],
     "target_audience": ["target audience", "doi tuong", "khach hang muc tieu"],
+    "selling_points": ["selling points", "diem ban hang"],
+    "commission_source": ["commission source", "nguon hoa hong"],
 }
 _SHOPEE_ITEM = [re.compile(r"-i\.\d+\.(\d+)"), re.compile(r"/product/\d+/(\d+)")]
 
@@ -271,6 +275,24 @@ def link_issues(text: str, links: list[dict[str, Any]]) -> list[str]:
     return issues
 
 
+def _price(value: int | None) -> str:
+    return "" if value is None else f"{value:,}".replace(",", ".") + " đồng"
+
+
+def product_facts(product: AffiliateProduct) -> str:
+    """What an AI may say about a product. A price without the day it was seen is left out."""
+    checked = product.price_checked_at
+    rows = [
+        ("Sản phẩm", product.name),
+        ("Mô tả", product.description),
+        ("Điểm bán hàng (người dùng ghi)", product.selling_points or product.benefits),
+        ("Điều đã kiểm chứng", product.verified_claims),
+        ("Khách hàng", product.target_audience),
+        ("Giá", f"{_price(product.price_vnd)}, xem ngày {checked:%d/%m/%Y}" if checked and product.price_vnd else ""),
+    ]
+    return "\n".join(f"{label}: {value}" for label, value in rows if value)
+
+
 def prompt_values(session: Session, product_ids: list[int], video_id: int | None) -> dict[str, str]:
     """Values for the product variables. Facts the user did not enter stay empty."""
     if product_ids:
@@ -291,14 +313,11 @@ def prompt_values(session: Session, product_ids: list[int], video_id: int | None
             return filled[0][1] if filled else ""
         return "\n".join(f"- {name}: {value}" for name, value in filled)
 
-    def price(value: int | None) -> str:
-        return "" if value is None else f"{value:,}".replace(",", ".") + " đồng"
-
     return {
         "product_name": products[0].name if len(products) == 1 else "; ".join(p.name for p in products),
         "product_description": join([(p.name, p.description) for p in products]),
-        "product_price": join([(p.name, price(p.price_vnd)) for p in products]),
-        "product_benefits": join([(p.name, p.benefits) for p in products]),
+        "product_price": join([(p.name, _price(p.price_vnd)) for p in products]),
+        "product_benefits": join([(p.name, p.benefits or p.selling_points) for p in products]),
         "affiliate_url": join([(p.name, tracked.get(p.id) or p.affiliate_url) for p in products]),
         "target_audience": join([(p.name, p.target_audience) for p in products]),
     }

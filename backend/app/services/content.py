@@ -76,12 +76,13 @@ def current_snapshot(session: Session, content: ContentProject) -> ApprovalSnaps
 
 def _platform_fields(session: Session, targets: list[int], overrides: dict[str, Any]) -> dict[str, Any]:
     """Every YouTube target carries its own form, so the approval covers it. Other platforms never do."""
-    youtube = set(session.scalars(select(SocialAccount.id).where(SocialAccount.platform == "youtube")))
+    youtube = {a.id: a for a in session.scalars(select(SocialAccount).where(SocialAccount.platform == "youtube"))}
     result = {}
     for key in dict.fromkeys([*overrides, *(str(t) for t in targets if t in youtube)]):
         value = {k: v for k, v in overrides.get(key, {}).items() if v is not None and k != "youtube"}
         if int(key) in youtube:
-            value["youtube"] = {**DEFAULT_OPTIONS, **(overrides.get(key, {}).get("youtube") or {})}
+            defaults = (youtube[int(key)].preferences or {}).get("youtube") or {}
+            value["youtube"] = {**DEFAULT_OPTIONS, **defaults, **(overrides.get(key, {}).get("youtube") or {})}
         result[key] = value
     return result
 

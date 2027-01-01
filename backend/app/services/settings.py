@@ -59,6 +59,9 @@ class AffiliateCampaign(BaseModel):
     network: str = Field(default="", max_length=30)
     sub_id: str = Field(default="", max_length=300)
     product_ids: list[int] = Field(default_factory=list, max_length=200)
+    account_ids: list[int] = Field(default_factory=list, max_length=50)
+    market: Literal["", "vn", "global"] = ""
+    series: str = Field(default="", max_length=200)
     starts_on: date | None = None
     ends_on: date | None = None
     note: str = Field(default="", max_length=2000)
@@ -109,6 +112,9 @@ class UserSettings(BaseModel):
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = ""
     ai_temperature: float = Field(default=0.7, ge=0, le=2)
+    # 0 leaves the context size to the model.
+    ai_context_tokens: int = Field(default=0, ge=0, le=262_144)
+    ai_timeout_seconds: int = Field(default=300, ge=10, le=3600)
     ai_system_prompt: str = DEFAULT_SYSTEM_PROMPT
 
     affiliate_disclosure: str = Field(default=DEFAULT_DISCLOSURE, min_length=10, max_length=500)

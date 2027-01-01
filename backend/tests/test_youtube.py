@@ -62,6 +62,11 @@ def settle(client: TestClient, flow_id: str) -> dict[str, Any]:
 
 def connect(client: TestClient, fake: FakeYouTube, manage: bool = False) -> dict[str, Any]:
     fake.scopes = ALL_SCOPES if manage else ALL_SCOPES[:2]
+    return connect_channel(client, manage)
+
+
+def connect_channel(client: TestClient, manage: bool = False) -> dict[str, Any]:
+    """Connect with whatever scopes the fake currently grants."""
     assert client.put("/api/youtube/client", json={"config": CLIENT_JSON}).status_code == 200
     flow = client.post("/api/youtube/connect", json={"manage": manage}).json()
     assert visit(redirect_of(flow))[0] == 200

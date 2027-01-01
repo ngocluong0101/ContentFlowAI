@@ -120,6 +120,7 @@ class Worker:
     def _collect_metrics() -> None:
         with session_scope() as session:
             youtube.verify_due(session)
+            youtube.prune_posts(session)
             reverify_youtube(session)
             forget_idle_sessions(session)
             if saved := sync_due(session):

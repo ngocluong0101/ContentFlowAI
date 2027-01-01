@@ -13,6 +13,7 @@ from app.models.affiliate import (
     VideoProduct,
 )
 from app.models.base import Base
+from app.models.channel import HandledComment, PlatformAction, PlatformPost
 from app.models.clip import BrandKit, Clip
 from app.models.content import ApprovalSnapshot, ContentContext, ContentProject
 from app.models.prompt import PromptRun, PromptTemplate, PromptVersion
@@ -24,6 +25,7 @@ from app.models.publishing import (
     PublishingJob,
     SocialAccount,
 )
+from app.models.research import Idea, Niche, Reference
 from app.models.system import AppSetting, SystemLog, WorkerHeartbeat
 from app.models.video import MediaAsset, ProcessingTask, Video, VideoMetadata, VideoVersion
 
@@ -41,7 +43,12 @@ __all__ = [
     "Clip",
     "ContentContext",
     "ContentProject",
+    "HandledComment",
+    "Idea",
     "MediaAsset",
+    "Niche",
+    "PlatformAction",
+    "PlatformPost",
     "ProcessingTask",
     "PromptRun",
     "PromptTemplate",
@@ -50,6 +57,7 @@ __all__ = [
     "PublishHistory",
     "PublishingAttempt",
     "PublishingJob",
+    "Reference",
     "SocialAccount",
     "SystemLog",
     "TrackingLink",

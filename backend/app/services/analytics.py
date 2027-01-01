@@ -55,7 +55,9 @@ def with_engagement(metrics: dict[str, Any], unavailable: dict[str, Any]) -> tup
     return metrics, unavailable
 
 
-def sync(session: Session, before_id: int | None = None, limit: int = SYNC_BATCH, platform: str = "") -> dict[str, Any]:
+def sync(
+    session: Session, before_id: int | None = None, limit: int = SYNC_BATCH, platform: str = "", stale_hours: int = 0
+) -> dict[str, Any]:
     """Fetch metrics for one batch of posts, newest first. Call again with `next_id` until it is None."""
     query = (
         select(PublishHistory, SocialAccount)
@@ -68,6 +70,13 @@ def sync(session: Session, before_id: int | None = None, limit: int = SYNC_BATCH
         query = query.where(PublishHistory.id < before_id)
     if platform:
         query = query.where(PublishHistory.platform == platform)
+    if stale_hours:
+        # Skips posts with recent numbers, so refreshing old posts does not spend calls on new ones.
+        fresh = select(AnalyticsSnapshot.id).where(
+            AnalyticsSnapshot.history_id == PublishHistory.id,
+            AnalyticsSnapshot.created_at > utcnow() - timedelta(hours=stale_hours),
+        )
+        query = query.where(~fresh.exists())
     rows = [(h, a) for h, a in session.execute(query)]
     updated, errors, limited = _fetch(session, rows)
     more = len(rows) == limit and not limited
@@ -172,6 +181,17 @@ def at_milestones(session: Session, rows: list[dict[str, Any]]) -> dict[int, dic
             if milestone <= age < milestone + MILESTONE_SLACK:
                 result[snapshot.history_id].setdefault(name, snapshot.metrics)
     return result
+
+
+def newest_metrics(session: Session, platform: str) -> dict[int, tuple[dict[str, Any], datetime]]:
+    """Last collected numbers by history id, exactly as received."""
+    newest = select(func.max(AnalyticsSnapshot.id)).group_by(AnalyticsSnapshot.history_id)
+    query = (
+        select(AnalyticsSnapshot)
+        .join(PublishHistory, PublishHistory.id == AnalyticsSnapshot.history_id)
+        .where(AnalyticsSnapshot.id.in_(newest), PublishHistory.platform == platform)
+    )
+    return {x.history_id: (x.metrics, x.created_at) for x in session.scalars(query)}
 
 
 def latest_rows(

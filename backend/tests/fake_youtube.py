@@ -19,6 +19,10 @@ CLIENT_JSON = json.dumps(
 REFRESH = "1//0testRefreshTokenABCDEFGHIJ"
 UPLOAD = "https://www.googleapis.com/upload/youtube/v3/videos"
 ALL_SCOPES = [f"https://www.googleapis.com/auth/{s}" for s in ("youtube.upload", "youtube.readonly", "youtube")]
+ENGAGE, ANALYTICS, REVENUE = (
+    f"https://www.googleapis.com/auth/{s}"
+    for s in ("youtube.force-ssl", "yt-analytics.readonly", "yt-analytics-monetary.readonly")
+)
 
 
 class FakeYouTube:
@@ -34,6 +38,12 @@ class FakeYouTube:
         self.token_serial = 0
         self.process_after = 1
         self.accept_schedule = True
+        self.threads: list[dict[str, Any]] = []
+        self.replies: list[dict[str, Any]] = []
+        self.playlists: dict[str, dict[str, Any]] = {"PL1": {"title": "Mẹo hay", "privacy": "public", "videos": []}}
+        self.captions: list[dict[str, Any]] = []
+        self.thumbnails: dict[str, bytes] = {}
+        self.reports: list[dict[str, str]] = []
         self.now: Callable[[], datetime] = lambda: datetime.now(UTC)
         self.location = UPLOAD + "?uploadType=resumable&upload_id={id}"
         # (call name, action), one use each, consulted before the normal answer.
@@ -61,7 +71,11 @@ class FakeYouTube:
         host, path = request.url.host, request.url.path
         if host == "oauth2.googleapis.com":
             return path.strip("/")
+        if host == "youtubeanalytics.googleapis.com":
+            return "report"
         assert host == "www.googleapis.com"
+        if path.endswith(("/captions", "/thumbnails/set")) and path.startswith("/upload/"):
+            return "thumbnails.set" if path.endswith("/set") else "captions.insert"
         if path.startswith("/upload/"):
             if request.method == "POST":
                 return "open"
@@ -71,7 +85,7 @@ class FakeYouTube:
             found = re.fullmatch(r"bytes \d+-(\d+)/(\d+)", span)
             assert found
             return "last_chunk" if int(found[1]) + 1 == int(found[2]) else "chunk"
-        return f"{path.rsplit('/', 1)[-1]}.{'update' if request.method == 'PUT' else 'list'}"
+        return f"{path.rsplit('/', 1)[-1]}.{ {'PUT': 'update', 'POST': 'insert'}.get(request.method, 'list') }"
 
     def __call__(self, request: httpx.Request) -> httpx.Response:
         request.read()
@@ -90,6 +104,9 @@ class FakeYouTube:
         if name not in {"token", "revoke"}:
             assert request.headers["authorization"].startswith("Bearer ya29.")
             assert "access_token" not in str(request.url)
+        if name in {"commentThreads.list", "comments.insert", "captions.insert", "captions.list"}:
+            if ENGAGE not in self.scopes:
+                return self._no_scope()
         return getattr(self, "_" + name.replace(".", "_"))(request)
 
     # OAuth
@@ -118,7 +135,117 @@ class FakeYouTube:
 
     def _channels_list(self, _: httpx.Request) -> httpx.Response:
         snippet = {"title": self.channel["title"], "customUrl": self.channel["customUrl"], "thumbnails": {}}
-        return httpx.Response(200, json={"items": [{"id": self.channel["id"], "snippet": snippet}]})
+        related = {"relatedPlaylists": {"uploads": "UU1"}}
+        item = {"id": self.channel["id"], "snippet": snippet, "contentDetails": related}
+        return httpx.Response(200, json={"items": [item]})
+
+    @staticmethod
+    def _no_scope() -> httpx.Response:
+        body = {"error": {"code": 403, "message": "scope", "errors": [{"reason": "insufficientPermissions"}]}}
+        return httpx.Response(403, json=body)
+
+    def add_old_video(self, title: str, seconds: int = 40, privacy: str = "public") -> str:
+        """A video that was on the channel before the app was connected."""
+        video_id = f"old{len(self.videos):08d}"
+        self.videos[video_id] = {
+            "snippet": {"title": title, "description": "Mô tả cũ", "publishedAt": "2026-11-05T02:00:00Z"},
+            "status": {"privacyStatus": privacy, "uploadStatus": "processed"},
+            "duration": f"PT{seconds // 60}M{seconds % 60}S",
+            "polls": 9,
+        }
+        return video_id
+
+    def add_thread(self, thread_id: str, video_id: str, text: str, author: str = "UCviewer") -> None:
+        snippet = {
+            "videoId": video_id,
+            "textDisplay": text,
+            "publishedAt": "2026-12-20T02:00:00Z",
+            "authorDisplayName": "Người Xem",
+            "authorChannelId": {"value": author},
+        }
+        self.threads.append({"id": thread_id, "snippet": snippet})
+
+    def _playlistItems_list(self, request: httpx.Request) -> httpx.Response:
+        playlist, wanted = request.url.params["playlistId"], request.url.params.get("videoId")
+        ids = list(self.videos) if playlist == "UU1" else self.playlists[playlist]["videos"]
+        ids = [i for i in ids if wanted in (None, i)]
+        return httpx.Response(200, json={"items": [{"id": f"it-{i}", "contentDetails": {"videoId": i}} for i in ids]})
+
+    def _playlistItems_insert(self, request: httpx.Request) -> httpx.Response:
+        snippet = json.loads(request.content)["snippet"]
+        self.playlists[snippet["playlistId"]]["videos"].append(snippet["resourceId"]["videoId"])
+        return httpx.Response(200, json={"id": "it-new"})
+
+    def _playlists_list(self, _: httpx.Request) -> httpx.Response:
+        items = [
+            {
+                "id": i,
+                "snippet": {"title": p["title"]},
+                "status": {"privacyStatus": p["privacy"]},
+                "contentDetails": {"itemCount": len(p["videos"])},
+            }
+            for i, p in self.playlists.items()
+        ]
+        return httpx.Response(200, json={"items": items})
+
+    def _playlists_insert(self, request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content)
+        new_id = f"PL{len(self.playlists) + 1}"
+        privacy = body["status"]["privacyStatus"]
+        self.playlists[new_id] = {"title": body["snippet"]["title"], "privacy": privacy, "videos": []}
+        return httpx.Response(200, json={"id": new_id})
+
+    def _commentThreads_list(self, request: httpx.Request) -> httpx.Response:
+        video = request.url.params.get("videoId")
+        items = []
+        for thread in self.threads:
+            if video in (None, thread["snippet"]["videoId"]):
+                mine = {"authorChannelId": {"value": self.channel["id"]}, "videoId": thread["snippet"]["videoId"]}
+                replies = [
+                    {"id": f"r{n}", "snippet": {**mine, "textDisplay": r["text"]}}
+                    for n, r in enumerate(self.replies)
+                    if r["parent"] == thread["id"]
+                ]
+                snippet = {"topLevelComment": thread, "totalReplyCount": len(replies), "canReply": True}
+                items.append({"id": thread["id"], "snippet": snippet, "replies": {"comments": replies}})
+        return httpx.Response(200, json={"items": items})
+
+    def _comments_insert(self, request: httpx.Request) -> httpx.Response:
+        snippet = json.loads(request.content)["snippet"]
+        self.replies.append({"parent": snippet["parentId"], "text": snippet["textOriginal"]})
+        return httpx.Response(200, json={"id": f"{snippet['parentId']}.r{len(self.replies)}"})
+
+    def _captions_list(self, request: httpx.Request) -> httpx.Response:
+        found = [c for c in self.captions if c["snippet"]["videoId"] == request.url.params["videoId"]]
+        return httpx.Response(200, json={"items": found})
+
+    def _captions_insert(self, request: httpx.Request) -> httpx.Response:
+        boundary = request.headers["content-type"].split("boundary=")[1]
+        parts = request.content.split(f"--{boundary}".encode())
+        assert len(parts) == 4 and parts[3].strip() == b"--"
+        meta, track = (p.split(b"\r\n\r\n", 1)[1].removesuffix(b"\r\n") for p in parts[1:3])
+        snippet = json.loads(meta)["snippet"]
+        assert set(snippet) <= {"videoId", "language", "name", "isDraft"}
+        caption = {"id": f"cap{len(self.captions)}", "snippet": {**snippet, "status": "serving"}}
+        self.captions.append({**caption, "track": track.decode()})
+        return httpx.Response(200, json=caption)
+
+    def _report(self, request: httpx.Request) -> httpx.Response:
+        params = dict(request.url.params)
+        self.reports.append(params)
+        monetary = "estimatedRevenue" in params["metrics"]
+        if (REVENUE if monetary else ANALYTICS) not in self.scopes:
+            return self._no_scope()
+        assert params["ids"] == f"channel=={self.channel['id']}"
+        names = [*filter(None, [params.get("dimensions")]), *params["metrics"].split(",")]
+        first = {"day": params["startDate"], "video": next(iter(self.videos), "x"), "elapsedVideoTimeRatio": 0.01}
+        row = [first.get(n, "YT_SEARCH" if n in {"insightTrafficSourceType", "country"} else 7) for n in names]
+        return httpx.Response(200, json={"columnHeaders": [{"name": n} for n in names], "rows": [row]})
+
+    def _thumbnails_set(self, request: httpx.Request) -> httpx.Response:
+        assert request.headers["content-type"] in {"image/jpeg", "image/png"}
+        self.thumbnails[request.url.params["videoId"]] = request.content
+        return httpx.Response(200, json={"items": [{}]})
 
     def _open(self, request: httpx.Request) -> httpx.Response:
         body = json.loads(request.content)
@@ -174,6 +301,13 @@ class FakeYouTube:
 
     def _videos_list(self, request: httpx.Request) -> httpx.Response:
         video_id = request.url.params["id"]
+        if "contentDetails" in request.url.params["part"]:
+            found = []
+            for i in video_id.split(","):
+                v = self.videos[i]
+                details = {"duration": v.get("duration", "PT0M4S")}
+                found.append({"id": i, "snippet": v["snippet"], "status": v["status"], "contentDetails": details})
+            return httpx.Response(200, json={"items": found})
         video = self.videos.get(video_id)
         if video is None:
             return httpx.Response(200, json={"items": []})
@@ -196,8 +330,7 @@ class FakeYouTube:
 
     def _videos_update(self, request: httpx.Request) -> httpx.Response:
         if ALL_SCOPES[2] not in self.scopes:
-            body = {"error": {"code": 403, "message": "scope", "errors": [{"reason": "insufficientPermissions"}]}}
-            return httpx.Response(403, json=body)
+            return self._no_scope()
         body = json.loads(request.content)
         video = self.videos[body["id"]]
         assert request.url.params["part"] == "status"

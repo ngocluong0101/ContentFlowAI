@@ -47,11 +47,17 @@ def main() -> None:
     from app.services.settings import save_settings
     from app.worker import Worker
     from tests.conftest import FakeMeta
-    from tests.fake_youtube import ALL_SCOPES, FakeYouTube
+    from tests.fake_youtube import ALL_SCOPES, ANALYTICS, ENGAGE, REVENUE, FakeYouTube
 
     fake = FakeMeta()
     google = FakeYouTube()
-    google.scopes = ALL_SCOPES
+    google.scopes = [*ALL_SCOPES, ENGAGE, ANALYTICS, REVENUE]
+    fake.scopes += ["pages_read_user_content", "read_insights"]
+    fake.threads[fake.posts[-1]["id"]] = [
+        {"id": "9_1", "message": "Giá bao nhiêu vậy shop?", "created_time": "2026-12-20T02:00:00+0000"},
+        {"id": "9_2", "message": "Hay quá", "created_time": "2026-12-20T03:00:00+0000"},
+    ]
+    google.add_thread("t-old", google.add_old_video("Video cũ trên kênh"), "Mua ở đâu vậy bạn?")
 
     def offline(*_: Any, **__: Any) -> None:
         raise httpx.ConnectError("The test server has no network")

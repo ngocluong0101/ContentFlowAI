@@ -19,7 +19,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 from typing import Any, Literal
 from urllib.parse import parse_qs, urlparse
 
-from sqlalchemy import delete, select, update
+from sqlalchemy import ColumnElement, delete, select, update
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError, Conflict, Invalid, NotFound
@@ -30,7 +30,14 @@ from app.integrations.base import PublishError, TokenError
 from app.integrations.youtube import oauth
 from app.integrations.youtube.oauth import GoogleOAuth, OAuthClient, Tokens
 from app.integrations.youtube.publisher import Channel, YouTubePublisher
-from app.models import AnalyticsSnapshot, PublishHistory, SocialAccount
+from app.models import (
+    AnalyticsSnapshot,
+    HandledComment,
+    PlatformAction,
+    PlatformPost,
+    PublishHistory,
+    SocialAccount,
+)
 
 logger = logging.getLogger("contentflow.youtube")
 CLIENT_KEY = "google-oauth-client"
@@ -108,6 +115,10 @@ def access_token(secret_key: str) -> str:
 
 
 def forget_access_tokens() -> None:
+    """Also drops reports held in memory, which may be shown only while the authorization stands."""
+    from app.services.reports import forget_reports
+
+    forget_reports()
     with _cache_lock:
         _cache.clear()
 
@@ -195,7 +206,7 @@ def _handler(flow: Flow) -> type[BaseHTTPRequestHandler]:
     return Handler
 
 
-def start_flow(session: Session, manage: bool, account_id: int | None = None) -> Flow:
+def start_flow(session: Session, extras: list[str], account_id: int | None = None) -> Flow:
     """Open a one-time loopback listener and build the Google address the user opens in their browser."""
     global _flow
     client = load_client()
@@ -208,7 +219,7 @@ def start_flow(session: Session, manage: bool, account_id: int | None = None) ->
             raise NotFound("Không tìm thấy kênh.")
         expected = account.external_id
     cancel_flow()
-    scopes = [*oauth.REQUIRED_SCOPES, *([oauth.SCOPE_MANAGE] if manage else [])]
+    scopes = [*oauth.REQUIRED_SCOPES, *(oauth.OPTIONAL_SCOPES[e] for e in oauth.OPTIONAL_SCOPES if e in extras)]
     server = Loopback(("127.0.0.1", 0), BaseHTTPRequestHandler)
     server.timeout = 0.5
     flow = Flow(
@@ -361,7 +372,37 @@ def forget_data(session: Session, account: SocialAccount) -> None:
         .values(response={})
         .execution_options(synchronize_session=False)
     )
+    for model in (PlatformAction, HandledComment):
+        session.execute(
+            delete(model).where(model.account_id == account.id).execution_options(synchronize_session=False)
+        )
+    _drop_posts(session, PlatformPost.account_id == account.id)
     account.avatar_url = account.handle = ""
+
+
+def _drop_posts(session: Session, *which: ColumnElement[bool]) -> None:
+    """Delete synced posts. A row the user put in a campaign keeps only its id and that choice."""
+    options = {"synchronize_session": False}
+    session.execute(delete(PlatformPost).where(*which, PlatformPost.campaign_id == "").execution_options(**options))
+    session.execute(
+        update(PlatformPost)
+        .where(*which)
+        .values(title="", text="", permalink="", thumbnail_url="", privacy="", duration=None, published_at=None)
+        .execution_options(**options)
+    )
+
+
+def prune_posts(session: Session) -> None:
+    """Posts and comment marks that were not seen again in time go away, as the 30-day rule asks."""
+    limit = utcnow() - KEEP_UNVERIFIED
+    _drop_posts(session, PlatformPost.platform == "youtube", PlatformPost.fetched_at < limit)
+    mine = select(SocialAccount.id).where(SocialAccount.platform == "youtube")
+    session.execute(
+        delete(HandledComment)
+        .where(HandledComment.account_id.in_(mine), HandledComment.seen_at < limit)
+        .execution_options(synchronize_session=False)
+    )
+    session.commit()
 
 
 def verify_due(session: Session) -> int:

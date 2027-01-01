@@ -10,7 +10,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import StreamingResponse
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
@@ -144,11 +144,51 @@ async def list_models() -> dict[str, Any]:
 
 
 @router.get("/ai/runs")
-def list_runs(db: Db, video_id: int | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 20) -> list[s.RunOut]:
+def list_runs(
+    db: Db, video_id: int | None = None, conversation: str = "", limit: Annotated[int, Query(ge=1, le=100)] = 20
+) -> list[s.RunOut]:
     query = select(PromptRun).order_by(PromptRun.id.desc()).limit(limit)
     if video_id is not None:
         query = query.where(PromptRun.video_id == video_id)
+    if conversation:
+        query = query.where(PromptRun.conversation == conversation)
     return [s.RunOut.model_validate(r) for r in db.scalars(query)]
+
+
+@router.get("/ai/conversations")
+def list_conversations(db: Db, limit: Annotated[int, Query(ge=1, le=200)] = 50) -> list[dict[str, Any]]:
+    """Saved chats, newest first, named after their first question."""
+    group = (
+        select(
+            PromptRun.conversation,
+            func.min(PromptRun.id).label("first"),
+            func.max(PromptRun.created_at).label("last_at"),
+            func.count().label("turns"),
+        )
+        .where(PromptRun.conversation != "")
+        .group_by(PromptRun.conversation)
+        .order_by(func.max(PromptRun.id).desc())
+        .limit(limit)
+    )
+    found = db.execute(group).all()
+    first = {r.id: r for r in db.scalars(select(PromptRun).where(PromptRun.id.in_([f.first for f in found])))}
+    return [
+        {
+            "id": f.conversation,
+            "title": " ".join(first[f.first].prompt.split())[:80],
+            "video_id": first[f.first].video_id,
+            "model": first[f.first].model,
+            "turns": f.turns,
+            "last_at": f.last_at,
+        }
+        for f in found
+    ]
+
+
+@router.delete("/ai/conversations/{conversation}", status_code=204)
+def delete_conversation(conversation: str, db: Db) -> None:
+    db.execute(delete(PromptRun).where(PromptRun.conversation == conversation, PromptRun.conversation != ""))
+    db.commit()
 
 
 def _template_version(session: Session, template_id: int | None) -> int | None:
@@ -178,7 +218,7 @@ def record_external_run(body: s.RunIn, db: Db) -> s.RunOut:
 async def generate(body: s.GenerateIn) -> StreamingResponse:
     """Streams `token`, `done` and `error` events. Closing the connection stops the generation."""
 
-    def prepare() -> tuple[int, OllamaProvider, GenerationRequest]:
+    def prepare() -> tuple[int | None, OllamaProvider, GenerationRequest]:
         with session_scope() as session:
             settings = load_settings(session)
             model = body.model or settings.ollama_model
@@ -190,14 +230,19 @@ async def generate(body: s.GenerateIn) -> StreamingResponse:
                 system=settings.ai_system_prompt if body.system is None else body.system,
                 temperature=settings.ai_temperature if body.temperature is None else body.temperature,
                 json_output=body.json_output,
+                context_tokens=settings.ai_context_tokens,
+                timeout=settings.ai_timeout_seconds,
                 history=tuple((turn.role, turn.content) for turn in body.history),
             )
+            if not body.keep:
+                return None, make_provider(settings.ollama_url), request
             version = _template_version(session, body.template_id)
             run = PromptRun(
                 template_id=body.template_id if version else None,
                 template_version=version,
                 video_id=body.video_id if body.video_id and session.get(Video, body.video_id) else None,
                 mode="local",
+                conversation=body.conversation,
                 provider="ollama",
                 model=model,
                 temperature=request.temperature,
@@ -223,7 +268,7 @@ def _finish_run(run_id: int, status: str, text: str, error: str) -> None:
             run.status, run.result, run.error, run.finished_at = status, text, error, utcnow()
 
 
-async def _events(run_id: int, provider: OllamaProvider, request: GenerationRequest) -> AsyncIterator[str]:
+async def _events(run_id: int | None, provider: OllamaProvider, request: GenerationRequest) -> AsyncIterator[str]:
     def event(name: str, data: Any) -> str:
         return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
@@ -242,4 +287,5 @@ async def _events(run_id: int, provider: OllamaProvider, request: GenerationRequ
         yield event("error", {"code": exc.code, "message": exc.message, "hint": exc.hint})
     finally:
         # Reached on client disconnect too; shield so the record is still written.
-        await asyncio.shield(run_in_threadpool(_finish_run, run_id, status, "".join(pieces), error))
+        if run_id is not None:
+            await asyncio.shield(run_in_threadpool(_finish_run, run_id, status, "".join(pieces), error))

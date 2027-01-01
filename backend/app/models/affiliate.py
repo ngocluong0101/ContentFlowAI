@@ -31,6 +31,13 @@ class AffiliateProduct(Base, IdMixin, TimestampMixin):
     # Stored and published byte for byte: tracking parameters earn the commission.
     affiliate_url: Mapped[str] = mapped_column(Text, default="")
     notes: Mapped[str] = mapped_column(Text, default="")
+    price_checked_at: Mapped[datetime | None] = mapped_column()
+    # Where the user saw the rate, for example the network's product page.
+    commission_source: Mapped[str] = mapped_column(String(300), default="", server_default="")
+    market: Mapped[str] = mapped_column(String(20), default="", server_default="")
+    selling_points: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Facts the user checked. AI prompts may quote only these and the description.
+    verified_claims: Mapped[str] = mapped_column(Text, default="", server_default="")
     is_active: Mapped[bool] = mapped_column(default=True)
 
 

@@ -47,6 +47,8 @@ class PromptRun(Base, IdMixin, TimestampMixin):
     template_version: Mapped[int | None] = mapped_column()
     video_id: Mapped[int | None] = mapped_column(ForeignKey("videos.id", ondelete="CASCADE"), index=True)
     mode: Mapped[str] = mapped_column(String(20))
+    # Turns of one saved conversation share this id.
+    conversation: Mapped[str] = mapped_column(String(40), default="", server_default="", index=True)
     provider: Mapped[str] = mapped_column(String(50), default="")
     model: Mapped[str] = mapped_column(String(200), default="")
     temperature: Mapped[float | None] = mapped_column()

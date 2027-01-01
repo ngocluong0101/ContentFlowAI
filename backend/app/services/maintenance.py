@@ -32,6 +32,21 @@ def strip_youtube_data(copy: sqlite3.Connection) -> None:
         "(SELECT id FROM publish_history WHERE platform = 'youtube')"
     )
     copy.execute("UPDATE publish_history SET response = '{}' WHERE platform = 'youtube'")
+    # Backups made before this table existed are stripped as well.
+    if copy.execute("SELECT 1 FROM sqlite_master WHERE name = 'platform_posts'").fetchone():
+        copy.execute("DELETE FROM platform_posts WHERE platform = 'youtube' AND campaign_id = ''")
+        copy.execute(
+            "UPDATE platform_posts SET title = '', text = '', permalink = '', thumbnail_url = '', privacy = '', "
+            "duration = NULL, published_at = NULL WHERE platform = 'youtube'"
+        )
+        copy.execute(
+            "DELETE FROM platform_actions WHERE account_id IN "
+            "(SELECT id FROM social_accounts WHERE platform = 'youtube')"
+        )
+        copy.execute(
+            "DELETE FROM handled_comments WHERE account_id IN "
+            "(SELECT id FROM social_accounts WHERE platform = 'youtube')"
+        )
     copy.commit()
     copy.execute("VACUUM")
 

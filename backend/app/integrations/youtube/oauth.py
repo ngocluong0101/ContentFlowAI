@@ -23,6 +23,16 @@ REVOKE_URL = "https://oauth2.googleapis.com/revoke"
 SCOPE_UPLOAD = "https://www.googleapis.com/auth/youtube.upload"
 SCOPE_READ = "https://www.googleapis.com/auth/youtube.readonly"
 SCOPE_MANAGE = "https://www.googleapis.com/auth/youtube"
+SCOPE_ENGAGE = "https://www.googleapis.com/auth/youtube.force-ssl"
+SCOPE_ANALYTICS = "https://www.googleapis.com/auth/yt-analytics.readonly"
+SCOPE_REVENUE = "https://www.googleapis.com/auth/yt-analytics-monetary.readonly"
+# Asked only when the user ticks the matching feature.
+OPTIONAL_SCOPES = {
+    "manage": SCOPE_MANAGE,
+    "engage": SCOPE_ENGAGE,
+    "analytics": SCOPE_ANALYTICS,
+    "revenue": SCOPE_REVENUE,
+}
 REQUIRED_SCOPES = [SCOPE_UPLOAD, SCOPE_READ]
 
 

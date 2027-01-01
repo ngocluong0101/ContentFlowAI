@@ -63,11 +63,16 @@ class OllamaProvider:
             "stream": True,
             "options": {"temperature": request.temperature},
         }
+        if request.context_tokens:
+            body["options"]["num_ctx"] = request.context_tokens
         if request.json_output:
             body["format"] = "json"
         try:
             # The first token can be slow while the model loads on CPU.
-            async with self._client(300) as client, client.stream("POST", "/api/chat", json=body) as response:
+            async with (
+                self._client(request.timeout) as client,
+                client.stream("POST", "/api/chat", json=body) as response,
+            ):
                 if response.status_code != 200:
                     detail = (await response.aread()).decode(errors="replace")[:300]
                     if response.status_code == 404:
