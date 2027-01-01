@@ -33,18 +33,18 @@ export function Onboarding({ data, statuses }: { data: Dashboard; statuses: Reco
   const next = steps.findIndex((s) => !s.done)
   const current = steps[next]
   return (
-    <section className="mb-5 overflow-hidden rounded-xl bg-panel shadow-card" aria-label="Thiết lập ban đầu">
-      <div className="relative isolate overflow-hidden bg-[#104c46] px-5 py-6 text-white sm:px-7">
+    <section className="mb-5 overflow-hidden rounded-2xl border bg-panel shadow-card" aria-label="Thiết lập ban đầu">
+      <div className="relative isolate overflow-hidden bg-[linear-gradient(115deg,#14295a,#1d3b8a_55%,#3b3aa0)] px-5 py-6 text-white sm:px-7">
         <StudioArt />
         <div className="relative md:w-[55%]">
-          <div className="flex items-center gap-3 text-xs font-medium text-[#b3ecda]">
+          <div className="flex items-center gap-3 text-xs font-medium text-[#c3d4ff]">
             Thiết lập ban đầu · {done}/{steps.length}
-            <span className="flex w-24 gap-1" aria-hidden>{steps.map(s => <span key={s.title} className={cn('h-1 flex-1 rounded-full bg-white/25', s.done && 'bg-[#87efc5]')} />)}</span>
+            <span className="flex w-24 gap-1" aria-hidden>{steps.map(s => <span key={s.title} className={cn('h-1 flex-1 rounded-full bg-white/25', s.done && 'bg-[#7ee0f5]')} />)}</span>
           </div>
           <h2 className="mt-3 text-2xl font-semibold tracking-tight">{current.title}</h2>
-          <p className="mt-1 text-sm text-[#d3e9e5]">{current.text}.</p>
+          <p className="mt-1 text-sm text-[#dbe5ff]">{current.text}.</p>
           <div className="mt-4 flex flex-wrap items-center gap-4">
-            <Button asChild={!!current.action.to} onClick={current.action.run} className="border-transparent bg-white text-[#104c46] hover:bg-[#d3f6ea]">
+            <Button asChild={!!current.action.to} onClick={current.action.run} className="border-transparent bg-white text-[#1d3b8a] hover:bg-[#e4ebff]">
               {current.action.to ? <Link to={current.action.to}>{current.action.label}</Link> : current.action.label}
             </Button>
             <button type="button" aria-expanded={!closed} onClick={() => setClosed(!closed)} className="flex h-9 items-center gap-2 rounded text-support font-medium hover:underline">

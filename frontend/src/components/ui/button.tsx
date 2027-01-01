@@ -11,8 +11,8 @@ export const buttonStyles = cva(
   {
     variants: {
       variant: {
-        primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
-        secondary: 'border border-line-strong/70 bg-panel shadow-card text-ink hover:border-line-strong hover:bg-raised',
+        primary: 'bg-accent font-semibold text-accent-ink shadow-[inset_0_1px_0_rgb(255_255_255/0.14)] hover:bg-accent-hover',
+        secondary: 'border border-line-strong/60 bg-panel shadow-card text-ink hover:border-line-strong hover:bg-raised',
         ghost: 'text-muted hover:bg-raised hover:text-ink',
         danger: 'border border-bad/40 text-bad hover:border-bad/60 hover:bg-bad/10',
       },

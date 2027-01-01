@@ -11,8 +11,8 @@ import { cn } from '@/lib/utils'
 
 const backdrop = 'fixed inset-0 z-40 bg-black/55 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in dark:bg-black/65'
 const surface =
-  'fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-xl border bg-panel shadow-pop focus:outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in'
-const floating = 'z-50 rounded-xl border bg-panel shadow-pop focus:outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in'
+  'fixed left-1/2 top-1/2 z-50 flex max-h-[90dvh] w-[calc(100vw-2rem)] -translate-x-1/2 -translate-y-1/2 flex-col rounded-2xl border border-line-strong/50 bg-panel shadow-pop focus:outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in'
+const floating = 'z-50 rounded-xl border border-line-strong/50 bg-panel shadow-pop focus:outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in'
 
 export function Dialog(props: {
   open: boolean
@@ -31,7 +31,7 @@ export function Dialog(props: {
         <D.Content className={cn(surface, width)} {...(props.description ? {} : { 'aria-describedby': undefined })}>
           <Heading title={props.title} description={props.description} />
           <div className="relative min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">{props.children}</div>
-          {props.footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-xl border-t bg-canvas/40 px-5 py-3 sm:px-6">{props.footer}</div>}
+          {props.footer && <div className="flex flex-wrap justify-end gap-2 rounded-b-2xl border-t bg-canvas/40 px-5 py-3 sm:px-6">{props.footer}</div>}
         </D.Content>
       </D.Portal>
     </D.Root>

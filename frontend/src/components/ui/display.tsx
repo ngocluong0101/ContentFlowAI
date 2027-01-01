@@ -1,7 +1,7 @@
 /** Read-only building blocks. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import * as P from '@radix-ui/react-progress'
 import * as RTabs from '@radix-ui/react-tabs'
-import { AlertTriangle, ChevronLeft, ChevronRight, CircleAlert, Info, RotateCw, type LucideIcon } from 'lucide-react'
+import { AlertTriangle, ArrowRight, ChevronLeft, ChevronRight, CircleAlert, Info, RotateCw, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
@@ -23,11 +23,11 @@ export function PageHeader({ title, note, actions }: { title: string; note?: Rea
 
 export function Panel(props: { id?: string; title?: string; note?: ReactNode; actions?: ReactNode; className?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <section id={props.id} className={cn('scroll-mt-6 min-w-0 rounded-xl border bg-panel shadow-card', props.className)}>
+    <section id={props.id} className={cn('workspace-panel scroll-mt-6 min-w-0 rounded-xl border bg-panel shadow-card', props.className)}>
       {props.title && (
-        <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-5 py-2.5">
+        <div className="flex min-h-[3.25rem] flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-5 py-2.5">
           <div className="min-w-0">
-            <h2 className="text-base font-semibold tracking-[-0.01em]">{props.title}</h2>
+            <h2 className="text-[15px] font-semibold tracking-[-0.015em]">{props.title}</h2>
             {props.note && <p className="mt-0.5 text-support text-muted">{props.note}</p>}
           </div>
           {props.actions}
@@ -47,7 +47,7 @@ export const tones: Record<Tone, string> = {
   info: 'text-info',
 }
 
-const tints: Record<Tone, string> = {
+export const tints: Record<Tone, string> = {
   neutral: 'bg-raised text-muted',
   accent: 'bg-accent/15 text-accent-soft',
   good: 'bg-good/10 text-good',
@@ -55,6 +55,23 @@ const tints: Record<Tone, string> = {
   bad: 'bg-bad/10 text-bad',
   info: 'bg-info/10 text-info',
 }
+
+/** Calendar entries: a coloured edge on a quiet fill. */
+export const eventTint: Record<Tone, string> = {
+  neutral: 'border-muted/60 bg-raised',
+  accent: 'border-chart bg-accent/15',
+  good: 'border-good bg-good/10',
+  warn: 'border-warn bg-warn/10',
+  bad: 'border-bad bg-bad/10',
+  info: 'border-info bg-info/10',
+}
+
+/** The way from a summary to the page with everything. */
+export const More = ({ to, children }: { to: string; children: ReactNode }) => (
+  <Link to={to} className="flex min-h-8 items-center gap-1 rounded text-support font-medium text-accent-soft hover:underline">
+    {children} <ArrowRight size={14} />
+  </Link>
+)
 
 export function Badge({ tone = 'neutral', icon: Icon, className, children }: { tone?: Tone; icon?: LucideIcon; className?: string; children: ReactNode }) {
   return (
@@ -81,19 +98,19 @@ export function Metric(props: { label: string; value: ReactNode; icon: LucideIco
   const { icon: Icon, tone = 'neutral' } = props
   const body = (
     <>
-      <span className="metric-label flex items-center gap-2.5">
-        <span className={cn('metric-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', tints[tone])}>
-          <Icon size={15} />
+      <span className="metric-label block truncate text-support font-medium text-muted" title={props.label}>{props.label}</span>
+      <span className="metric-row mt-2 flex items-end justify-between gap-2">
+        <span className="metric-value block min-w-0 break-words text-metric font-semibold tabular-nums">{props.loading ? <Skeleton className="h-9 w-14" /> : props.value}</span>
+        <span className={cn('metric-icon mb-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg', tints[tone])} aria-hidden>
+          <Icon size={16} />
         </span>
-        <span className="min-w-0 text-support font-medium text-muted">{props.label}</span>
       </span>
-      <span className="metric-value mt-3 block min-w-0 break-words text-metric font-semibold tabular-nums">{props.loading ? <Skeleton className="h-9 w-14" /> : props.value}</span>
       {props.note && <span className="mt-1 block text-xs leading-relaxed text-muted">{props.note}</span>}
     </>
   )
-  const box = cn('block min-w-0 rounded-xl border bg-panel p-4 shadow-card', props.className)
+  const box = cn('workspace-panel block min-w-0 rounded-xl border bg-panel p-4 shadow-card', props.className)
   return props.to ? (
-    <Link to={props.to} className={cn(box, 'transition-colors hover:border-line-strong hover:bg-raised/60')}>
+    <Link to={props.to} className={cn(box, 'transition-colors hover:border-accent-soft/60 hover:bg-raised/60')}>
       {body}
     </Link>
   ) : (
@@ -132,7 +149,7 @@ export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'wa
 export function EmptyState(props: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
     <div className="flex flex-col items-center gap-2 px-4 py-9 text-center sm:py-12">
-      <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent-soft">
+      <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-2xl border border-accent-soft/25 bg-accent/10 text-accent-soft">
         <props.icon size={22} strokeWidth={1.6} />
       </span>
       <p className="text-base font-semibold">{props.title}</p>
@@ -178,7 +195,7 @@ export function Progress({ value, label }: { value: number; label: string }) {
   return (
     <div className="flex items-center gap-2.5">
       <P.Root value={percent} aria-label={label} className="h-1.5 min-w-16 flex-1 overflow-hidden rounded-full bg-raised">
-        <P.Indicator className="h-full rounded-full bg-accent transition-[width] duration-300 ease-out" style={{ width: `${percent}%` }} />
+        <P.Indicator className="h-full rounded-full bg-chart transition-[width] duration-300 ease-out" style={{ width: `${percent}%` }} />
       </P.Root>
       <span className="w-9 text-right text-xs tabular-nums text-muted">{percent}%</span>
     </div>
@@ -194,12 +211,12 @@ export function Tabs(props: {
 }) {
   return (
     <RTabs.Root value={props.value} onValueChange={props.onChange} className={cn('flex min-h-0 flex-col', props.className)}>
-      <RTabs.List className="relative flex shrink-0 gap-1 overflow-x-auto border-b px-3 [scrollbar-width:none]">
+      <RTabs.List className="relative flex shrink-0 gap-1 overflow-x-auto border-b px-2">
         {props.tabs.map((tab) => (
           <RTabs.Trigger
             key={tab.id}
             value={tab.id}
-            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-3 text-sm text-muted transition-colors hover:text-ink data-[state=active]:border-accent focus-visible:ring-inset data-[state=active]:font-semibold data-[state=active]:text-accent-soft"
+            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-3 text-sm text-muted transition-colors hover:text-ink data-[state=active]:border-accent-soft focus-visible:ring-inset data-[state=active]:font-semibold data-[state=active]:text-accent-soft"
           >
             {tab.label}
             {tab.badge != null && tab.badge !== 0 && (
@@ -235,7 +252,7 @@ export function Pager(props: { page: number; pageSize: number; total: number; on
 }
 
 export const Th = ({ children, right }: { children?: ReactNode; right?: boolean }) => (
-  <th className={cn('whitespace-nowrap px-4 py-2.5 text-xs font-medium text-muted first:pl-5 last:pr-5', right ? 'text-right' : 'text-left')}>{children}</th>
+  <th className={cn('whitespace-nowrap px-4 py-3 text-xs font-semibold text-muted first:pl-5 last:pr-5', right ? 'text-right' : 'text-left')}>{children}</th>
 )
 export const Td = ({ children, right, className }: { children?: ReactNode; right?: boolean; className?: string }) => (
   <td className={cn('px-4 py-3 align-middle first:pl-5 last:pr-5', right && 'text-right tabular-nums', className)}>{children}</td>

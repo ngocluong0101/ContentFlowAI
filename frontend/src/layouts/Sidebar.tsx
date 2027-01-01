@@ -1,7 +1,6 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
-import { motion } from 'motion/react'
-import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { Link, NavLink, useLocation } from 'react-router-dom'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { LogoMark, Wordmark } from '@/components/Brand'
@@ -17,7 +16,7 @@ import { NAV, type NavGroup, type NavItem } from '@/layouts/nav'
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
   const step = { ArrowDown: 1, ArrowUp: -1, Home: -Infinity, End: Infinity }[event.key]
   if (step === undefined) return
-  const links = [...event.currentTarget.querySelectorAll<HTMLElement>('a')]
+  const links = [...event.currentTarget.querySelectorAll<HTMLElement>('a, button:enabled')].filter((el) => el.getClientRects().length)
   const at = links.indexOf(document.activeElement as HTMLElement)
   event.preventDefault()
   links[Math.max(0, Math.min(links.length - 1, at + step))]?.focus()
@@ -26,12 +25,17 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
 export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; open: boolean; onToggle: () => void }) {
   const { badges } = useAttention()
   const { pathname } = useLocation()
+  const [folded, setFolded] = useState<string[]>([])
   const nav = useRef<HTMLElement>(null)
   // The list is taller than most screens, so keep the current page's link in view.
   // Braces matter: newer Chrome returns a promise here, and React would call it as a cleanup.
   useEffect(() => {
     nav.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' })
-  }, [pathname])
+  }, [pathname, collapsed])
+  const current = NAV.find(({ items }) => items.some(({ to }) => pathname === to || pathname.startsWith(to + '/')))
+  useEffect(() => {
+    if (current) setFolded((old) => old.filter((name) => name !== current.group))
+  }, [current])
   return (
     <aside
       className={cn(
@@ -44,11 +48,16 @@ export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; ope
         <LogoMark />
         <Wordmark className={cn(collapsed && 'lg:hidden')} />
       </Link>
-      <nav ref={nav} className="relative min-h-0 flex-1 scroll-pb-4 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2 [scrollbar-width:none]" aria-label="Điều hướng chính" onKeyDown={moveFocus}>
+      <nav ref={nav} className="relative min-h-0 flex-1 scroll-pb-4 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-1" aria-label="Điều hướng chính" onKeyDown={moveFocus}>
         {NAV.map((section) => section.platform ? <PlatformGroup key={section.group} section={section} platform={section.platform} collapsed={collapsed} /> : (
           <section key={section.group} aria-label={section.group}>
-            <p className={cn('px-2.5 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.065em] text-faint', collapsed && 'lg:mx-1 lg:my-3 lg:h-px lg:bg-line lg:p-0 lg:text-[0px]')}>{section.group}</p>
-            <ul className="space-y-0.5">
+            <button type="button" aria-expanded={!folded.includes(section.group)}
+              className={cn('group flex w-full items-center justify-between px-2.5 pb-1.5 pt-3 text-[10.5px] font-semibold uppercase tracking-[0.07em] text-faint hover:text-ink', collapsed && 'lg:hidden')}
+              onClick={() => setFolded((old) => old.includes(section.group) ? old.filter((name) => name !== section.group) : [...old, section.group])}>
+              {section.group}
+              <ChevronDown size={13} className={cn('transition-transform', folded.includes(section.group) && '-rotate-90')} />
+            </button>
+            <ul className={cn('space-y-0.5', folded.includes(section.group) && 'hidden', collapsed && 'lg:mt-2 lg:block lg:border-t lg:pt-2')}>
               {section.items.map((item) => (
                 <li key={item.to}>
                   <Item item={item} collapsed={collapsed} count={badges[item.to] ?? 0} />
@@ -58,7 +67,7 @@ export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; ope
           </section>
         ))}
       </nav>
-      <div className="hidden shrink-0 border-t p-3 lg:block">
+      <div className="hidden shrink-0 border-t p-2 lg:block">
         <IconButton label={collapsed ? 'Mở thanh bên, phím [' : 'Thu gọn thanh bên, phím ['} icon={collapsed ? PanelLeftOpen : PanelLeftClose} className="w-11" onClick={onToggle} />
       </div>
     </aside>
@@ -72,7 +81,7 @@ function PlatformGroup({ section, platform, collapsed }: { section: NavGroup; pl
   const shown = open || inside
   const id = `nav-${platform}`
   return (
-    <section aria-label={section.group} className="mt-3">
+    <section aria-label={section.group} className="mt-1.5">
       <button
         type="button"
         aria-expanded={shown}
@@ -111,17 +120,16 @@ function Item({ item, collapsed, count }: { item: NavItem; collapsed: boolean; c
         end={item.to === '/'}
         aria-label={count ? `${label}, ${count} mục cần xử lý` : label}
         className={({ isActive }) =>
-          cn('group relative flex h-11 items-center gap-3 rounded-lg px-[13px] text-sm text-muted lg:h-9 [@media(min-width:1024px)_and_(min-height:840px)]:h-10 transition-colors hover:bg-raised/70 hover:text-ink', isActive && 'bg-accent/10 font-semibold text-accent-soft hover:bg-accent/15')
+          cn('group relative flex h-11 items-center gap-2.5 rounded-lg px-[12px] text-support lg:h-8 [@media(min-width:1024px)_and_(min-height:920px)]:h-9', isActive ? 'nav-selected font-semibold' : 'text-muted transition-colors hover:bg-raised/70 hover:text-ink')
         }
       >
         {({ isActive }) => (
           <>
-            {isActive && <motion.span layoutId="nav-active" transition={{ duration: 0.2, ease: 'easeOut' }} className="absolute inset-y-2 left-0 w-[3px] rounded-full bg-accent" />}
-            <item.icon size={18} strokeWidth={1.8} className={cn('shrink-0 transition-colors', isActive && 'text-accent-soft')} />
+            <item.icon size={17} strokeWidth={1.8} className="shrink-0" />
             <span className={cn('min-w-0 flex-1 truncate', collapsed && 'lg:hidden')}>{label}</span>
             {count > 0 && (
               <>
-                <span className={cn('min-w-5 rounded-md bg-warn/15 px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-warn', collapsed && 'lg:hidden')}>{count > 99 ? '99+' : count}</span>
+                <span className={cn('min-w-5 rounded-md bg-warn/15 px-1.5 text-center text-xs font-semibold leading-5 tabular-nums text-warn', isActive && 'bg-white/20 text-accent-ink', collapsed && 'lg:hidden')}>{count > 99 ? '99+' : count}</span>
                 {collapsed && <span className="absolute right-2 top-1.5 hidden h-2 w-2 rounded-full bg-warn ring-2 ring-sidebar lg:block" />}
               </>
             )}

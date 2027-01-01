@@ -20,6 +20,10 @@
 - **Kiểm tra trước khi đăng** trong thẻ Xuất bản, có cảnh báo video gần giống trong thư viện.
 - Tắt ứng dụng từ giao diện hoặc `scripts/stop`; tự chạy khi đăng nhập (mặc định tắt).
 
+- Giao diện mới trên toàn bộ trang: nền tối xanh đen làm mặc định, nền sáng có bảng màu riêng. Chi tiết ở [docs/FRONTEND_REDESIGN.md](docs/FRONTEND_REDESIGN.md).
+- Tổng quan có lịch 7 ngày gồm bài đăng và ý tưởng dự kiến, và hiệu suất tách riêng Facebook, YouTube.
+- Kiểm tra trước khi đăng gom theo ba mức và đếm số mục mỗi mức.
+
 ### Sửa lỗi
 - Chiến dịch tạo trên giao diện không gắn được vào link theo dõi.
 

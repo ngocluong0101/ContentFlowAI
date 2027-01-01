@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, Ban, Check, CircleDashed, ClipboardPaste, Copy, 
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
-import { ErrorState, Notice, PageHeader, Panel, Progress, RowsSkeleton, StatusBadge, tones } from '@/components/ui/display'
+import { ErrorState, Notice, PageHeader, Panel, Progress, RowsSkeleton, StatusBadge, tints, tones } from '@/components/ui/display'
 import { Checkbox, Field, Textarea } from '@/components/ui/form'
 import { Dialog, useConfirm } from '@/components/ui/overlay'
 import { ReportView } from '@/features/operations/Report'
@@ -56,19 +56,24 @@ export function RunDetail({ id }: { id: number }) {
       <Link to="/automation" className="mb-3 inline-flex items-center gap-1 text-support text-muted hover:text-ink"><ArrowLeft size={14} /> Mọi quy trình</Link>
       <PageHeader title={run.name} note={`Bắt đầu ${at(run.created_at)}`}
         actions={<><StatusBadge status={run.status === 'waiting' ? 'waiting_user' : run.status} />{active || run.status === 'failed' ? <Button icon={Ban} loading={act.isPending && act.variables?.action === 'cancel'} onClick={() => void cancel()}>Dừng</Button> : null}{!active && <Button variant="danger" icon={Trash2} onClick={() => void destroy()}>Xóa</Button>}</>} />
-      <div className="mb-5"><Progress value={run.total ? run.done / run.total : 0} label="Tiến độ quy trình" /></div>
+      <div className="workspace-panel mb-5 flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border bg-panel px-5 py-3.5 shadow-card">
+        <p className="min-w-0 text-support"><span className="font-semibold tabular-nums">{run.done}/{run.total} bước</span>{open && <span className="text-muted">, đang ở: {open.label}</span>}</p>
+        <div className="min-w-48 flex-1"><Progress value={run.total ? run.done / run.total : 0} label="Tiến độ quy trình" /></div>
+      </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
         <Panel title="Các bước" flush>
-          <ol className="divide-y">
-            {run.steps.map((s) => {
+          <ol className="px-3 py-3 sm:px-4">
+            {run.steps.map((s, index) => {
               const [Icon, tone, label] = LOOK[s.status]
               const text = s.error || s.message
               return (
-                <li key={s.id} aria-current={s === open ? 'step' : undefined} className="px-5 py-4">
+                <li key={s.id} aria-current={s === open ? 'step' : undefined} className={cn('relative rounded-xl border border-transparent px-2.5 py-3', s === open && 'border-line-strong bg-raised/40', s === open && s.status === 'waiting' && 'border-warn/40 bg-warn/5', s === open && s.status === 'failed' && 'border-bad/40 bg-bad/5')}>
+                  {/* The rail is solid up to where the run has got to. */}
+                  {index < run.steps.length - 1 && <span aria-hidden className={cn('absolute -bottom-3 left-[1.5rem] top-[2.9rem] border-l border-dashed border-line-strong', s.status === 'done' && 'border-solid border-good/60')} />}
                   <div className="flex items-start gap-3">
-                    <Icon size={18} className={cn('mt-0.5 shrink-0', tones[tone], s.status === 'running' && 'animate-spin')} aria-hidden />
-                    <div className="min-w-0 flex-1">
-                      <p className="flex flex-wrap items-baseline justify-between gap-x-3"><span className={cn('font-medium', s.status === 'pending' && 'text-muted')}>{s.label}</span><span className={cn('text-xs', tones[tone])}>{label}</span></p>
+                    <span aria-hidden className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-full', tints[tone], s.status === 'pending' && 'border border-line-strong bg-panel')}><Icon size={15} className={cn(s.status === 'running' && 'animate-spin')} /></span>
+                    <div className="min-w-0 flex-1 pt-1">
+                      <p className="flex flex-wrap items-baseline justify-between gap-x-3"><span className={cn('font-medium', s.status === 'pending' && 'text-muted')}>{s.label}</span><span className={cn('text-xs font-medium', tones[tone])}>{label}</span></p>
                       {(text || s === open) && <p className={cn('mt-0.5 text-support [overflow-wrap:anywhere]', s.error ? 'text-bad' : 'text-muted')}>{text || s.note}</p>}
                       {s === open && <Current key={s.id + s.attempts} run={run} step={s} busy={act.isPending} onAct={(a) => act.mutateAsync({ ...a, step: s.id })} />}
                       {s.report && <div className="mt-3"><ReportView report={s.report} /></div>}
@@ -108,13 +113,13 @@ function Current({ run, step, busy, onAct }: { run: Run; step: RunStep; busy: bo
   return (
     <div className="mt-3 space-y-3">
       {choosing && (
-        <fieldset className="space-y-3 rounded-lg border p-3.5">
+        <fieldset className="space-y-3 rounded-lg border bg-panel p-3.5">
           <legend className="px-1 text-support text-muted">Đã chọn {picks.length}/{run.proposals.length}</legend>
           {run.proposals.map((p, i) => <Checkbox key={i} label={p.title} hint={[p.start != null && `${formatClock(p.start)} đến ${formatClock(p.end!)}`, p.detail].filter(Boolean).join('. ')} checked={picks.includes(i)} onChange={(on) => setPicks(on ? [...picks, i] : picks.filter((x) => x !== i))} />)}
         </fieldset>
       )}
       {open.length > 0 && (
-        <ul className="divide-y rounded-lg border">
+        <ul className="divide-y rounded-lg border bg-panel">
           {open.map((i) => <li key={i.key} className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5"><span className="min-w-0 flex-1 basis-40"><span className="block truncate font-medium">{i.label}</span><span className="block text-xs text-muted [overflow-wrap:anywhere]">{i.error}</span></span><Button size="sm" icon={ClipboardPaste} onClick={() => setAnswering(i)}>Dán câu trả lời</Button></li>)}
         </ul>
       )}

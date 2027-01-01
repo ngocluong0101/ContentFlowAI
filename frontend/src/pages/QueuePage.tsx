@@ -7,7 +7,7 @@ import { PlatformIcon } from '@/components/PlatformIcon'
 import { TaskList } from '@/components/TaskList'
 import { VideoThumb } from '@/components/VideoThumb'
 import { Button, IconButton } from '@/components/ui/button'
-import { EmptyState, ErrorState, Notice, PageHeader, Pager, Panel, Progress, RowsSkeleton, StatusBadge, tones } from '@/components/ui/display'
+import { EmptyState, ErrorState, Notice, PageHeader, Pager, Panel, Progress, RowsSkeleton, StatusBadge, tints } from '@/components/ui/display'
 import { Chip, Segmented } from '@/components/ui/form'
 import { ActionMenu } from '@/components/ui/overlay'
 import { AccountFilter, JobDialog, PlatformFilter } from '@/features/jobs/dialogs'
@@ -79,27 +79,29 @@ export default function QueuePage() {
         <Panel flush><TaskList tasks={tasks} /></Panel>
       ) : (
         <>
-          <div role="group" aria-label="Lọc theo tình trạng" className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-line sm:grid-cols-6 xl:grid-cols-5">
+          <div role="group" aria-label="Lọc theo tình trạng" className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
             {GROUPS.map(({ status: value, label, icon: Icon, tone }) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={status === value}
                 onClick={() => set('status', status === value ? '' : value)}
-                className={cn('flex items-center gap-2 bg-panel px-3 py-3 text-left transition-colors hover:bg-raised focus-visible:ring-inset max-sm:last:col-span-2 sm:col-span-2 sm:[&:nth-child(n+4)]:col-span-3 xl:col-span-1 xl:[&:nth-child(n+4)]:col-span-1', status === value && 'bg-raised text-accent-soft shadow-[inset_0_-2px_rgb(var(--accent))]')}
+                className={cn('workspace-panel flex min-w-0 items-center gap-3 rounded-xl border bg-panel p-3.5 text-left shadow-card transition-colors hover:border-accent-soft/60 hover:bg-raised/60 max-sm:last:col-span-2', status === value && 'border-accent-soft bg-accent/10 ring-1 ring-accent-soft/40 hover:bg-accent/10')}
               >
-                <Icon size={18} className={tones[tone]} />
-                <span className="min-w-0 flex-1 text-support font-medium">{label}</span>
-                <span className="text-section font-semibold tabular-nums">{count(value)}</span>
+                <span aria-hidden className={cn('hidden h-9 w-9 shrink-0 items-center justify-center rounded-lg xl:flex', tints[count(value) ? tone : 'neutral'])}><Icon size={17} /></span>
+                <span className="min-w-0 flex-1">
+                  <span className="block text-2xl font-semibold leading-none tabular-nums">{count(value)}</span>
+                  <span className="mt-1.5 block text-support leading-tight text-muted">{label}</span>
+                </span>
               </button>
             ))}
           </div>
           <Panel flush>
-            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-3">
+            <div className="flex flex-wrap items-center gap-2 border-b px-4 py-2.5">
               <Chip on={status === 'all'} onClick={() => set('status', '')}>Tất cả</Chip>
               <Chip on={status === 'cancelled'} count={counts.cancelled ?? 0} onClick={() => set('status', 'cancelled')}>Đã hủy</Chip>
               {!known && <Chip on onClick={() => set('status', '')}>{status.split(',').map((s) => statusInfo(s).label).join(', ')}</Chip>}
-              <span className="ml-auto flex flex-wrap gap-2"><PlatformFilter value={platform} onChange={(v) => set('platform', v)} /><AccountFilter platform={platform} value={account} onChange={(v) => set('account', v)} /></span>
+              <span className="ml-auto flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap"><PlatformFilter value={platform} onChange={(v) => set('platform', v)} /><AccountFilter platform={platform} value={account} onChange={(v) => set('account', v)} /></span>
             </div>
             {query.error ? (
               <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -125,7 +127,7 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: number) => void }) {
   const actions = useJobActions(onOpen)
   const when = job.published_at ?? job.scheduled_at
   return (
-    <li className="grid items-center gap-x-5 gap-y-3 px-4 py-3.5 transition-colors hover:bg-raised/30 md:grid-cols-[minmax(0,1fr)_11rem_8.5rem] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_8.5rem]">
+    <li className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-5 gap-y-3 px-4 py-3.5 transition-colors hover:bg-raised/30 md:grid-cols-[minmax(0,1fr)_11rem_8.5rem] lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_10rem_8.5rem]">
       <div className="flex min-w-0 items-center gap-3.5">
         <VideoThumb id={job.video_id} fit="cover" className="h-14 w-10" />
         <div className="min-w-0">
@@ -139,11 +141,11 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: number) => void }) {
         {job.status !== 'cancelled' && <Stages job={job} />}
         {job.status === 'uploading' && <Progress value={job.progress} label="Tiến độ tải lên" />}
       </div>
-      <div className="text-support tabular-nums md:col-start-2 lg:col-start-auto">
+      <div className="text-support tabular-nums max-md:text-right md:col-start-2 lg:col-start-auto">
         <p>{at(when)}</p>
         <p className="text-xs text-muted">{when && fromNow(when)}{job.attempts > 0 && `${when ? ', ' : ''}gửi ${job.attempts}${max ? `/${max}` : ''} lần`}</p>
       </div>
-      <div className="flex items-center justify-end gap-1 md:col-start-3 md:row-start-1 lg:col-start-auto lg:row-start-auto">
+      <div className="col-start-2 row-start-1 flex items-center justify-end gap-1 md:col-start-3 md:row-start-1 lg:col-start-auto lg:row-start-auto">
         {RETRYABLE.includes(job.status) && <Button size="sm" icon={RotateCw} loading={actions.pendingId === job.id} onClick={() => actions.retry(job)}>Thử lại</Button>}
         {job.paused && job.status === 'scheduled' && <Button size="sm" icon={Play} loading={actions.pendingId === job.id} onClick={() => actions.hold(job)}>Tiếp tục</Button>}
         {job.status === 'draft' && <Button size="sm" icon={Play} disabled={!job.scheduled_at} loading={actions.pendingId === job.id} onClick={() => actions.activate(job)}>Kích hoạt</Button>}
@@ -163,7 +165,7 @@ function Stages({ job }: { job: Job }) {
     <div>
       <div className="flex max-w-48 gap-1" role="img" aria-label={`Bước ${at + 1} trên ${STEPS.length}: ${STEPS[at]}`}>
         {STEPS.map((step, index) => (
-          <span key={step} className={cn('h-1 flex-1 rounded-full bg-raised', index <= at && (stopped ? (job.status === 'failed' ? 'bg-bad' : 'bg-warn') : at === 3 ? 'bg-good' : 'bg-accent'))} />
+          <span key={step} className={cn('h-1 flex-1 rounded-full bg-raised', index <= at && (stopped ? (job.status === 'failed' ? 'bg-bad' : 'bg-warn') : at === 3 ? 'bg-good' : 'bg-chart'))} />
         ))}
       </div>
       <p className="mt-1 text-xs text-muted" aria-hidden>{stopped ? `Dừng ở bước: ${STEPS[at].toLowerCase()}` : last}</p>

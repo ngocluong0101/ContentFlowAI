@@ -2,9 +2,8 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarClock, CircleCheck, CircleHelp, Hand, KeyRound, Settings2, type LucideIcon } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { PlatformIcon } from '@/components/PlatformIcon'
 import { Button } from '@/components/ui/button'
-import { Avatar, Badge, Notice, Panel, RowsSkeleton, StatusBadge, Table, Td, Th } from '@/components/ui/display'
+import { Badge, Notice, Panel, RowsSkeleton, StatusBadge, Table, Td, Th } from '@/components/ui/display'
 import { ActionLog } from '@/features/channels/useWrite'
 import { useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
@@ -44,12 +43,8 @@ export function Overview({ account }: { account: Account }) {
     <>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
         <Panel>
-          <div className="flex items-center gap-3.5">
-            <Avatar name={account.name} src={account.avatar_url} className="h-14 w-14 text-section" />
-            <div className="min-w-0 flex-1"><h2 className="truncate text-section font-semibold">{account.name}</h2><p className="flex items-center gap-1.5 text-support text-muted"><PlatformIcon platform={account.platform} /> {account.handle || (youtube ? 'Kênh YouTube' : 'Facebook Page')}</p></div>
-            <StatusBadge status={account.status} />
-          </div>
-          <dl className="mt-5 space-y-2.5 text-support">{facts.map(([name, value]) => <div key={name} className="flex justify-between gap-4"><dt className="shrink-0 text-muted">{name}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
+          <h2 className="truncate text-section font-semibold">{account.name}</h2>
+          <dl className="mt-3 divide-y text-support">{facts.map(([name, value]) => <div key={name} className="flex justify-between gap-4 py-2.5"><dt className="shrink-0 text-muted">{name}</dt><dd className="min-w-0 text-right [overflow-wrap:anywhere]">{value}</dd></div>)}</dl>
           {account.page_context && <p className="mt-4 line-clamp-6 whitespace-pre-wrap border-t pt-4 text-support text-muted">{account.page_context}</p>}
           <div className="mt-5 flex flex-wrap gap-2"><Button asChild size="sm"><Link to={`/accounts?edit=${account.id}`}><Settings2 size={14} /> Thiết lập</Link></Button><Button asChild size="sm" variant="ghost"><Link to={`/accounts?connect=${youtube ? 'youtube' : '1'}`}><KeyRound size={14} /> {youtube ? 'Cấp thêm quyền' : 'Đổi token'}</Link></Button></div>
         </Panel>

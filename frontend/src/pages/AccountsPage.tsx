@@ -121,7 +121,8 @@ function AccountCard(props: { account: Account; permissions: Permission[]; testi
   const off = account.status === 'disconnected'
   const youtube = account.platform === 'youtube'
   return (
-    <li className="flex min-w-0 flex-col rounded-xl border bg-panel shadow-card">
+    <li className="workspace-panel relative flex min-w-0 flex-col overflow-hidden rounded-xl border bg-panel shadow-card">
+      <span aria-hidden className={cn('absolute inset-x-0 top-0 h-[3px]', off ? 'bg-line-strong' : youtube ? 'bg-youtube' : 'bg-facebook')} />
       <div className="flex items-start gap-3.5 p-5 pb-4">
         <span className="relative">
           <Avatar name={account.name} src={account.avatar_url} className="h-12 w-12 text-section" />

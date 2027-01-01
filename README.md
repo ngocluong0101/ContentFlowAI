@@ -46,7 +46,7 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 | Affiliate Manager, nhập và hoàn tác báo cáo, link theo dõi, trang Doanh thu | Đã kiểm chứng với tệp mẫu tự tạo, chưa thử báo cáo thật từ Shopee |
 | Sao lưu đầy đủ, khôi phục, kiểm tra môi trường | Đã kiểm chứng trên Linux với dữ liệu thử |
 | Nhận dạng giọng nói bằng Faster Whisper | Đã viết, chưa chạy với mô hình thật |
-| Script Windows | Đã viết, chưa chạy trên Windows; test trên CI Windows xanh tới hết P1 của bản 3.0, sau đó còn một job test trình duyệt đỏ |
+| Script Windows | Đã viết, chưa chạy trên Windows; test trên CI Windows xanh ở commit `68a17cd`, giao diện mới chưa chạy trên CI |
 | Kết nối và đăng YouTube, lịch trên YouTube, số liệu từng video | Đã kiểm chứng với Google giả lập, chưa chạy với kênh thật |
 | Một video cho nhiều Page và kênh, nội dung riêng từng nơi | Đã kiểm chứng với Meta và Google giả lập |
 | Nghiên cứu, kho ý tưởng, kế hoạch nội dung, 13 tác vụ AI | Đã kiểm chứng với AI bên ngoài; chưa chạy các tác vụ bằng Ollama thật |
@@ -78,6 +78,7 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 - [Affiliate Manager](docs/AFFILIATE.md)
 - [Sao lưu và khôi phục](docs/BACKUP_RESTORE.md)
 - [Khả năng của từng nền tảng](docs/PLATFORMS.md)
+- [Giao diện mới: ảnh trước và sau, kết quả kiểm tra](docs/FRONTEND_REDESIGN.md)
 - Kế hoạch nâng cấp [3.0](docs/UPGRADE_3_0.md), [2.1](docs/UPGRADE_2_1.md), [2.0](docs/UPGRADE_PLAN.md) và [nhật ký thay đổi](CHANGELOG.md)
 - [Kiến trúc](docs/ARCHITECTURE.md) và [API](docs/API.md)
 - [Kế hoạch, checklist đã làm và chưa làm](IMPLEMENTATION_PLAN.md)
