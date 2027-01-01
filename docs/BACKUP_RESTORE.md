@@ -46,6 +46,10 @@ Số liệu YouTube bị xóa khỏi bản dữ liệu cũ này, giống như tr
 
 Khi chắc chắn không cần nữa, tự xóa thư mục `before-restore-...`.
 
+## Quay lại trước khi có quy trình tự động
+
+Dừng các quy trình đang chạy. Dùng mã của commit `7a1726f` và khôi phục bản `.db` tạo trước khi nâng cấp, hoặc chạy `.venv/bin/alembic downgrade 0006` trong `backend` trước khi đổi mã. Bạn mất nhật ký quy trình và các thử nghiệm. Clip, ý tưởng, video, nội dung và lịch đăng được giữ nguyên. Nếu đã bật tự chạy khi đăng nhập, hãy tắt trước.
+
 ## Quay lại trước khi có trung tâm nền tảng và kế hoạch
 
 Dùng mã của commit `25edac4` và khôi phục bản `.db` tạo trước khi nâng cấp, hoặc chạy `.venv/bin/alembic downgrade 0005` trong `backend` trước khi đổi mã. Bạn mất ngách, tài liệu tham khảo, ý tưởng, danh sách bài đọc từ nền tảng và các trường mới của sản phẩm. Video, nội dung và lịch đăng được giữ nguyên.

@@ -32,7 +32,7 @@ Ký hiệu: ✅ đã kiểm chứng · 🟡 đã viết, chưa kiểm chứng b�
 - ✅ Nhập nhiều tệp, thư mục, kéo thả; phát hiện trùng; ảnh bìa; tìm, lọc, sắp xếp, thẻ, thư mục; thao tác hàng loạt
 - ✅ Cắt đoạn, cắt hình, nền mờ, nền ảnh, logo, âm lượng, preset; hủy và chạy lại
 - ✅ Phụ đề: soạn, SRT, VTT, gắn cứng · 🟡 Faster Whisper
-- ✅ Nhiều clip từ một video, gợi ý đoạn, Brand Kit, dựng hàng loạt. Việc còn lại của bản 3.0: [docs/UPGRADE_3_0.md](docs/UPGRADE_3_0.md)
+- ✅ Nhiều clip từ một video, gợi ý đoạn, Brand Kit, dựng hàng loạt. ✅ Quy trình tự động, việc hôm nay, báo cáo, thử nghiệm, kiểm tra trước khi đăng, theo dõi hệ thống. Việc còn lại của bản 3.0: [docs/UPGRADE_3_0.md](docs/UPGRADE_3_0.md)
 
 ### 3. Nội dung và AI
 - ✅ Studio ba vùng, duyệt theo phiên bản, nội dung riêng từng Page, gói đăng tay

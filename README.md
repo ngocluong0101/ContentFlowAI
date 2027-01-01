@@ -46,11 +46,13 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 | Affiliate Manager, nhập và hoàn tác báo cáo, link theo dõi, trang Doanh thu | Đã kiểm chứng với tệp mẫu tự tạo, chưa thử báo cáo thật từ Shopee |
 | Sao lưu đầy đủ, khôi phục, kiểm tra môi trường | Đã kiểm chứng trên Linux với dữ liệu thử |
 | Nhận dạng giọng nói bằng Faster Whisper | Đã viết, chưa chạy với mô hình thật |
-| Script Windows | Đã viết, chưa chạy trên Windows; test trên CI Windows đã xanh tới hết P1 của bản 3.0 |
+| Script Windows | Đã viết, chưa chạy trên Windows; test trên CI Windows xanh tới hết P1 của bản 3.0, sau đó còn một job test trình duyệt đỏ |
 | Kết nối và đăng YouTube, lịch trên YouTube, số liệu từng video | Đã kiểm chứng với Google giả lập, chưa chạy với kênh thật |
 | Một video cho nhiều Page và kênh, nội dung riêng từng nơi | Đã kiểm chứng với Meta và Google giả lập |
 | Nghiên cứu, kho ý tưởng, kế hoạch nội dung, 13 tác vụ AI | Đã kiểm chứng với AI bên ngoài; chưa chạy các tác vụ bằng Ollama thật |
 | Quản lý Page và kênh: bài đăng, bình luận, playlist, phụ đề, thumbnail, Insights, YouTube Analytics | Đã kiểm chứng với Meta và Google giả lập, chưa chạy với tài khoản thật |
+| Quy trình tự động, việc cần làm hôm nay, báo cáo, thử nghiệm, kiểm tra trước khi đăng | Đã kiểm chứng với nền tảng giả lập và câu trả lời dán tay; chưa chạy với Ollama thật |
+| Tắt từ giao diện, tự chạy khi đăng nhập | Tắt: đã kiểm chứng trên Linux. Tự chạy: mới kiểm tra tệp được tạo. Chưa thử trên Windows |
 | Đăng Instagram Reels, TikTok | **Chưa hỗ trợ.** Xuất gói để đăng tay rồi ghi nhận lại |
 | Đăng nhập Facebook bằng OAuth | **Chưa hỗ trợ.** Dán token theo hướng dẫn |
 | Gắn thẻ sản phẩm, nhãn Hợp tác trả phí | Tài liệu Reels API không có tham số; ứng dụng nhắc bạn làm tay |

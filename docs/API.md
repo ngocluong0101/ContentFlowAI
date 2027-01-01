@@ -32,6 +32,9 @@ Tài liệu tương tác, luôn khớp với mã: <http://127.0.0.1:8790/api/doc
 | Link theo dõi | `GET/POST /affiliate/links`, `PUT/DELETE /affiliate/links/{id}` |
 | Doanh thu | `GET /affiliate/revenue`, `/affiliate/revenue/rows`, `/affiliate/revenue/rows/{row_key}`, `/affiliate/revenue/export`, `POST /affiliate/revenue/attributions` |
 | Số liệu | `GET /analytics?platform=facebook\|youtube` (Facebook có `trend` theo ngày và `at_age` theo mốc 24 giờ, 72 giờ, 7 ngày), `POST /analytics/sync?before_id=` (mỗi lượt 50 bài, lặp tới khi `next_id` rỗng), `/affiliate/analytics?sub_id=` |
+| Quy trình | `GET /automation/templates`, `GET/POST /automation/runs`, `GET/DELETE /automation/runs/{id}`, `GET /automation/runs/{id}/prompt?item=`, `POST /automation/runs/{id}/{continue\|skip\|retry\|cancel\|answer\|ask_again}` (gửi kèm `step` đang xem; bước đã đổi thì trả về `run_changed`) |
+| Vận hành | `GET /workbench`, `/operations/report?until=&days=`, `/operations/report.csv`, `/experiments`, `GET /content/{id}/quality` |
+| Máy này | `GET /system/doctor`, `/system/storage`, `POST /system/network`, `GET/PUT /system/autostart`, `POST /system/stop` |
 | Hệ thống | `GET /health`, `/dashboard`, `/settings`, `/logs`, `/backups`, `POST /backups/full`, `POST /backups/{name}/verify` |
 
 Mọi thao tác ghi lên Page hoặc kênh bắt buộc có `"confirm": true`. Nếu lần trước chưa rõ kết quả, API trả về `outcome_unknown` cho tới khi gửi kèm `"checked": true`.

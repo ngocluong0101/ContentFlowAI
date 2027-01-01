@@ -126,6 +126,16 @@ Gợi ý đoạn dùng số đo của FFmpeg và phụ đề đã lưu. AI chỉ
 
 `Idea` chỉ lưu giai đoạn làm tay. Khi đã gắn video, `services/research.py` suy ra giai đoạn từ nội dung, lịch và lịch sử đăng. `ai_engine/tasks.py` khai báo từng tác vụ AI cùng cấu trúc câu trả lời; một trường sai không làm mất các trường khác.
 
+## Quy trình tự động và vận hành
+
+`services/automation.py` giữ bốn mẫu. Mỗi `AutomationRun` lưu các bước dạng JSON; worker gọi `advance` mỗi 2 giây. Một bước trả về kết quả, báo đang bận, hoặc báo chờ người dùng. Bước nào cũng chạy lại được: nó tìm tác vụ và clip đã có trước khi tạo mới. Cột `revision` chặn hai nơi cùng ghi, nên worker và một lần bấm nút không thể quyết định cùng một bước.
+
+Mã quy trình không gọi phần duyệt hay đăng. Nó chỉ đọc trạng thái mà người dùng đã đặt ở Studio và lịch.
+
+`services/quality.py` gom các kiểm tra đang dùng khi duyệt và đăng thành một danh sách. `services/operations.py` đếm việc cần làm, lập báo cáo và so sánh thử nghiệm từ dữ liệu trên máy.
+
+Yêu cầu tắt là một tệp nhỏ trong thư mục dữ liệu, vì API và worker là hai tiến trình. Tiến trình bỏ qua yêu cầu cũ hơn lúc nó khởi động.
+
 ## Kiểm thử
 
 Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta và Google giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn. `frontend/e2e` chạy API và worker thật trong Chrome với Meta giả, Google giả và dữ liệu tạm (`backend/tests/e2e_server.py`).

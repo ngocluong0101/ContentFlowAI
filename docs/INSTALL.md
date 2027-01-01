@@ -101,11 +101,9 @@ Lệnh chỉ đọc, cho biết Python, FFmpeg, ổ đĩa, cơ sở dữ liệu,
 Lịch đăng do worker trên máy bạn thực hiện. Khi máy ngủ hoặc tắt, không bài nào được đăng. Bài trễ quá mức cho phép chuyển sang **Lỡ lịch** và chờ bạn quyết định, không đăng bù hàng loạt.
 
 - Trên Windows: Settings > System > Power, đặt Sleep là Never khi cắm sạc trong thời gian có lịch.
-- Muốn tự chạy khi đăng nhập Windows (tùy chọn, **chưa chạy thử trên Windows**): nhấn `Win+R`, gõ `shell:startup`, tạo shortcut với đích dưới đây, thay đường dẫn bằng thư mục của bạn. Xóa shortcut để tắt.
-
-```text
-powershell -ExecutionPolicy Bypass -WindowStyle Minimized -File "C:\duong-dan\ContentFlowAI\scripts\start.ps1"
-```
+- Muốn tự chạy khi đăng nhập: bật ở trang **Theo dõi hệ thống**, hoặc chạy `.venv/bin/python -m app.cli autostart on` trong `backend` (Windows: `.venv\Scripts\python`; `off` để tắt, `status` để xem). Không cần quyền quản trị. Tệp được tạo nằm trong thư mục Startup của Windows hoặc `~/.config/autostart` trên Linux. macOS chưa hỗ trợ. **Chưa chạy thử trên máy Windows thật.**
+- Tắt ứng dụng đang chạy nền: nút **Tắt ứng dụng** ở trang đó, hoặc `scripts/stop.sh`, `scripts\stop.ps1`.
+- Đổi chỗ thư mục dự án thì tắt rồi bật lại tự chạy, vì tệp ghi đường dẫn cũ.
 
 ## Sao lưu và chuyển máy
 

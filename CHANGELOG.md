@@ -15,13 +15,19 @@
 - **Nghiên cứu nội dung** và **Ý tưởng và kế hoạch**: ngách, tài liệu tham khảo, bảng cột, xếp kế hoạch 7, 14, 30 ngày, hiện trên lịch.
 - 13 **Tác vụ** AI cho cả AI bên ngoài và Ollama; hội thoại được lưu, mở lại, xuất và xóa.
 - Sản phẩm có ngày xem giá, nguồn hoa hồng, thông tin đã kiểm chứng. Chiến dịch gồm Page, kênh, bài đăng, hoa hồng và việc đặt link từng nơi.
+- **Quy trình tự động**: bốn mẫu nối các bước có sẵn, luôn dừng để bạn chọn và duyệt. Không tự đăng.
+- **Việc cần làm hôm nay** ở Tổng quan; **Báo cáo và thử nghiệm**; **Theo dõi hệ thống**.
+- **Kiểm tra trước khi đăng** trong thẻ Xuất bản, có cảnh báo video gần giống trong thư viện.
+- Tắt ứng dụng từ giao diện hoặc `scripts/stop`; tự chạy khi đăng nhập (mặc định tắt).
 
 ### Sửa lỗi
 - Chiến dịch tạo trên giao diện không gắn được vào link theo dõi.
 
 ### Thay đổi khác
 - Rời Studio khi phụ đề hoặc clip chưa lưu giờ cũng được hỏi lại.
-- Migration `0005`, `0006`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
+- Duyệt nội dung còn cảnh báo phải xem danh sách cảnh báo trước. Còn lỗi thì không đăng được.
+- CI ghi tên test trình duyệt bị hỏng ra trang kết quả.
+- Migration `0005`, `0006`, `0007`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
 
 ## 2.1
 

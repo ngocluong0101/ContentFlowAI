@@ -23,6 +23,9 @@ ContentFlow AI giúp bạn đưa một video từ tệp thô thành bài Faceboo
 14. [Câu hỏi thường gặp](#14-câu-hỏi-thường-gặp)
 15. [Nghiên cứu, ý tưởng và kế hoạch](#15-nghiên-cứu-ý-tưởng-và-kế-hoạch)
 16. [Quản lý Page và kênh](#16-quản-lý-page-và-kênh)
+17. [Quy trình tự động](#17-quy-trình-tự-động)
+18. [Báo cáo và thử nghiệm](#18-báo-cáo-và-thử-nghiệm)
+19. [Theo dõi hệ thống](#19-theo-dõi-hệ-thống)
 
 ## 1. Mở và tắt ứng dụng
 
@@ -33,9 +36,9 @@ scripts/start.sh                                             # Linux, macOS
 powershell -ExecutionPolicy Bypass -File scripts\start.ps1   # Windows (chưa chạy thử trên máy Windows thật)
 ```
 
-Mở <http://127.0.0.1:8790>. Để tắt, nhấn `Ctrl+C` trong terminal đó.
+Mở <http://127.0.0.1:8790>. Để tắt, nhấn `Ctrl+C` trong terminal đó, bấm **Tắt ứng dụng** ở trang Theo dõi hệ thống, hoặc chạy `scripts/stop.sh` (Windows: `scripts\stop.ps1`). Bài đang tải lên được gửi nốt.
 
-Bạn có thể đóng trình duyệt mà lịch đăng vẫn chạy. Nhưng nếu tắt terminal, tắt máy hoặc để máy ngủ, bài sẽ **không** được đăng.
+Bạn có thể đóng trình duyệt mà lịch đăng vẫn chạy. Nhưng nếu tắt ứng dụng, tắt máy hoặc để máy ngủ, bài lên lịch trên máy sẽ **không** được đăng. Bài ghi **Đã hẹn trên YouTube** vẫn lên đúng giờ.
 
 ## 2. Bài đầu tiên của bạn
 
@@ -54,11 +57,12 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 
 | Nhóm | Trang | Dùng để |
 | --- | --- | --- |
-| Workspace | Tổng quan | Xem nhanh số lượng, bài sắp đăng, tình trạng hệ thống |
+| Workspace | Tổng quan | Việc cần làm hôm nay, số lượng, bài sắp đăng, tình trạng hệ thống |
 | | Thư viện video | Nhập, tìm, sắp xếp video |
 | | Studio nội dung | Xử lý video, soạn, duyệt và đăng |
 | | Nghiên cứu nội dung | Ngách và tài liệu tham khảo |
 | | Ý tưởng và kế hoạch | Kho ý tưởng, kịch bản, ngày dự kiến |
+| | Quy trình tự động | Chạy nhiều bước liền nhau, dừng ở chỗ cần bạn |
 | | AI Assistant | Trò chuyện với AI trên máy, hoặc làm việc với AI bên ngoài |
 | | Prompt Library | Quản lý mẫu prompt |
 | | Affiliate Manager | Sản phẩm, chiến dịch, link theo dõi, báo cáo |
@@ -68,9 +72,11 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 | | Tài khoản kết nối | Facebook Page, kênh YouTube, quyền và hạn mức |
 | | Lịch sử đăng bài | Bài nền tảng đã xác nhận và bài bạn tự ghi nhận |
 | | Phân tích hiệu suất | Lượt xem, tương tác |
+| | Báo cáo và thử nghiệm | Tổng kết theo kỳ, so sánh nhóm bài |
 | Facebook | Page, Bài đăng, Bình luận, Insights | Quản lý từng Page |
 | YouTube | Kênh, Video, SEO, Thumbnail, Playlist, Phụ đề, Bình luận, Analytics | Quản lý từng kênh |
-| System | Nhật ký hệ thống | Các sự kiện và lỗi |
+| System | Theo dõi hệ thống | Kiểm tra máy, dung lượng, tự chạy, tắt ứng dụng |
+| | Nhật ký hệ thống | Các sự kiện và lỗi |
 | | Cài đặt | Giờ giấc, an toàn, AI, sao lưu |
 
 Thanh trên cùng cho biết Worker, Facebook và hệ thống có hoạt động không. Ở đây còn có chuông thông báo, nút tạm dừng toàn bộ, đổi nền sáng/tối và nút **Tạo mới**. Số nhỏ cạnh tên trang là số việc đang chờ bạn.
@@ -210,6 +216,14 @@ Bạn cần một OAuth client miễn phí của Google; các bước ở [YOUTU
 ### Duyệt
 
 Trong thẻ **Xuất bản**, lưu thay đổi, xem trước rồi bấm **Duyệt nội dung**. Bài được đăng đúng theo bản đã duyệt. Nếu sau đó bạn sửa nội dung, sản phẩm hoặc link, bạn phải duyệt lại.
+
+Phần **Kiểm tra trước khi đăng** chia làm ba mức:
+
+- **Lỗi:** nút đăng bị khóa cho tới khi sửa xong, ví dụ token hết hạn hoặc mất tệp video.
+- **Cần xem:** khi bấm duyệt, ứng dụng hiện lại danh sách và chờ bạn xác nhận đã xem.
+- **Thông tin:** để tham khảo.
+
+Bấm **Sửa** hoặc **Mở** để tới đúng chỗ. Kiểm tra này không xác nhận được quyền sử dụng video thay bạn.
 
 Mỗi nơi đăng là một khung riêng. Với Page, mở **Nội dung riêng cho Page này** để viết lời khác. Nếu video có nhiều phiên bản, mỗi nơi chọn được một phiên bản.
 
@@ -358,3 +372,40 @@ Mở nhóm **Facebook** hoặc **YouTube** ở thanh bên, chọn Page hoặc k�
 Nếu ứng dụng báo **Lần gửi trước chưa rõ kết quả**, hãy mở nền tảng xem thao tác đã có chưa rồi mới gửi lại, nếu không sẽ bị trùng.
 
 Thiếu quyền thì bấm **Cấp thêm quyền** (YouTube), hoặc tạo token mới có đủ quyền theo [FACEBOOK_SETUP.md](FACEBOOK_SETUP.md).
+
+## 17. Quy trình tự động
+
+Chọn một mẫu, chọn video hoặc sản phẩm, tắt những bước bạn không cần, rồi bấm **Bắt đầu**.
+
+| Mẫu | Ứng dụng làm | Bạn làm |
+| --- | --- | --- |
+| Video dài thành nhiều clip | Lấy lời thoại, tìm đoạn, dựng, viết nội dung nháp | Chọn đoạn, duyệt, lên lịch |
+| Sản phẩm thành ý tưởng video | Nghĩ ý tưởng, viết kịch bản nháp, viết nội dung | Chọn ý tưởng, quay và gắn video, duyệt |
+| Một video cho Facebook và YouTube | Dựng bản đúng khổ, viết nội dung riêng từng nơi | Duyệt, lên lịch |
+| Tổng kết tuần | Cập nhật số liệu, lập báo cáo và danh sách việc | Nhập báo cáo Affiliate |
+
+- Bước có hình bàn tay chờ bạn và không tắt được. Bạn đóng trang cũng không sao, quy trình vẫn nhớ chỗ đang dừng.
+- Không có Ollama: ở bước viết, bấm **Dán câu trả lời**, sao chép prompt sang AI khác rồi dán kết quả về.
+- AI chỉ điền ô còn trống. Hãy đọc lại trước khi duyệt, nhất là giá và thông số sản phẩm.
+- Bước lỗi có nút **Thử lại**. **Dừng** sẽ hủy tác vụ đang chạy; clip, ý tưởng và video đã tạo vẫn còn.
+
+## 18. Báo cáo và thử nghiệm
+
+**Báo cáo vận hành** đếm bài đã đăng, bài có vấn đề, việc dựng video, ý tưởng và hoa hồng trong 1 đến 90 ngày. Bấm **Xuất CSV** để mở bằng Excel.
+
+**Thử nghiệm nội dung** so sánh các nhóm bài ở cùng độ tuổi (24 giờ, 72 giờ hoặc 7 ngày sau khi đăng):
+
+1. Ghi giả thuyết, chọn điều khác nhau và chỉ số.
+2. Gắn bài đã đăng vào từng nhóm. Một thử nghiệm chỉ gồm bài của một nền tảng.
+3. Đặt ngày xem kết quả. Tới ngày, việc này hiện ở Tổng quan.
+4. Ghi kết luận của bạn rồi chuyển sang **Đã kết thúc**.
+
+Ứng dụng không chọn nhóm thắng. Với ít bài, khác biệt thường chỉ là ngẫu nhiên. Nên dùng các video khác nhau, đừng đăng nhiều bản gần giống một video.
+
+## 19. Theo dõi hệ thống
+
+- **Kiểm tra cài đặt:** FFmpeg, cơ sở dữ liệu, kho token, Whisper, Ollama.
+- **Thử kết nối:** xem máy có tới được Facebook và YouTube không. Không gửi dữ liệu nào.
+- **Dung lượng:** mỗi loại tệp chiếm bao nhiêu. **Dọn tệp tạm** không xóa video hay bản sao lưu.
+- **Tự chạy khi đăng nhập vào máy:** mặc định tắt. Trang này hiện đường dẫn tệp được tạo; tắt đi thì tệp được xóa.
+- **Sau khi máy ngủ hoặc mất mạng:** mở Tổng quan. Bài lỡ giờ và bài cần kiểm tra nằm trên đầu, bạn chọn giờ mới cho từng bài.
