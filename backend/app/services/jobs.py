@@ -4,6 +4,7 @@
 """
 
 import hashlib
+from collections.abc import Callable
 from datetime import datetime, timedelta
 from typing import Any
 from uuid import uuid4
@@ -12,7 +13,7 @@ from sqlalchemy import func, select, update
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.errors import Conflict, Invalid, NotFound
+from app.core.errors import AppError, Conflict, Invalid, NotFound
 from app.core.time import utcnow
 from app.integrations.registry import get_publisher
 from app.models import (
@@ -26,8 +27,16 @@ from app.models import (
 )
 from app.services import workflow
 from app.services.accounts import get_account, missing_permissions
-from app.services.content import compose_comment, current_snapshot, get_content, media_facts
+from app.services.content import (
+    build_payload,
+    compose_comment,
+    compose_post,
+    current_snapshot,
+    get_content,
+    media_facts,
+)
 from app.services.settings import UserSettings, load_settings
+from app.services.videos import file_unchanged
 
 MAX_AHEAD = timedelta(days=365)
 # Publishing was requested, so the post may exist even though it is not confirmed.
@@ -84,11 +93,17 @@ def _require_snapshot(session: Session, content: ContentProject, account: Social
     return snapshot
 
 
-def _check_account(account: SocialAccount) -> None:
+def _check_account(account: SocialAccount, when: datetime | None = None) -> None:
     if account.status == "disconnected" or not account.secret_key:
         raise Conflict(f"Page “{account.name}” chưa kết nối.", code="account_disconnected")
     if missing := missing_permissions(account):
         raise Conflict(f"Token của Page thiếu quyền: {', '.join(missing)}.", code="missing_permissions")
+    if account.token_expires_at and when and account.token_expires_at <= when:
+        raise Conflict(
+            f"Token của “{account.name}” hết hạn trước giờ đăng.",
+            code="token_expires_first",
+            hint="Kết nối lại Page bằng token dài hạn, hoặc chọn giờ sớm hơn.",
+        )
 
 
 def _check_media(session: Session, snapshot: ApprovalSnapshot, account: SocialAccount, version: str) -> None:
@@ -108,7 +123,8 @@ def _check_media(session: Session, snapshot: ApprovalSnapshot, account: SocialAc
 
 def _check_comment(snapshot: ApprovalSnapshot, account: SocialAccount, version: str) -> None:
     permission = get_publisher(account.platform, version).comment_permission
-    if compose_comment(snapshot.payload) and account.permissions is not None and permission not in account.permissions:
+    denied = account.permissions is not None and permission not in account.permissions
+    if denied and compose_comment(snapshot.payload, account.id):
         raise Conflict(
             f"Token của “{account.name}” thiếu quyền {permission} để đăng bình luận.",
             code="missing_permissions",
@@ -197,7 +213,7 @@ def _arm(
     """Run every guard, then put the job in the queue bound to the approved snapshot."""
     settings = load_settings(session)
     _check_time(when)
-    _check_account(account)
+    _check_account(account, when)
     snapshot = _require_snapshot(session, content, account)
     _check_media(session, snapshot, account, settings.graph_api_version)
     _check_comment(snapshot, account, settings.graph_api_version)
@@ -351,6 +367,24 @@ def cancel(session: Session, job_id: int) -> PublishingJob:
     return job
 
 
+def set_paused(session: Session, job_id: int, paused: bool) -> PublishingJob:
+    """Hold one scheduled post. Resuming re-checks it and never sends a post whose time has passed."""
+    job = _lock_job(session, job_id)
+    if job.status != workflow.SCHEDULED:
+        raise Conflict("Chỉ tạm dừng được bài đã lên lịch và chưa gửi.", code="invalid_transition")
+    if not paused and job.paused:
+        if (job.next_attempt_at or utcnow()) <= utcnow():
+            raise Conflict(
+                "Đã qua giờ đăng trong lúc tạm dừng.", code="time_in_past", hint="Đổi giờ đăng trước, rồi bấm Tiếp tục."
+            )
+        account = get_account(session, job.account_id)
+        _check_account(account, job.next_attempt_at)
+        _require_snapshot(session, get_content(session, job.content_id), account)
+    job.paused = paused
+    session.commit()
+    return job
+
+
 def retry_comment(session: Session, job_id: int, checked: bool) -> PublishingJob:
     """Queue the approved comment again. After an unknown outcome the user must look at the post first."""
     job = _lock_job(session, job_id)
@@ -397,6 +431,63 @@ def duplicate(session: Session, job_id: int, scheduled_at: datetime | None) -> P
         mode="draft",
         scheduled_at=scheduled_at or job.scheduled_at,
     )
+
+
+def preflight(
+    session: Session, content_id: int, account_id: int, when: datetime | None, allow_repost: bool = False
+) -> dict[str, Any]:
+    """Dry run: every guard of a real post plus the exact text, without queueing or contacting Facebook."""
+    content, account = get_content(session, content_id), get_account(session, account_id)
+    settings, when = load_settings(session), when or utcnow()
+    snapshot = current_snapshot(session, content)
+    version = session.get_one(VideoVersion, snapshot.version_id if snapshot else content.version_id)
+
+    def media_rules() -> None:
+        issues = get_publisher(account.platform, settings.graph_api_version).validate(media_facts(version))
+        if errors := [i.message for i in issues if i.level == "error"]:
+            raise Invalid(" ".join(errors), hint="Tạo phiên bản bằng preset Facebook Reels.")
+
+    def file() -> None:
+        if not file_unchanged(version) or (snapshot and version.sha256 != snapshot.file_sha256):
+            raise Conflict("Tệp video đã bị thay đổi hoặc bị mất.")
+
+    def comment() -> None:
+        if snapshot:
+            _check_comment(snapshot, account, settings.graph_api_version)
+
+    def duplicate() -> None:
+        if snapshot:
+            _reserve_key(session, account, snapshot, settings, allow_repost)
+
+    steps: list[tuple[str, str, Callable[[], object]]] = [
+        ("account", "Page, quyền và hạn token", lambda: _check_account(account, when)),
+        ("approval", "Nội dung đã duyệt cho Page này", lambda: _require_snapshot(session, content, account)),
+        ("media", "Video đạt yêu cầu của nền tảng", media_rules),
+        ("file", "Tệp video còn nguyên", file),
+        ("comment", "Quyền đăng bình luận Affiliate", comment),
+        ("duplicate", "Không trùng bài đã có", duplicate),
+        ("time", "Thời điểm đăng hợp lệ", lambda: _check_time(when)),
+        ("pace", "Khoảng cách và giới hạn số bài", lambda: _check_pace(session, account, when, settings, None)),
+    ]
+    checks = []
+    for key, label, run in steps:
+        try:
+            run()
+            checks.append({"id": key, "label": label, "ok": True, "message": "", "hint": ""})
+        except AppError as exc:
+            checks.append({"id": key, "label": label, "ok": False, "message": exc.message, "hint": exc.hint})
+    payload = snapshot.payload if snapshot else build_payload(session, content)
+    post = compose_post(payload, account.id)
+    return {
+        "ok": all(c["ok"] for c in checks),
+        "checks": checks,
+        "page_name": account.name,
+        "page_id": account.external_id,
+        "title": post.title,
+        "text": post.text,
+        "comment": compose_comment(payload, account.id),
+        "version": {"id": version.id, "label": version.label, "duration": version.duration},
+    }
 
 
 def published_last_day(session: Session, account_id: int) -> int:

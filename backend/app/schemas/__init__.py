@@ -444,6 +444,13 @@ class BulkJobsIn(Input):
     confirm: Literal[True]
 
 
+class PreflightIn(Input):
+    content_id: int
+    account_id: int
+    scheduled_at: UtcInput | None = None
+    allow_repost: bool = False
+
+
 class PublishNowIn(Input):
     content_id: int
     account_ids: list[int] = Field(min_length=1, max_length=50)
@@ -475,6 +482,7 @@ class JobOut(Out):
     attempts: int
     progress: float
     cancel_requested: bool
+    paused: bool
     error_code: str
     error: str
     published_at: datetime | None
@@ -578,12 +586,20 @@ class ProductImportIn(Input):
     update_existing: bool = False
 
 
+Currency = Literal["VND", "USD", "EUR", "GBP", "SGD", "MYR", "THB", "PHP", "IDR", "JPY"]
+RecordStatus = Literal["pending", "completed", "paid", "cancelled", "unknown"]
+
+
 class ReportImportIn(Input):
     upload_id: str
     filename: str = Field(max_length=300)
     kind: Literal["orders", "clicks"]
     network: Network = "shopee"
     mapping: dict[str, str]
+    currency: Currency = "VND"
+    status_map: dict[Annotated[str, StringConstraints(max_length=100)], RecordStatus] = Field(
+        default_factory=dict, max_length=50
+    )
 
 
 class ReportOut(Out):
@@ -593,7 +609,12 @@ class ReportOut(Out):
     filename: str
     row_count: int
     skipped: int
+    rejected: list[dict[str, Any]]
+    currency: str
+    reverted_at: datetime | None
     created_at: datetime
+    # Rows of this batch that still count, i.e. no newer file replaced them. Filled by the API layer.
+    current_rows: int = 0
 
 
 class LogOut(Out):
@@ -608,3 +629,48 @@ class LogOut(Out):
 class WhisperDownloadIn(Input):
     model: Literal["tiny", "base", "small", "medium", "large-v3"]
     confirm: Literal[True]
+
+
+# Tracking links and revenue
+
+
+class TrackingLinkIn(Input):
+    network: Network = "shopee"
+    label: Annotated[str, StringConstraints(strip_whitespace=True, max_length=200)] = ""
+    url: str = Field(min_length=1, max_length=4000)
+    sub_id: str = Field(default="", max_length=300)
+    product_id: int | None = None
+    video_id: int | None = None
+    account_id: int | None = None
+    campaign_id: str = Field(default="", max_length=20)
+    status: Literal["active", "archived"] = "active"
+    starts_at: UtcInput | None = None
+    ends_at: UtcInput | None = None
+
+
+class TrackingLinkOut(Out):
+    id: int
+    network: str
+    label: str
+    url: str
+    sub_id: str
+    product_id: int | None
+    video_id: int | None
+    account_id: int | None
+    campaign_id: str
+    status: str
+    starts_at: datetime | None
+    ends_at: datetime | None
+    created_at: datetime
+    # Filled by the API layer.
+    product_name: str = ""
+    video_name: str = ""
+    page_name: str = ""
+    published: int = 0
+    warnings: list[str] = []
+
+
+class AttributionIn(Input):
+    row_key: Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+    link_id: int | None
+    note: str = Field(default="", max_length=1000)

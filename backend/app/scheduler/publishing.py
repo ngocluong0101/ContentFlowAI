@@ -35,8 +35,10 @@ from app.integrations.base import (
 )
 from app.integrations.registry import get_publisher
 from app.models import (
+    AffiliateProduct,
     ApprovalSnapshot,
     ContentProject,
+    PublicationLink,
     PublishHistory,
     PublishingAttempt,
     PublishingJob,
@@ -45,7 +47,7 @@ from app.models import (
 )
 from app.services import workflow
 from app.services.accounts import token_for
-from app.services.content import compose_comment, compose_post, media_facts, snapshot_intact
+from app.services.content import compose_comment, compose_post, links_for, media_facts, snapshot_intact
 from app.services.jobs import published_last_day, reset_remote
 from app.services.settings import UserSettings, load_settings
 from app.services.storage import storage_path
@@ -147,7 +149,8 @@ class PublishRunner:
             with session_scope() as session:
                 job = session.get_one(PublishingJob, job_id)
                 attempts = job.comment_attempts
-                text = compose_comment(session.get_one(ApprovalSnapshot, job.snapshot_id).payload)
+                snapshot = session.get_one(ApprovalSnapshot, job.snapshot_id)
+                text = compose_comment(snapshot.payload, job.account_id)
             assert context.remote_video_id
             comment_id = context.adapter.comment(context.token, context.remote_video_id, text)
             status = "posted"
@@ -378,28 +381,42 @@ class PublishRunner:
                 workflow.transition(job, workflow.PUBLISHED)
             job.published_at, job.permalink, job.progress = now, link, 1
             job.error_code, job.error, job.next_attempt_at = "", "", None
-            if compose_comment(snapshot.payload):
+            if compose_comment(snapshot.payload, account.id):
                 job.comment_status, job.comment_next_at = "pending", now + timedelta(seconds=10)
             if snapshot.payload.get("needs_product_tag") or snapshot.payload.get("needs_paid_partnership"):
                 job.manual_status = "todo"
-            session.add(
-                PublishHistory(
-                    job_id=job.id,
-                    account_id=account.id,
-                    video_id=version.video_id,
-                    platform=job.platform,
-                    page_name=account.name,
-                    title=context.post.title,
-                    topic=snapshot.payload.get("topic", ""),
-                    text=context.post.text,
-                    duration=version.duration,
-                    remote_video_id=context.remote_video_id,
-                    post_id=self._post_id(context, job.id),
-                    permalink=link,
-                    published_at=now,
-                    response=redact(status.raw),
-                )
+            history = PublishHistory(
+                job_id=job.id,
+                account_id=account.id,
+                video_id=version.video_id,
+                platform=job.platform,
+                page_name=account.name,
+                title=context.post.title,
+                topic=snapshot.payload.get("topic", ""),
+                text=context.post.text,
+                duration=version.duration,
+                remote_video_id=context.remote_video_id,
+                post_id=self._post_id(context, job.id),
+                permalink=link,
+                published_at=now,
+                response=redact(status.raw),
             )
+            session.add(history)
+            session.flush()
+            placement = snapshot.payload.get("affiliate_placement", "none")
+            if placement != "none":
+                session.add_all(
+                    PublicationLink(
+                        history_id=history.id,
+                        product_id=link["product_id"] if session.get(AffiliateProduct, link["product_id"]) else None,
+                        tracking_link_id=link.get("link_id"),
+                        product_name=link["name"],
+                        url=link["url"],
+                        sub_id=link.get("sub_id", ""),
+                        placement=placement,
+                    )
+                    for link in links_for(snapshot.payload, account.id)
+                )
             self._close_attempt(session, context.attempt_id, context, "published", "", "")
             page_name = account.name
             self._refresh(session, job)

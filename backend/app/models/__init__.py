@@ -3,7 +3,15 @@
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
-from app.models.affiliate import AffiliateProduct, AffiliateRecord, AffiliateReport, VideoProduct
+from app.models.affiliate import (
+    AffiliateProduct,
+    AffiliateRecord,
+    AffiliateReport,
+    AttributionDecision,
+    PublicationLink,
+    TrackingLink,
+    VideoProduct,
+)
 from app.models.base import Base
 from app.models.content import ApprovalSnapshot, ContentContext, ContentProject
 from app.models.prompt import PromptRun, PromptTemplate, PromptVersion
@@ -24,6 +32,7 @@ __all__ = [
     "AnalyticsSnapshot",
     "AppSetting",
     "ApprovalSnapshot",
+    "AttributionDecision",
     "Base",
     "ContentContext",
     "ContentProject",
@@ -32,11 +41,13 @@ __all__ = [
     "PromptRun",
     "PromptTemplate",
     "PromptVersion",
+    "PublicationLink",
     "PublishHistory",
     "PublishingAttempt",
     "PublishingJob",
     "SocialAccount",
     "SystemLog",
+    "TrackingLink",
     "Video",
     "VideoMetadata",
     "VideoProduct",

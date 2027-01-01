@@ -427,7 +427,7 @@ class TestReports:
         daily = "Ngày,Lượt nhấp\n03/12/2026,27\n"
         import_report(client, daily.encode(), "clicks", "ngay.csv")
         data = client.get("/api/affiliate/analytics").json()
-        assert data["clicks"] == 30 and data["conversion_rate"] == 0.1
+        assert data["clicks"] == 30 and data["conversion_rate"] == 0.0667, "unknown orders do not count"
         window = {"since": "2026-12-02T00:00:00+07:00", "until": "2026-12-03T00:00:00+07:00"}
         assert client.get("/api/affiliate/analytics", params=window).json()["clicks"] == 3
 
@@ -495,6 +495,40 @@ class TestMigration:
         assert counts() == [1, 1, 1, 1]
         command.downgrade(config, "0001")
         assert counts() == [1, 1, 1, 1]
+
+    def test_report_rows_survive_and_batches_collapse(self, tmp_path: Path) -> None:
+        url = f"sqlite:///{tmp_path / 'old.db'}"
+        config = Config(str(BACKEND_DIR / "alembic.ini"))
+        config.attributes["url"] = url
+        command.upgrade(config, "0002")
+        now = "'2026-01-01', '2026-01-01'"
+        report = "INSERT INTO affiliate_reports (id, kind, network, filename, mapping, row_count, skipped, created_at, "
+        report += f"updated_at) VALUES ({{}}, 'orders', 'shopee', 'f', '{{{{}}}}', 1, 0, {now})"
+        record = (
+            "INSERT INTO affiliate_records ({}report_id, row_key, kind, network, order_id, item_id, item_name, sub_id, "
+        )
+        record += "status_text, status, clicks, commission, created_at, updated_at) VALUES ({}{}, 'k', 'orders', "
+        record += f"'shopee', 'D1', '', '', '', '', 'pending', 0, {{}}, {now})"
+
+        def run(*statements: str) -> Any:
+            engine = make_engine(url)
+            with engine.begin() as connection:
+                for statement in statements:
+                    result = connection.execute(text(statement))
+                rows = result.all() if result.returns_rows else None
+            engine.dispose()
+            return rows
+
+        run(report.format(1), record.format("", "", 1, 100))
+        command.upgrade(config, "head")
+        assert run("SELECT report_id, commission, currency, is_current FROM affiliate_records") == [(1, 100, "VND", 1)]
+        run(
+            "UPDATE affiliate_records SET is_current = 0",
+            report.format(2),
+            record.format("is_current, ", "1, ", 2, 250),
+        )
+        command.downgrade(config, "0002")
+        assert run("SELECT report_id, commission FROM affiliate_records") == [(2, 250)]
 
     def test_snapshot_from_before_the_module_stays_valid(self, client: TestClient, approved: Any) -> None:
         from app.models import ApprovalSnapshot

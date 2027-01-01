@@ -5,7 +5,7 @@
 
 import csv
 import io
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
@@ -32,7 +32,10 @@ METRICS = {
 }
 # Totals that only grow, so summing them over videos makes sense.
 COUNTERS = ("views", "impressions", "reactions", "comments", "shares", "watch_time_ms")
-SYNC_LIMIT = 50
+SYNC_BATCH = 50
+MILESTONES = {"24h": timedelta(days=1), "72h": timedelta(days=3), "7d": timedelta(days=7)}
+# Later than this and the number no longer describes that age.
+MILESTONE_SLACK = timedelta(hours=12)
 
 
 def with_engagement(metrics: dict[str, Any], unavailable: dict[str, Any]) -> tuple[dict[str, Any], dict[str, Any]]:
@@ -47,17 +50,28 @@ def with_engagement(metrics: dict[str, Any], unavailable: dict[str, Any]) -> tup
     return metrics, unavailable
 
 
-def sync(session: Session) -> dict[str, Any]:
-    """Fetch metrics for the most recent posts of connected Pages."""
-    version = load_settings(session).graph_api_version
-    rows = session.execute(
+def sync(session: Session, before_id: int | None = None, limit: int = SYNC_BATCH) -> dict[str, Any]:
+    """Fetch metrics for one batch of posts, newest first. Call again with `next_id` until it is None."""
+    query = (
         select(PublishHistory, SocialAccount)
         .join(SocialAccount, SocialAccount.id == PublishHistory.account_id)
         .where(SocialAccount.status != "disconnected")
-        .order_by(PublishHistory.published_at.desc())
-        .limit(SYNC_LIMIT)
-    ).all()
-    updated, errors, skip = 0, [], set()
+        .order_by(PublishHistory.id.desc())
+        .limit(limit)
+    )
+    if before_id is not None:
+        query = query.where(PublishHistory.id < before_id)
+    rows = [(h, a) for h, a in session.execute(query)]
+    updated, errors, limited = _fetch(session, rows)
+    more = len(rows) == limit and not limited
+    return {"updated": updated, "total": len(rows), "errors": errors[:10], "next_id": rows[-1][0].id if more else None}
+
+
+def _fetch(session: Session, rows: list[tuple[PublishHistory, SocialAccount]]) -> tuple[int, list[str], bool]:
+    """Returns (saved, errors, rate limited). A Page that refuses its token is not asked again in this batch."""
+    version = load_settings(session).graph_api_version
+    updated, errors, limited = 0, [], False
+    skip: set[int] = set()
     for history, account in rows:
         if account.id in skip:
             continue
@@ -66,6 +80,7 @@ def sync(session: Session) -> dict[str, Any]:
             metrics, unavailable = adapter.insights(token_for(account), history.remote_video_id)
         except (TokenError, RateLimitError) as exc:
             skip.add(account.id)
+            limited = limited or isinstance(exc, RateLimitError)
             errors.append(f"{account.name}: {exc.message} {exc.hint}".strip())
             continue
         except PublishError as exc:
@@ -74,7 +89,46 @@ def sync(session: Session) -> dict[str, Any]:
         session.add(AnalyticsSnapshot(history_id=history.id, metrics=metrics, unavailable=unavailable))
         session.commit()
         updated += 1
-    return {"updated": updated, "total": len(rows), "errors": errors[:10]}
+    return updated, errors, limited
+
+
+def sync_due(session: Session, limit: int = 20) -> int:
+    """Collect numbers when posts reach 24 hours, 72 hours and 7 days, so posts can be compared at equal age."""
+    now = utcnow()
+    due: dict[int, tuple[PublishHistory, SocialAccount]] = {}
+    for age in MILESTONES.values():
+        reached = select(AnalyticsSnapshot.id).where(
+            AnalyticsSnapshot.history_id == PublishHistory.id,
+            func.julianday(AnalyticsSnapshot.created_at)
+            >= func.julianday(PublishHistory.published_at) + age / timedelta(days=1),
+        )
+        found = session.execute(
+            select(PublishHistory, SocialAccount)
+            .join(SocialAccount, SocialAccount.id == PublishHistory.account_id)
+            .where(
+                SocialAccount.status == "connected",
+                PublishHistory.published_at <= now - age,
+                PublishHistory.published_at > now - age - MILESTONE_SLACK,
+                ~reached.exists(),
+            )
+            .limit(limit)
+        )
+        for history, account in found:
+            due[history.id] = (history, account)
+    return _fetch(session, list(due.values())[:limit])[0] if due else 0
+
+
+def at_milestones(session: Session, rows: list[dict[str, Any]]) -> dict[int, dict[str, dict[str, Any]]]:
+    """First snapshot of each post inside every milestone window. Posts measured late have none."""
+    published = {r["history_id"]: r["published_at"] for r in rows}
+    result: dict[int, dict[str, dict[str, Any]]] = {i: {} for i in published}
+    query = select(AnalyticsSnapshot).where(AnalyticsSnapshot.history_id.in_(published)).order_by(AnalyticsSnapshot.id)
+    for snapshot in session.scalars(query):
+        age = snapshot.created_at - published[snapshot.history_id]
+        for name, milestone in MILESTONES.items():
+            if milestone <= age < milestone + MILESTONE_SLACK:
+                result[snapshot.history_id].setdefault(name, snapshot.metrics)
+    return result
 
 
 def latest_rows(
@@ -146,9 +200,9 @@ def to_csv(session: Session, rows: list[dict[str, Any]]) -> str:
         published = row["published_at"].astimezone(zone).strftime("%Y-%m-%d %H:%M")
         fetched = row["fetched_at"].astimezone(zone).strftime("%Y-%m-%d %H:%M") if row["fetched_at"] else ""
         cells = [
-            _safe(row["title"]),
-            _safe(row["topic"]),
-            _safe(row["page_name"]),
+            safe_cell(row["title"]),
+            safe_cell(row["topic"]),
+            safe_cell(row["page_name"]),
             published,
             row["permalink"],
             fetched,
@@ -158,7 +212,7 @@ def to_csv(session: Session, rows: list[dict[str, Any]]) -> str:
     return "\ufeff" + out.getvalue()
 
 
-def _safe(value: str) -> str:
+def safe_cell(value: str) -> str:
     """Stop spreadsheet apps from running text as a formula."""
     return f"'{value}" if value[:1] in {"=", "+", "-", "@", "\t", "\r"} else value
 

@@ -11,6 +11,7 @@ import unicodedata
 import zipfile
 from dataclasses import dataclass
 from datetime import UTC, date, datetime
+from decimal import ROUND_HALF_EVEN, Decimal, InvalidOperation
 from pathlib import Path
 from typing import Any
 from zoneinfo import ZoneInfo
@@ -160,7 +161,7 @@ def text_value(value: Any, limit: int = 500) -> str:
     return str(value).strip()[:limit]
 
 
-def _number(text: str) -> float | None:
+def _number(text: str) -> Decimal | None:
     text = re.sub(r"[^\d.,\-]", "", text)
     if not re.search(r"\d", text):
         return None
@@ -171,22 +172,34 @@ def _number(text: str) -> float | None:
         for mark in ".,":
             if mark in text:
                 groups = text.split(mark)
-                thousands = len(groups) > 2 or len(groups[-1]) == 3
+                thousands = len(groups) > 2 or (len(groups[-1]) == 3 and groups[0].strip("-") not in {"", "0"})
+                thousands = thousands and len(groups[0].strip("-")) <= 3
                 text = text.replace(mark, "" if thousands else ".")
     try:
-        return float(text)
-    except ValueError:
+        return Decimal(text)
+    except InvalidOperation:
         return None
 
 
-def parse_money(value: Any) -> int | None:
-    """Whole đồng. Text such as `12.500` or `₫12,500` means twelve thousand five hundred."""
+# Decimal places of each supported currency. Amounts are stored in the smallest unit.
+CURRENCIES = {"VND": 0, "USD": 2, "EUR": 2, "GBP": 2, "SGD": 2, "MYR": 2, "THB": 2, "PHP": 2, "IDR": 0, "JPY": 0}
+_SYMBOLS = {"đ": "VND", "₫": "VND", "$": "USD", "€": "EUR", "£": "GBP"}
+
+
+def parse_currency(value: Any) -> str | None:
+    """A supported currency code, or None when the text names none."""
+    text = str(value or "").strip()
+    return text.upper() if text.upper() in CURRENCIES else _SYMBOLS.get(text.lower())
+
+
+def parse_money(value: Any, currency: str = "VND") -> int | None:
+    """Smallest unit of the currency. `12.500` or `₫12,500` means twelve thousand five hundred đồng."""
     if value is None or value == "" or isinstance(value, bool):
         return None
-    if isinstance(value, int | float):
-        return round(value)
-    number = _number(str(value))
-    return None if number is None else round(number)
+    number = Decimal(str(value)) if isinstance(value, int | float) else _number(str(value))
+    if number is None or not number.is_finite():
+        return None
+    return int((number * 10 ** CURRENCIES[currency]).quantize(Decimal(1), ROUND_HALF_EVEN))
 
 
 def parse_percent(value: Any) -> float | None:

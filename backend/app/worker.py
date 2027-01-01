@@ -28,6 +28,7 @@ from app.scheduler import queue
 from app.scheduler.media import run_task
 from app.scheduler.publishing import PublishRunner
 from app.services import workflow
+from app.services.analytics import sync_due
 from app.services.maintenance import backup_database, backup_is_due, cleanup
 from app.services.settings import load_settings
 
@@ -46,6 +47,9 @@ class Worker:
         self._media_pool = ThreadPoolExecutor(4, "media")
         self._publishing: Future[None] | None = None
         self._media: set[Future[None]] = set()
+        self._metrics_pool = ThreadPoolExecutor(1, "metrics")
+        self._metrics: Future[None] | None = None
+        self._next_metrics = time.monotonic() + 60
         self._next_sweep = 0.0
         self._next_maintenance = time.monotonic() + 30
 
@@ -107,6 +111,18 @@ class Worker:
             self._next_maintenance = time.monotonic() + 3600
             self._maintain()
 
+        if time.monotonic() >= self._next_metrics and (self._metrics is None or self._metrics.done()):
+            self._next_metrics = time.monotonic() + 1800
+            self._metrics = self._metrics_pool.submit(self._guard, self._collect_metrics)
+
+    @staticmethod
+    def _collect_metrics() -> None:
+        with session_scope() as session:
+            if saved := sync_due(session):
+                log_event(
+                    "info", "analytics", f"Đã tự cập nhật số liệu của {saved} bài theo mốc 24 giờ, 72 giờ, 7 ngày."
+                )
+
     @staticmethod
     def _maintain() -> None:
         cleanup()
@@ -137,6 +153,7 @@ class Worker:
             )
         self._publish_pool.shutdown(wait=True)
         self._media_pool.shutdown(wait=True)
+        self._metrics_pool.shutdown(wait=True)
         with session_scope() as session:
             session.execute(delete(WorkerHeartbeat).where(WorkerHeartbeat.worker_id == self.id))
         logger.info("Worker stopped")

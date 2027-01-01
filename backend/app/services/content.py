@@ -17,9 +17,10 @@ from app.core.time import utcnow
 from app.integrations.base import MediaFacts, PostText
 from app.models import ApprovalSnapshot, ContentProject, PublishingJob, SocialAccount, Video, VideoVersion
 from app.services import workflow
-from app.services.affiliate import products_of, set_products, urls_in
+from app.services.affiliate import set_products, urls_in
 from app.services.settings import load_settings
 from app.services.storage import download_name, existing_file, new_file
+from app.services.tracking import affiliate_links
 from app.services.videos import file_unchanged, get_version, get_video
 
 # Changing any of these after approval requires a new approval.
@@ -145,9 +146,7 @@ def set_draft_status(session: Session, content: ContentProject, status: str) -> 
 
 def build_payload(session: Session, content: ContentProject) -> dict[str, Any]:
     payload = {name: getattr(content, name) for name in APPROVED_FIELDS}
-    payload["affiliate_links"] = [
-        {"product_id": p.id, "name": p.name, "url": p.affiliate_url} for p in products_of(session, content.video_id)
-    ]
+    payload["affiliate_links"] = affiliate_links(session, content.video_id)
     # Kept for history and analytics; edits to these do not affect the approval.
     return {**payload, "topic": content.topic}
 
@@ -168,7 +167,7 @@ def compose_post(payload: dict[str, Any], account_id: int | None = None) -> Post
     override = payload.get("page_overrides", {}).get(str(account_id), {})
     caption = override.get("caption") or payload["caption"]
     hashtags = override.get("hashtags") or payload["hashtags"]
-    affiliate = _affiliate_block(payload, "caption", caption)
+    affiliate = _affiliate_block(payload, "caption", caption, account_id)
     parts = [caption, affiliate, payload["cta"], payload["link"], " ".join(hashtags)]
     return PostText(
         title=(override.get("title") or payload["title"]).strip(),
@@ -177,9 +176,18 @@ def compose_post(payload: dict[str, Any], account_id: int | None = None) -> Post
     )
 
 
-def _affiliate_block(payload: dict[str, Any], place: str, existing: str = "") -> str:
+def links_for(payload: dict[str, Any], account_id: int | None) -> list[dict[str, Any]]:
+    """Approved links with the version made for this Page, when there is one."""
+    result = []
+    for link in payload.get("affiliate_links", []):
+        own = link.get("by_account", {}).get(str(account_id), {})
+        result.append({**{k: v for k, v in link.items() if k != "by_account"}, **own})
+    return result
+
+
+def _affiliate_block(payload: dict[str, Any], place: str, existing: str = "", account_id: int | None = None) -> str:
     """Disclosure first, then the links exactly as stored. Links already in `existing` are not repeated."""
-    links = [x for x in payload.get("affiliate_links", []) if x["url"]]
+    links = [x for x in links_for(payload, account_id) if x["url"]]
     placement = payload.get("affiliate_placement", "none")
     if not is_affiliate(payload):
         return ""
@@ -199,9 +207,9 @@ def is_affiliate(payload: dict[str, Any]) -> bool:
     return bool(used and payload.get("affiliate_links"))
 
 
-def compose_comment(payload: dict[str, Any]) -> str:
+def compose_comment(payload: dict[str, Any], account_id: int | None = None) -> str:
     """Text of the single affiliate comment, or empty when none was approved."""
-    return _affiliate_block(payload, "comment")
+    return _affiliate_block(payload, "comment", account_id=account_id)
 
 
 def _check_affiliate(payload: dict[str, Any]) -> None:
@@ -210,7 +218,8 @@ def _check_affiliate(payload: dict[str, Any]) -> None:
     if not payload["affiliate_links"]:
         raise Invalid("Chưa chọn sản phẩm nào để gắn Affiliate Link.", code="affiliate_incomplete")
     if payload["affiliate_placement"] != "none":
-        if missing := [x["name"] for x in payload["affiliate_links"] if not x["url"]]:
+        pages = payload["target_account_ids"] or [None]
+        if missing := sorted({x["name"] for page in pages for x in links_for(payload, page) if not x["url"]}):
             raise Invalid(f"Sản phẩm chưa có Affiliate Link: {', '.join(missing)}.", code="affiliate_incomplete")
     if not payload["disclosure_text"].strip():
         raise Invalid(

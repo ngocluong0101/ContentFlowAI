@@ -298,6 +298,16 @@ def enqueue_transcription(session: Session, video_id: int, language: str) -> Pro
     return _enqueue(session, "transcribe", video_id, {"model": model, "language": language})
 
 
+def enqueue_single(session: Session, kind: str, params: dict[str, Any]) -> ProcessingTask:
+    """Queue a task of which only one may run at a time."""
+    pending = select(ProcessingTask.id).where(
+        ProcessingTask.kind == kind, ProcessingTask.status.in_(["queued", "running"])
+    )
+    if session.scalar(pending.limit(1)):
+        raise Conflict("Tác vụ này đang chạy.")
+    return _enqueue(session, kind, None, params)
+
+
 def enqueue_whisper_download(session: Session, model: str) -> ProcessingTask:
     from app.video_engine import whisper
 

@@ -281,6 +281,10 @@ def prompt_values(session: Session, product_ids: list[int], video_id: int | None
     if not products:
         return {}
 
+    from app.services.tracking import affiliate_links
+
+    tracked = {x["product_id"]: x["url"] for x in affiliate_links(session, video_id)} if video_id else {}
+
     def join(values: list[tuple[str, str]]) -> str:
         filled = [(name, value) for name, value in values if value]
         if len(products) == 1:
@@ -295,6 +299,6 @@ def prompt_values(session: Session, product_ids: list[int], video_id: int | None
         "product_description": join([(p.name, p.description) for p in products]),
         "product_price": join([(p.name, price(p.price_vnd)) for p in products]),
         "product_benefits": join([(p.name, p.benefits) for p in products]),
-        "affiliate_url": join([(p.name, p.affiliate_url) for p in products]),
+        "affiliate_url": join([(p.name, tracked.get(p.id) or p.affiliate_url) for p in products]),
         "target_audience": join([(p.name, p.target_audience) for p in products]),
     }

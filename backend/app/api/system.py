@@ -17,9 +17,9 @@ from app.core.logging import log_event
 from app.core.secrets import get_secret_store
 from app.core.time import utcnow
 from app.models import SystemLog
-from app.services import maintenance, system
+from app.services import backup, maintenance, system
 from app.services.settings import UserSettings, load_settings, save_settings
-from app.services.videos import enqueue_whisper_download
+from app.services.videos import enqueue_single, enqueue_whisper_download
 
 router = APIRouter(prefix="/api", tags=["system"])
 Db = Annotated[Session, Depends(get_session)]
@@ -108,7 +108,25 @@ def list_logs(
 
 @router.get("/backups")
 def list_backups() -> list[dict[str, Any]]:
-    return [{"name": p.name, "size": p.stat().st_size} for p in maintenance.list_backup_files()]
+    """Newest first. `database` copies hold no media; `full` archives can be restored on another machine."""
+    return [
+        {"name": p.name, "size": p.stat().st_size, "kind": kind}
+        for kind, files in (("full", backup.list_full()), ("database", maintenance.list_backup_files()))
+        for p in files
+    ]
+
+
+@router.post("/backups/full", status_code=202)
+def create_full_backup(db: Db) -> s.TaskOut:
+    """Database and media in one archive. Runs in the worker."""
+    return s.TaskOut.model_validate(enqueue_single(db, "backup_full", {}))
+
+
+@router.post("/backups/{name}/verify", status_code=202)
+def verify_backup(name: str, db: Db) -> s.TaskOut:
+    """Restore rehearsal: reads the whole archive and checks every file, without writing anything."""
+    backup.full_path(name)
+    return s.TaskOut.model_validate(enqueue_single(db, "backup_verify", {"name": name}))
 
 
 @router.post("/backups", status_code=201)

@@ -40,6 +40,7 @@ def transition(job: PublishingJob, target: str) -> None:
     if target not in TRANSITIONS[job.status]:
         raise Conflict(f"Không thể chuyển bài từ trạng thái “{job.status}” sang “{target}”.", code="invalid_transition")
     job.status = target
+    job.paused = False
     if target not in IN_FLIGHT:
         job.locked_by = None
         job.heartbeat_at = None

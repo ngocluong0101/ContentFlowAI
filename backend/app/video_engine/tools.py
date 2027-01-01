@@ -57,6 +57,15 @@ def tool_version(name: str) -> str | None:
         return None
 
 
+def run_text(command: list[str]) -> str:
+    """Output of a short informational command, or empty when it cannot run."""
+    try:
+        out = subprocess.run(command, capture_output=True, text=True, timeout=10, creationflags=NO_WINDOW)
+    except (OSError, subprocess.SubprocessError):
+        return ""
+    return out.stdout + out.stderr
+
+
 def ensure_disk_space(directory: Path, needed: int, reserve_mb: int) -> None:
     free = shutil.disk_usage(directory).free
     if free < needed + reserve_mb * 1024 * 1024:

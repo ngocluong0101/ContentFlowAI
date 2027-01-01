@@ -17,7 +17,8 @@ from app.core.db import session_scope
 from app.core.errors import AppError, Conflict
 from app.core.time import utcnow
 from app.models import MediaAsset, ProcessingTask, Video, VideoMetadata, VideoVersion
-from app.services import workflow
+from app.services import backup, workflow
+from app.services.settings import load_settings
 from app.services.storage import new_file, sha256_file, storage_path
 from app.services.videos import register_video
 from app.video_engine import whisper
@@ -66,6 +67,8 @@ def run_task(task_id: int) -> None:
         "process": lambda: _process(reporter, video_id or 0, params),
         "transcribe": lambda: _transcribe(reporter, video_id or 0, params),
         "whisper_download": lambda: _download(reporter, params),
+        "backup_full": lambda: _backup_full(reporter),
+        "backup_verify": lambda: backup.verify_named(params["name"], reporter.progress, reporter.cancelled),
     }
     status, error, result = "succeeded", "", {}
     try:
@@ -89,6 +92,18 @@ def run_task(task_id: int) -> None:
             workflow.refresh_video_status(session, video_id)
     if status == "failed":
         logger.error("Tác vụ #%s (%s) lỗi: %s", task_id, kind, error[:500])
+
+
+def _backup_full(reporter: TaskReporter) -> dict[str, Any]:
+    with session_scope() as session:
+        settings = load_settings(session)
+    path = backup.create_full(
+        reporter.progress,
+        reporter.cancelled,
+        keep=settings.backup_full_keep,
+        min_free_mb=settings.min_free_disk_mb,
+    )
+    return {"name": path.name, "size": path.stat().st_size}
 
 
 def _process(reporter: TaskReporter, video_id: int, params: dict[str, Any]) -> dict[str, Any]:

@@ -144,6 +144,12 @@ def publish_now(body: s.PublishNowIn, db: Db) -> list[s.JobOut]:
     return jobs_out(db, jobs.create_many(db, items))
 
 
+@router.post("/jobs/preflight")
+def preflight(body: s.PreflightIn, db: Db) -> dict[str, Any]:
+    """Dry run. Writes nothing and never contacts Facebook."""
+    return jobs.preflight(db, body.content_id, body.account_id, body.scheduled_at, body.allow_repost)
+
+
 @router.get("/jobs/{job_id}")
 def get_job(job_id: int, db: Db) -> dict[str, Any]:
     job = jobs.get_job(db, job_id)
@@ -169,6 +175,16 @@ def cancel(job_id: int, db: Db) -> s.JobOut:
 @router.post("/jobs/{job_id}/retry")
 def retry(job_id: int, db: Db) -> s.JobOut:
     return job_out(db, jobs.retry(db, job_id))
+
+
+@router.post("/jobs/{job_id}/pause")
+def pause(job_id: int, db: Db) -> s.JobOut:
+    return job_out(db, jobs.set_paused(db, job_id, True))
+
+
+@router.post("/jobs/{job_id}/resume")
+def resume(job_id: int, db: Db) -> s.JobOut:
+    return job_out(db, jobs.set_paused(db, job_id, False))
 
 
 @router.post("/jobs/{job_id}/comment/retry")
@@ -216,12 +232,16 @@ def get_analytics(
     db: Db, account_id: int | None = None, since: UtcInput | None = None, until: UtcInput | None = None
 ) -> dict[str, Any]:
     rows = analytics.latest_rows(db, account_id, since, until)
+    ages = analytics.at_milestones(db, rows)
+    for row in rows:
+        row["at_age"] = ages[row["history_id"]]
     return {"metrics": analytics.METRICS, "items": rows, "trend": analytics.trend(db, [r["history_id"] for r in rows])}
 
 
 @router.post("/analytics/sync")
-def sync_analytics(db: Db) -> dict[str, Any]:
-    return analytics.sync(db)
+def sync_analytics(db: Db, before_id: int | None = None) -> dict[str, Any]:
+    """One batch of up to 50 posts. Repeat with `before_id=next_id` until `next_id` is null."""
+    return analytics.sync(db, before_id)
 
 
 @router.get("/analytics/export.csv")

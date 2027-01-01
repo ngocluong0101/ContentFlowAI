@@ -31,7 +31,7 @@ def content_out(db: Session, content: ContentProject) -> s.ContentOut:
     payload = service.build_payload(db, content)
     products = products_of(db, content.video_id)
     out.product_ids = [p.id for p in products]
-    out.comment_preview = service.compose_comment(payload)
+    out.comment_preview = service.compose_comment(payload, next(iter(content.target_account_ids), None))
     names = {a.id: a.name for a in db.scalars(select(SocialAccount))}
     for account_id in content.target_account_ids or [None]:
         post = service.compose_post(payload, account_id)
@@ -45,7 +45,8 @@ def content_out(db: Session, content: ContentProject) -> s.ContentOut:
     written = "\n".join(
         [content.caption, content.cta, *(o.get("caption", "") for o in content.page_overrides.values())]
     )
-    out.issues += [{"level": "warning", "message": m} for m in link_issues(written, payload["affiliate_links"])]
+    stored = [x for page in content.target_account_ids or [None] for x in service.links_for(payload, page)]
+    out.issues += [{"level": "warning", "message": m} for m in link_issues(written, stored)]
     if service.is_affiliate(payload) and any(not p.is_active for p in products):
         out.issues.append({"level": "warning", "message": "Có sản phẩm đã ngừng dùng trong bài này."})
     return out

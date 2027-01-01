@@ -17,12 +17,12 @@ from app.api.publishing import jobs_out
 from app.core.db import get_session
 from app.core.errors import Invalid, NotFound
 from app.core.time import UtcInput
-from app.models import AffiliateProduct, ApprovalSnapshot, MediaAsset, PublishingJob, VideoProduct
+from app.models import AffiliateProduct, AffiliateRecord, ApprovalSnapshot, MediaAsset, PublishingJob, VideoProduct
 from app.services import affiliate as service
 from app.services import affiliate_reports as reports
 from app.services import workflow
-from app.services.content import compose_comment
-from app.services.storage import storage_path
+from app.services.content import compose_comment, links_for
+from app.services.storage import sha256_file, storage_path
 from app.services.tabular import MAX_BYTES, Table, read_table, suggest_mapping
 from app.services.videos import receive_file
 
@@ -113,7 +113,7 @@ def delete_product(product_id: int, db: Db) -> None:
 
 @router.post("/import/preview")
 async def preview_import(
-    request: Request, filename: Annotated[str, Query(min_length=1, max_length=300)], target: Target
+    request: Request, filename: Annotated[str, Query(min_length=1, max_length=300)], target: Target, db: Db
 ) -> dict[str, Any]:
     """The body is the raw file. Nothing is saved to the database yet."""
     declared = request.headers.get("content-length", "0")
@@ -127,13 +127,17 @@ async def preview_import(
             path.unlink(missing_ok=True)
             raise
         aliases = service.PRODUCT_ALIASES if target == "products" else reports.REPORT_ALIASES[target]
+        mapping = suggest_mapping(table.headers, aliases)
+        before = reports.imported_before(db, sha256_file(path)) if target != "products" else None
         return {
             "upload_id": path.name,
             "filename": filename,
             "headers": table.headers,
             "sample": [{h: "" if v is None else str(v)[:200] for h, v in r.items()} for r in table.rows[:5]],
             "total": len(table.rows),
-            "mapping": suggest_mapping(table.headers, aliases),
+            "mapping": mapping,
+            "statuses": reports.status_wordings(table, mapping) if target == "orders" else [],
+            "already_imported": before and {"id": before.id, "created_at": before.created_at},
         }
 
     return await run_in_threadpool(build)
@@ -163,14 +167,41 @@ def import_products(body: s.ProductImportIn, db: Db) -> dict[str, Any]:
 
 @router.get("/reports")
 def list_reports(db: Db) -> list[s.ReportOut]:
-    return [s.ReportOut.model_validate(r) for r in reports.list_reports(db)]
+    counts = select(AffiliateRecord.report_id, func.count()).where(AffiliateRecord.is_current)
+    current = {i: n for i, n in db.execute(counts.group_by(AffiliateRecord.report_id))}
+    result = []
+    for report in reports.list_reports(db):
+        out = s.ReportOut.model_validate(report)
+        out.current_rows = current.get(report.id, 0)
+        result.append(out)
+    return result
+
+
+class StatusesIn(s.Input):
+    upload_id: str
+    column: str
+
+
+@router.post("/import/statuses")
+def report_statuses(body: StatusesIn, db: Db) -> list[dict[str, Any]]:
+    """Status wording of an uploaded file, after the user picked another status column."""
+    _, table = _uploaded(body.upload_id, {"status": body.column}, reports.REPORT_FIELDS["orders"])
+    return reports.status_wordings(table, {"status": body.column})
 
 
 @router.post("/reports/import")
 def import_report(body: s.ReportImportIn, db: Db) -> dict[str, Any]:
     path, table = _uploaded(body.upload_id, body.mapping, reports.REPORT_FIELDS[body.kind])
     result = reports.import_report(
-        db, table, body.mapping, kind=body.kind, network=body.network, filename=body.filename
+        db,
+        table,
+        body.mapping,
+        kind=body.kind,
+        network=body.network,
+        filename=body.filename,
+        currency=body.currency,
+        status_map=dict(body.status_map),
+        file_sha256=sha256_file(path),
     )
     path.unlink(missing_ok=True)
     return result
@@ -178,7 +209,18 @@ def import_report(body: s.ReportImportIn, db: Db) -> dict[str, Any]:
 
 @router.delete("/reports/{report_id}", status_code=204)
 def delete_report(report_id: int, db: Db) -> None:
-    reports.delete_report(db, report_id)
+    """Same as reverting: the rows stop counting but stay on record."""
+    reports.set_reverted(db, report_id, True)
+
+
+@router.post("/reports/{report_id}/revert")
+def revert_report(report_id: int, db: Db) -> s.ReportOut:
+    return s.ReportOut.model_validate(reports.set_reverted(db, report_id, True))
+
+
+@router.post("/reports/{report_id}/restore")
+def restore_report(report_id: int, db: Db) -> s.ReportOut:
+    return s.ReportOut.model_validate(reports.set_reverted(db, report_id, False))
 
 
 @router.get("/analytics")
@@ -189,8 +231,9 @@ def analytics(
     network: str = "",
     product_id: int | None = None,
     sub_id: str = "",
+    currency: str = "",
 ) -> dict[str, Any]:
-    return reports.analytics(db, since, until, network, product_id, sub_id)
+    return reports.analytics(db, since, until, network, product_id, sub_id, currency)
 
 
 @router.get("/manual-tasks")
@@ -210,10 +253,10 @@ def manual_tasks(db: Db, done: bool = False) -> list[dict[str, Any]]:
         result.append(
             {
                 "job": out,
-                "products": payload.get("affiliate_links", []),
+                "products": links_for(payload, job.account_id),
                 "needs_product_tag": payload.get("needs_product_tag", False),
                 "needs_paid_partnership": payload.get("needs_paid_partnership", False),
-                "comment": compose_comment(payload),
+                "comment": compose_comment(payload, job.account_id),
             }
         )
     return result

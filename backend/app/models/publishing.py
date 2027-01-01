@@ -6,7 +6,7 @@
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import JSON, ForeignKey, Index, String, Text, UniqueConstraint, text
+from sqlalchemy import JSON, ForeignKey, Index, String, Text, UniqueConstraint, false, text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.models.base import Base, IdMixin, TimestampMixin
@@ -62,6 +62,8 @@ class PublishingJob(Base, IdMixin, TimestampMixin):
     attempts: Mapped[int] = mapped_column(default=0)
     progress: Mapped[float] = mapped_column(default=0)
     cancel_requested: Mapped[bool] = mapped_column(default=False)
+    # Held by the user. Only meaningful while the job is `scheduled`.
+    paused: Mapped[bool] = mapped_column(default=False, server_default=false())
     locked_by: Mapped[str | None] = mapped_column(String(100))
     heartbeat_at: Mapped[datetime | None] = mapped_column()
     remote_video_id: Mapped[str | None] = mapped_column(String(100))

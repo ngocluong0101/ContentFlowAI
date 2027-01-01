@@ -100,6 +100,7 @@ class UserSettings(BaseModel):
 
     auto_backup: bool = True
     backup_keep: int = Field(default=7, ge=1, le=60)
+    backup_full_keep: int = Field(default=3, ge=1, le=30)
     log_retention_days: int = Field(default=30, ge=1, le=365)
 
     @field_validator("timezone")

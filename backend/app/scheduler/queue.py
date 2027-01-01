@@ -34,14 +34,18 @@ def claim_publishing_job(session: Session, worker_id: str) -> int | None:
     oldest = now - timedelta(minutes=settings.missed_grace_minutes)
     due = (
         select(PublishingJob.id)
-        .where(PublishingJob.status == workflow.SCHEDULED, PublishingJob.next_attempt_at.between(oldest, now))
+        .where(
+            PublishingJob.status == workflow.SCHEDULED,
+            PublishingJob.paused.is_(False),
+            PublishingJob.next_attempt_at.between(oldest, now),
+        )
         .order_by(PublishingJob.next_attempt_at, PublishingJob.id)
         .limit(1)
         .scalar_subquery()
     )
     claimed = session.scalar(
         update(PublishingJob)
-        .where(PublishingJob.id == due, PublishingJob.status == workflow.SCHEDULED)
+        .where(PublishingJob.id == due, PublishingJob.status == workflow.SCHEDULED, PublishingJob.paused.is_(False))
         .values(
             status=workflow.UPLOADING,
             locked_by=worker_id,
@@ -135,9 +139,13 @@ def mark_missed(session: Session) -> int:
         )
     ).all()
     for job in overdue:
+        held = job.paused
         workflow.transition(job, workflow.MISSED)
         job.error_code = "missed"
-        job.error = job.error or "Ứng dụng không chạy, đang tạm dừng hoặc mất mạng vào giờ đăng."
+        if held:
+            job.error = "Bài đang được tạm dừng khi đến giờ đăng."
+        elif not job.error:
+            job.error = "Ứng dụng không chạy, đang tạm dừng hoặc mất mạng vào giờ đăng."
         _refresh(session, job)
     session.commit()
     return len(overdue)
