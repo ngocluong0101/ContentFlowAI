@@ -266,7 +266,7 @@ def compose_comment(payload: dict[str, Any], account_id: int | None = None) -> s
     return _affiliate_block(for_account(payload, account_id), "comment", account_id=account_id)
 
 
-def _check_affiliate(payload: dict[str, Any]) -> None:
+def check_affiliate(payload: dict[str, Any]) -> None:
     if payload["affiliate_placement"] == "none" and not payload["needs_product_tag"]:
         return
     if not payload["affiliate_links"]:
@@ -308,7 +308,7 @@ def approve(session: Session, content: ContentProject, revision: int) -> Approva
     payload = build_payload(session, content)
     if not compose_post(payload).text and not payload["title"].strip():
         raise Invalid("Cần có ít nhất tiêu đề hoặc caption trước khi duyệt.")
-    _check_affiliate(payload)
+    check_affiliate(payload)
     _check_targets(session, payload)
     version = get_version(session, content.video_id, content.version_id)
     own = [get_version(session, content.video_id, f["version_id"]) for f in payload.get("target_files", {}).values()]

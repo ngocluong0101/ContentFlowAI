@@ -25,6 +25,9 @@ os.environ.update(
     CONTENTFLOW_BACKUP_DIR=str(ROOT / "backups"),
     CONTENTFLOW_SECRET_BACKEND="file",
     CONTENTFLOW_FACEBOOK_APP_ID="",
+    # Where "start at sign-in" writes its file, so the tests never touch the real one.
+    XDG_CONFIG_HOME=str(ROOT / "config"),
+    APPDATA=str(ROOT / "config"),
 )
 
 
@@ -43,7 +46,7 @@ def main() -> None:
     from app.integrations.facebook.client import GraphClient
     from app.integrations.youtube.client import YouTubeClient
     from app.integrations.youtube.oauth import GoogleOAuth
-    from app.services import accounts, quota
+    from app.services import accounts, desktop, quota
     from app.services.settings import save_settings
     from app.worker import Worker
     from tests.conftest import FakeMeta
@@ -64,6 +67,8 @@ def main() -> None:
 
     httpx.HTTPTransport.handle_request = offline  # type: ignore[method-assign, assignment]
     httpx.AsyncHTTPTransport.handle_async_request = offline  # type: ignore[method-assign, assignment]
+
+    desktop._reachable = lambda host: host == "graph.facebook.com"  # type: ignore[assignment]
 
     def make_client(version: str) -> GraphClient:
         return GraphClient(version, transport=httpx.MockTransport(fake))

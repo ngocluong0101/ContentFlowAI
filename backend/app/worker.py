@@ -14,6 +14,7 @@ import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from datetime import timedelta
+from functools import partial
 from types import FrameType
 from uuid import uuid4
 
@@ -21,15 +22,17 @@ from sqlalchemy import delete, update
 from sqlalchemy.exc import OperationalError
 
 from app.core.db import session_scope
+from app.core.lifecycle import on_stop_request
 from app.core.logging import log_event, setup_logging
 from app.core.time import utcnow
 from app.models import ProcessingTask, PublishingJob, WorkerHeartbeat
 from app.scheduler import queue
 from app.scheduler.media import run_task
 from app.scheduler.publishing import PublishRunner
-from app.services import workflow, youtube
+from app.services import automation, workflow, youtube
 from app.services.analytics import reverify_youtube, sync_due
 from app.services.maintenance import backup_database, backup_is_due, cleanup
+from app.services.quality import fingerprint_old_videos
 from app.services.settings import load_settings
 from app.services.upload_sessions import forget_idle_sessions
 
@@ -52,6 +55,7 @@ class Worker:
         self._metrics: Future[None] | None = None
         self._next_metrics = time.monotonic() + 60
         self._next_sweep = 0.0
+        self._next_automation = 0.0
         self._next_maintenance = time.monotonic() + 30
 
     def beat(self) -> None:
@@ -108,6 +112,9 @@ class Worker:
                 task_id = queue.claim_task(session, self.id)
                 if task_id is not None:
                     self._media.add(self._media_pool.submit(run_task, task_id))
+        if time.monotonic() >= self._next_automation:
+            self._next_automation = time.monotonic() + 2
+            self._run_automation()
         if time.monotonic() >= self._next_maintenance:
             self._next_maintenance = time.monotonic() + 3600
             self._maintain()
@@ -116,6 +123,18 @@ class Worker:
             self._next_metrics = time.monotonic() + 1800
             self._metrics = self._metrics_pool.submit(self._guard, self._collect_metrics)
 
+    def _run_automation(self) -> None:
+        with session_scope() as session:
+            ids = automation.active_ids(session)
+        for run_id in ids:
+            # One broken run must not hold back the others, or the posts.
+            self._guard(partial(self._advance, run_id))
+
+    @staticmethod
+    def _advance(run_id: int) -> None:
+        with session_scope() as session:
+            automation.advance(session, run_id)
+
     @staticmethod
     def _collect_metrics() -> None:
         with session_scope() as session:
@@ -123,6 +142,7 @@ class Worker:
             youtube.prune_posts(session)
             reverify_youtube(session)
             forget_idle_sessions(session)
+            fingerprint_old_videos(session)
             if saved := sync_due(session):
                 log_event(
                     "info", "analytics", f"Đã tự cập nhật số liệu của {saved} bài theo mốc 24 giờ, 72 giờ, 7 ngày."
@@ -175,6 +195,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, handle)
     if hasattr(signal, "SIGBREAK"):
         signal.signal(signal.SIGBREAK, handle)
+    on_stop_request(worker.stop.set)
     worker.run()
 
 

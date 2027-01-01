@@ -1,4 +1,4 @@
-"""Environment check for `python -m app.cli doctor`. Reads only.
+"""Environment check for `python -m app.cli doctor` and the System page. Reads only.
 
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """

@@ -55,6 +55,8 @@ class VideoMetadata(Base, IdMixin, TimestampMixin):
     subtitle_style: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # Measured silences and scene changes: {"silences": [[start, end]], "scenes": [time]}. Empty until asked for.
     analysis: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, server_default="{}")
+    # Look of a few frames, to notice almost identical videos in the user's own library.
+    fingerprint: Mapped[list[Any]] = mapped_column(JSON, default=list, server_default="[]")
 
 
 class MediaAsset(Base, IdMixin, TimestampMixin):

@@ -16,6 +16,7 @@ from app.models.base import Base
 from app.models.channel import HandledComment, PlatformAction, PlatformPost
 from app.models.clip import BrandKit, Clip
 from app.models.content import ApprovalSnapshot, ContentContext, ContentProject
+from app.models.operations import AutomationRun, Experiment
 from app.models.prompt import PromptRun, PromptTemplate, PromptVersion
 from app.models.publishing import (
     AnalyticsSnapshot,
@@ -38,11 +39,13 @@ __all__ = [
     "AppSetting",
     "ApprovalSnapshot",
     "AttributionDecision",
+    "AutomationRun",
     "Base",
     "BrandKit",
     "Clip",
     "ContentContext",
     "ContentProject",
+    "Experiment",
     "HandledComment",
     "Idea",
     "MediaAsset",

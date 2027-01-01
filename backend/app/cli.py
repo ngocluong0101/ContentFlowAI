@@ -1,4 +1,4 @@
-"""Command line: `migrate` and `serve` (used by the scripts), `doctor`, `backup`, `verify`, `restore`.
+"""Command line: `migrate`, `serve` and `stop` for the scripts; `doctor`, `autostart`, `backup`, `verify`, `restore`.
 
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
@@ -34,8 +34,59 @@ def migrate() -> None:
 def serve() -> None:
     import uvicorn
 
+    from app.core.lifecycle import on_stop_request
+
     settings = get_settings()
-    uvicorn.run("app.main:create_app", factory=True, host=settings.host, port=settings.port, access_log=False)
+    server = uvicorn.Server(
+        uvicorn.Config(
+            "app.main:create_app",
+            factory=True,
+            host=settings.host,
+            port=settings.port,
+            access_log=False,
+            timeout_graceful_shutdown=10,
+        )
+    )
+
+    def leave() -> None:
+        server.should_exit = True
+
+    on_stop_request(leave)
+    server.run()
+
+
+def stop() -> None:
+    """Ask the running app to stop, then wait. A post that is being uploaded is finished first."""
+    import socket
+    import time
+
+    from app.core.lifecycle import request_stop
+
+    def listening() -> bool:
+        with socket.socket() as probe:
+            probe.settimeout(1)
+            return probe.connect_ex(("127.0.0.1", get_settings().port)) == 0
+
+    if not listening():
+        print("Ứng dụng không chạy.")
+        return
+    request_stop()
+    for _ in range(60):
+        if not listening():
+            print("Đã dừng. Nếu có bài đang tải lên, tiến trình nền gửi nốt rồi mới thoát.")
+            return
+        time.sleep(0.5)
+    sys.exit("Ứng dụng chưa dừng sau 30 giây. Hãy đóng cửa sổ đang chạy nó.")
+
+
+def autostart(state: str) -> None:
+    from app.services import desktop
+
+    if state != "status":
+        desktop.set_autostart(state == "on")
+    info = desktop.autostart_status()
+    print("Tự chạy khi đăng nhập:", "đang bật" if info["enabled"] else "đang tắt")
+    print(f"  {info['path']}")
 
 
 def doctor() -> None:
@@ -97,7 +148,7 @@ def restore(file: Path, *, apply: bool, to: Path | None) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(prog="python -m app.cli")
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("migrate", "serve", "doctor", "backup"):
+    for name in ("migrate", "serve", "stop", "doctor", "backup"):
         commands.add_parser(name)
     commands.add_parser("verify").add_argument("file", type=Path)
     restoring = commands.add_parser("restore")
@@ -105,6 +156,7 @@ def main() -> None:
     mode = restoring.add_mutually_exclusive_group()
     mode.add_argument("--apply", action="store_true", help="replace live data; the app must be stopped")
     mode.add_argument("--to", type=Path, help="unpack into this empty folder instead")
+    commands.add_parser("autostart").add_argument("state", choices=["on", "off", "status"])
     args = parser.parse_args()
     for stream in (sys.stdout, sys.stderr):
         if hasattr(stream, "reconfigure"):
@@ -114,8 +166,10 @@ def main() -> None:
             restore(args.file, apply=args.apply, to=args.to)
         elif args.command == "verify":
             verify(args.file)
+        elif args.command == "autostart":
+            autostart(args.state)
         else:
-            {"migrate": migrate, "serve": serve, "doctor": doctor, "backup": backup}[args.command]()
+            {"migrate": migrate, "serve": serve, "stop": stop, "doctor": doctor, "backup": backup}[args.command]()
     except AppError as exc:
         sys.exit(f"{exc.message} {exc.hint}".strip())
 

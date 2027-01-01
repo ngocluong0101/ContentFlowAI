@@ -21,7 +21,7 @@ from app.core.db import session_scope
 from app.core.errors import AppError, Conflict, NotFound
 from app.core.time import utcnow
 from app.models import Clip, MediaAsset, ProcessingTask, Video, VideoVersion
-from app.services import backup, clips, workflow
+from app.services import analytics, automation, backup, clips, generate, workflow
 from app.services.settings import load_settings
 from app.services.storage import new_file, sha256_file, storage_path
 from app.services.videos import register_video
@@ -74,6 +74,8 @@ def run_task(task_id: int) -> None:
         "analyse": lambda: _analyse(reporter, video_id or 0),
         "transcribe": lambda: _transcribe(reporter, video_id or 0, params),
         "whisper_download": lambda: _download(reporter, params),
+        "ai_task": lambda: _ai_task(reporter, params),
+        "sync_metrics": lambda: _sync_metrics(reporter),
         "backup_full": lambda: _backup_full(reporter),
         "backup_verify": lambda: backup.verify_named(params["name"], reporter.progress, reporter.cancelled),
     }
@@ -99,6 +101,35 @@ def run_task(task_id: int) -> None:
             workflow.refresh_video_status(session, video_id)
     if status == "failed":
         logger.error("Tác vụ #%s (%s) lỗi: %s", task_id, kind, error[:500])
+
+
+def _ai_task(reporter: TaskReporter, params: dict[str, Any]) -> dict[str, Any]:
+    """The prompt is built now, so it uses the newest texts. The answer is checked by whoever asked."""
+    with session_scope() as session:
+        question = automation.build_prompt(session, params["task"], params["context"])
+    reporter.progress(0, "AI trên máy đang viết")
+    text = generate.generate(
+        question["prompt"],
+        json_output=question["json"],
+        # The length of the answer is unknown, so the bar only shows that something happens.
+        on_text=lambda pieces: reporter.progress(min(pieces / 1000, 0.95)),
+        should_cancel=reporter.cancelled,
+    )
+    return {"text": text}
+
+
+def _sync_metrics(reporter: TaskReporter) -> dict[str, Any]:
+    """Every post whose numbers are older than half a day, in batches, stopping when a platform asks to."""
+    reporter.progress(0, "Đang đọc số liệu")
+    updated, errors, before = 0, list[str](), None
+    while True:
+        with session_scope() as session:
+            result = analytics.sync(session, before_id=before, stale_hours=12)
+        updated, errors, before = updated + result["updated"], errors + result["errors"], result["next_id"]
+        if before is None:
+            return {"updated": updated, "errors": errors[:20]}
+        if reporter.cancelled():
+            raise TaskCancelled
 
 
 def _backup_full(reporter: TaskReporter) -> dict[str, Any]:

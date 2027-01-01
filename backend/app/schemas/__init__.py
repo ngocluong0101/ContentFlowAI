@@ -1090,3 +1090,64 @@ class TaskPromptIn(Input):
 class TaskAnswerIn(Input):
     text: str = Field(min_length=1, max_length=200_000)
     video_id: int | None = None
+
+
+# Automation, experiments and this computer
+
+AutomationAction = Literal["continue", "skip", "retry", "cancel", "answer", "ask_again"]
+
+
+class AutomationIn(Input):
+    template: str = Field(max_length=30)
+    name: str = Field(default="", max_length=200)
+    # Steps switched off for this run. Gates cannot be.
+    off: list[Annotated[str, Field(max_length=30)]] = Field(default=[], max_length=20)
+    video_id: int | None = None
+    product_ids: Ids50 = []
+    account_ids: Ids50 = []
+    niche_id: int | None = None
+    brand_kit_id: int | None = None
+    youtube_preset: Literal["youtube_shorts", "youtube_long"] = "youtube_shorts"
+    seconds: int = Field(default=30, ge=5, le=600)
+    count: int = Field(default=5, ge=1, le=20)
+    # Ask the AI for the cuts instead of using pauses and scene changes.
+    ai_clips: bool = False
+    language: Language = "vi"
+    spoken_language: str = Field(default="", pattern=r"^[a-z]{0,3}$")
+    wish: str = Field(default="", max_length=2000)
+    retries: int = Field(default=1, ge=0, le=3)
+
+
+class AutomationActIn(Input):
+    # The step the user was looking at, so a late click cannot decide about another one.
+    step: str = Field(default="", max_length=30)
+    picks: list[int] = Field(default=[], max_length=100)
+    item: str = Field(default="", max_length=100)
+    text: str = Field(default="", max_length=200_000)
+
+
+class ExperimentArm(Input):
+    label: str = Field(min_length=1, max_length=200)
+    note: str = Field(default="", max_length=2000)
+    history_ids: list[int] = Field(default=[], max_length=100)
+    value: float | None = None
+
+
+class ExperimentIn(Input):
+    name: str = Field(min_length=1, max_length=200)
+    hypothesis: str = Field(default="", max_length=5000)
+    variable: Literal["hook", "format", "duration", "time", "audience", "other"] = "hook"
+    audience: str = Field(default="", max_length=500)
+    campaign_id: str = Field(default="", max_length=40)
+    platform: Literal["facebook", "youtube"] = "facebook"
+    metric: str = Field(default="views", max_length=40)
+    window: Literal["24h", "72h", "7d"] = "72h"
+    success: str = Field(default="", max_length=2000)
+    review_on: date | None = None
+    arms: list[ExperimentArm] = Field(min_length=2, max_length=6)
+    status: Literal["planned", "running", "done"] = "planned"
+    conclusion: str = Field(default="", max_length=10_000)
+
+
+class AutostartIn(Input):
+    enabled: bool
