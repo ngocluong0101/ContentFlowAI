@@ -5,7 +5,7 @@
 
 from datetime import timedelta
 
-from sqlalchemy import select, update
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
@@ -37,7 +37,15 @@ def claim_publishing_job(session: Session, worker_id: str) -> int | None:
         .where(
             PublishingJob.status == workflow.SCHEDULED,
             PublishingJob.paused.is_(False),
-            PublishingJob.next_attempt_at.between(oldest, now),
+            # A native post may be uploaded at any moment before it goes public, so a late start is fine.
+            or_(
+                PublishingJob.next_attempt_at.between(oldest, now),
+                and_(
+                    PublishingJob.mode == "native",
+                    PublishingJob.next_attempt_at <= now,
+                    PublishingJob.scheduled_at > now,
+                ),
+            ),
         )
         .order_by(PublishingJob.next_attempt_at, PublishingJob.id)
         .limit(1)
@@ -65,7 +73,10 @@ def claim_poll(session: Session) -> int | None:
     now = utcnow()
     due = (
         select(PublishingJob.id)
-        .where(PublishingJob.status == workflow.PLATFORM_PROCESSING, PublishingJob.next_attempt_at <= now)
+        .where(
+            PublishingJob.status.in_([workflow.PLATFORM_PROCESSING, workflow.REMOTE_SCHEDULED]),
+            PublishingJob.next_attempt_at <= now,
+        )
         .order_by(PublishingJob.next_attempt_at)
         .limit(1)
         .scalar_subquery()
@@ -135,7 +146,9 @@ def mark_missed(session: Session) -> int:
     grace = timedelta(minutes=load_settings(session).missed_grace_minutes)
     overdue = session.scalars(
         select(PublishingJob).where(
-            PublishingJob.status == workflow.SCHEDULED, PublishingJob.next_attempt_at < utcnow() - grace
+            PublishingJob.status == workflow.SCHEDULED,
+            PublishingJob.next_attempt_at < utcnow() - grace,
+            or_(PublishingJob.mode != "native", PublishingJob.scheduled_at <= utcnow()),
         )
     ).all()
     for job in overdue:

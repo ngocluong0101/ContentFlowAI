@@ -6,6 +6,9 @@
 import json
 import logging
 import os
+import time
+from collections.abc import Iterator
+from contextlib import contextmanager
 from functools import lru_cache
 from pathlib import Path
 from typing import Protocol
@@ -102,13 +105,39 @@ class EncryptedFileStore:
     def get(self, key: str) -> str | None:
         return self._load().get(key)
 
+    @contextmanager
+    def _locked(self) -> Iterator[None]:
+        """The API and the worker both write here; without a lock one could drop the other's token."""
+        lock = self._file.with_suffix(".lock")
+        deadline = time.monotonic() + 10
+        while True:
+            try:
+                os.close(os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600))
+                break
+            except (FileExistsError, PermissionError) as exc:
+                try:
+                    abandoned = time.time() - lock.stat().st_mtime > 30
+                except OSError:
+                    abandoned = False
+                if abandoned:
+                    lock.unlink(missing_ok=True)
+                elif time.monotonic() > deadline:
+                    raise Unavailable("Kho bí mật đang bận. Hãy thử lại.", code="secret_store_busy") from exc
+                time.sleep(0.02)
+        try:
+            yield
+        finally:
+            lock.unlink(missing_ok=True)
+
     def set(self, key: str, value: str) -> None:
-        self._save({**self._load(), key: value})
+        with self._locked():
+            self._save({**self._load(), key: value})
 
     def delete(self, key: str) -> None:
-        data = self._load()
-        if data.pop(key, None) is not None:
-            self._save(data)
+        with self._locked():
+            data = self._load()
+            if data.pop(key, None) is not None:
+                self._save(data)
 
 
 def _keyring_works() -> bool:

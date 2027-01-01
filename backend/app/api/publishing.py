@@ -15,8 +15,9 @@ from app.core.db import get_session, matches
 from app.core.time import UtcInput
 from app.integrations.facebook.publisher import COMMENT_PERMISSION, INSIGHT_PERMISSION, REQUIRED_PERMISSIONS
 from app.integrations.registry import PLATFORMS
+from app.integrations.youtube.oauth import REQUIRED_SCOPES, SCOPE_MANAGE
 from app.models import ContentProject, PublishHistory, PublishingJob, SocialAccount
-from app.services import accounts, analytics, jobs
+from app.services import accounts, analytics, jobs, quota, remote, youtube
 
 router = APIRouter(prefix="/api", tags=["publishing"])
 Db = Annotated[Session, Depends(get_session)]
@@ -52,11 +53,89 @@ def platforms() -> list[dict[str, Any]]:
 @router.get("/accounts/facebook")
 def list_accounts(db: Db) -> dict[str, Any]:
     return {
-        "items": [account_out(a) for a in accounts.list_accounts(db)],
+        "items": [account_out(a) for a in accounts.list_accounts(db) if a.platform == "facebook"],
         "required_permissions": REQUIRED_PERMISSIONS,
         "insight_permission": INSIGHT_PERMISSION,
         "comment_permission": COMMENT_PERMISSION,
     }
+
+
+@router.get("/accounts")
+def all_accounts(db: Db) -> dict[str, Any]:
+    """Every connected account, whatever the platform."""
+    return {
+        "items": [account_out(a) for a in accounts.list_accounts(db)],
+        "required_permissions": REQUIRED_PERMISSIONS,
+        "insight_permission": INSIGHT_PERMISSION,
+        "comment_permission": COMMENT_PERMISSION,
+        "youtube": {**youtube.client_state(), "required_scopes": REQUIRED_SCOPES, "manage_scope": SCOPE_MANAGE},
+    }
+
+
+@router.post("/accounts/{account_id}/test")
+def test_any_account(account_id: int, db: Db) -> s.AccountOut:
+    return account_out(accounts.test_account(db, account_id))
+
+
+@router.patch("/accounts/{account_id}")
+def update_any_account(account_id: int, body: s.AccountUpdate, db: Db) -> s.AccountOut:
+    return account_out(accounts.update_account(db, account_id, body.model_dump(exclude_none=True)))
+
+
+@router.post("/accounts/{account_id}/disconnect")
+def disconnect_any(account_id: int, db: Db) -> s.AccountOut:
+    """For YouTube this also withdraws the authorization at Google and deletes the stored statistics."""
+    return account_out(accounts.disconnect(db, account_id))
+
+
+# YouTube connection
+
+
+@router.put("/youtube/client")
+def save_client(body: s.ClientConfigIn) -> dict[str, Any]:
+    return youtube.save_client(body.config)
+
+
+@router.delete("/youtube/client", status_code=204)
+def delete_client(db: Db) -> None:
+    youtube.delete_client(db)
+
+
+def flow_out(flow: youtube.Flow) -> dict[str, Any]:
+    return {
+        "id": flow.id,
+        "status": flow.status,
+        "message": flow.message,
+        "hint": flow.hint,
+        "channels": [vars(c) for c in flow.channels],
+    }
+
+
+@router.post("/youtube/connect", status_code=201)
+def start_connect(body: s.FlowIn, db: Db) -> dict[str, Any]:
+    """The browser opens `auth_url`. Nothing is stored until the user confirms the channel."""
+    flow = youtube.start_flow(db, body.manage, body.account_id)
+    return {**flow_out(flow), "auth_url": flow.url}
+
+
+@router.get("/youtube/connect/{flow_id}")
+def connect_status(flow_id: str) -> dict[str, Any]:
+    return flow_out(youtube.get_flow(flow_id))
+
+
+@router.post("/youtube/connect/{flow_id}/confirm")
+def confirm_connect(flow_id: str, body: s.FlowConfirmIn, db: Db) -> s.AccountOut:
+    return account_out(youtube.confirm_flow(db, flow_id, body.channel_id))
+
+
+@router.delete("/youtube/connect/{flow_id}", status_code=204)
+def cancel_connect(flow_id: str) -> None:
+    youtube.cancel_flow(flow_id)
+
+
+@router.get("/youtube/quota")
+def youtube_quota(db: Db) -> dict[str, Any]:
+    return quota.overview(db)
 
 
 @router.post("/accounts/facebook/discover")
@@ -93,6 +172,7 @@ def disconnect(account_id: int, db: Db) -> s.AccountOut:
 def list_jobs(
     db: Db,
     status: str = "",
+    platform: str = "",
     account_id: int | None = None,
     content_id: int | None = None,
     since: UtcInput | None = None,
@@ -103,6 +183,8 @@ def list_jobs(
     query = select(PublishingJob)
     if status:
         query = query.where(PublishingJob.status.in_(status.split(",")))
+    if platform:
+        query = query.where(PublishingJob.platform == platform)
     if account_id is not None:
         query = query.where(PublishingJob.account_id == account_id)
     if content_id is not None:
@@ -128,7 +210,8 @@ def schedule_bulk(body: s.BulkJobsIn, db: Db) -> list[s.JobOut]:
     return jobs_out(db, jobs.create_many(db, [i.model_dump() for i in body.items]))
 
 
-@router.post("/publishing/facebook", status_code=201)
+@router.post("/publishing/now", status_code=201)
+@router.post("/publishing/facebook", status_code=201, include_in_schema=False)
 def publish_now(body: s.PublishNowIn, db: Db) -> list[s.JobOut]:
     """Queue for immediate publishing. Requires approved content and `confirm: true`."""
     items = [
@@ -146,8 +229,8 @@ def publish_now(body: s.PublishNowIn, db: Db) -> list[s.JobOut]:
 
 @router.post("/jobs/preflight")
 def preflight(body: s.PreflightIn, db: Db) -> dict[str, Any]:
-    """Dry run. Writes nothing and never contacts Facebook."""
-    return jobs.preflight(db, body.content_id, body.account_id, body.scheduled_at, body.allow_repost)
+    """Dry run. Writes nothing and never contacts the platform."""
+    return jobs.preflight(db, body.content_id, body.account_id, body.scheduled_at, body.allow_repost, body.native)
 
 
 @router.get("/jobs/{job_id}")
@@ -208,17 +291,56 @@ def duplicate(job_id: int, body: s.DuplicateIn, db: Db) -> s.JobOut:
     return job_out(db, jobs.duplicate(db, job_id, body.scheduled_at))
 
 
+# Videos already on the platform
+
+
+@router.post("/jobs/{job_id}/remote/refresh")
+def remote_refresh(job_id: int, db: Db) -> s.JobOut:
+    return job_out(db, remote.refresh(db, job_id))
+
+
+@router.post("/jobs/{job_id}/remote/schedule")
+def remote_schedule(job_id: int, body: s.RemoteScheduleIn, db: Db) -> s.JobOut:
+    """Change the public time on YouTube. Succeeds only when YouTube confirms it."""
+    return job_out(db, remote.set_schedule(db, job_id, body.scheduled_at))
+
+
+@router.post("/jobs/{job_id}/remote/unschedule")
+def remote_unschedule(job_id: int, body: s.ConfirmIn, db: Db) -> s.JobOut:
+    """Remove the public time on YouTube. The video stays there as private."""
+    return job_out(db, remote.set_schedule(db, job_id, None))
+
+
+@router.post("/jobs/{job_id}/remote/link")
+def remote_link(job_id: int, body: s.LinkVideoIn, db: Db) -> s.JobOut:
+    return job_out(db, remote.link_video(db, job_id, body.url))
+
+
+@router.post("/publishing/history/manual", status_code=201)
+def record_manual(body: s.ManualPostIn, db: Db) -> s.HistoryOut:
+    """Record a post made by hand. It is shown as such and never counted as posted by the app."""
+    return s.HistoryOut.model_validate(remote.record_manual(db, **body.model_dump()))
+
+
+@router.delete("/publishing/history/{history_id}", status_code=204)
+def delete_manual(history_id: int, db: Db) -> None:
+    remote.delete_manual(db, history_id)
+
+
 @router.get("/publishing/history")
 def history(
     db: Db,
     search: str = "",
     account_id: int | None = None,
+    platform: str = "",
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=200)] = 25,
 ) -> s.Page[s.HistoryOut]:
     query = select(PublishHistory)
     if account_id is not None:
         query = query.where(PublishHistory.account_id == account_id)
+    if platform:
+        query = query.where(PublishHistory.platform == platform)
     if search:
         query = query.where(matches(search, PublishHistory.title))
     total = db.scalar(select(func.count()).select_from(query.subquery())) or 0
@@ -229,25 +351,36 @@ def history(
 
 @router.get("/analytics")
 def get_analytics(
-    db: Db, account_id: int | None = None, since: UtcInput | None = None, until: UtcInput | None = None
+    db: Db,
+    account_id: int | None = None,
+    since: UtcInput | None = None,
+    until: UtcInput | None = None,
+    platform: Annotated[str, Query(pattern="^(facebook|youtube)$")] = "facebook",
 ) -> dict[str, Any]:
-    rows = analytics.latest_rows(db, account_id, since, until)
+    rows = analytics.latest_rows(db, account_id, since, until, platform)
     ages = analytics.at_milestones(db, rows)
     for row in rows:
         row["at_age"] = ages[row["history_id"]]
+    if platform == "youtube":
+        # Shown exactly as received: no totals, rates or trends are calculated from YouTube's numbers.
+        return {"metrics": analytics.YOUTUBE_METRICS, "items": rows, "trend": {}}
     return {"metrics": analytics.METRICS, "items": rows, "trend": analytics.trend(db, [r["history_id"] for r in rows])}
 
 
 @router.post("/analytics/sync")
-def sync_analytics(db: Db, before_id: int | None = None) -> dict[str, Any]:
+def sync_analytics(db: Db, before_id: int | None = None, platform: str = "") -> dict[str, Any]:
     """One batch of up to 50 posts. Repeat with `before_id=next_id` until `next_id` is null."""
-    return analytics.sync(db, before_id)
+    return analytics.sync(db, before_id, platform=platform)
 
 
 @router.get("/analytics/export.csv")
 def export_analytics(
-    db: Db, account_id: int | None = None, since: UtcInput | None = None, until: UtcInput | None = None
+    db: Db,
+    account_id: int | None = None,
+    since: UtcInput | None = None,
+    until: UtcInput | None = None,
+    platform: Annotated[str, Query(pattern="^(facebook|youtube)$")] = "facebook",
 ) -> Response:
-    text = analytics.to_csv(db, analytics.latest_rows(db, account_id, since, until))
+    text = analytics.to_csv(db, analytics.latest_rows(db, account_id, since, until, platform))
     headers = {"Content-Disposition": 'attachment; filename="contentflow-analytics.csv"'}
     return Response(text, media_type="text/csv; charset=utf-8", headers=headers)

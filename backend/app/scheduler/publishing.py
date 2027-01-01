@@ -4,6 +4,9 @@ Duplicate protection: `stage` is committed before each remote call, and any job 
 remote video asks the platform for its state before doing anything else. Publishing is only ever
 requested for the same remote video, so a lost response cannot create a second post.
 
+Session platforms (YouTube) create the video with the last byte of the upload. Before that byte the
+stage becomes `finishing`; from then on a new session is opened only after the old one proved empty.
+
 @author: Ngoc Luong <ngocluongg0101@gmail.com>
 """
 
@@ -15,22 +18,30 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
+
+from sqlalchemy import select
 
 from app.core.db import session_scope
 from app.core.redact import redact
+from app.core.secrets import get_secret_store
 from app.core.time import utcnow
 from app.integrations.base import (
+    BaseAdapter,
     NetworkDownError,
     PermissionDenied,
     PlatformRejected,
     PostText,
     PublisherAdapter,
     PublishError,
+    QuotaExhausted,
     RateLimitError,
     RemoteStatus,
+    SessionAdapter,
     TokenError,
     TransientError,
     UploadCancelled,
+    UploadProbe,
     UploadSession,
 )
 from app.integrations.registry import get_publisher
@@ -45,10 +56,20 @@ from app.models import (
     SocialAccount,
     VideoVersion,
 )
-from app.services import workflow
+from app.services import workflow, youtube
 from app.services.accounts import token_for
-from app.services.content import compose_comment, compose_post, links_for, media_facts, snapshot_intact
-from app.services.jobs import published_last_day, reset_remote
+from app.services.content import (
+    compose_comment,
+    compose_post,
+    file_for,
+    for_account,
+    links_for,
+    media_facts,
+    snapshot_intact,
+    youtube_options,
+)
+from app.services.jobs import SECRET_PREFIX, forget_session, published_last_day, reset_remote
+from app.services.quota import next_reset
 from app.services.settings import UserSettings, load_settings
 from app.services.storage import storage_path
 from app.services.videos import file_unchanged
@@ -58,13 +79,22 @@ logger = logging.getLogger("contentflow.publishing")
 MAX_COMMENT_ATTEMPTS = 3
 PLATFORM_TIMEOUT = timedelta(hours=12)
 RESEND_FINISH_AFTER = timedelta(minutes=2)
+# A video scheduled on the platform must not go out earlier than planned, which a time in the past would cause.
+PUBLISH_MARGIN = timedelta(minutes=1)
+
+
+def _has_manual_steps(payload: dict[str, Any], account_id: int) -> bool:
+    """Steps no API offers: product tags on Facebook, and a link people can actually click on YouTube."""
+    if youtube_options(payload, account_id) is not None:
+        return bool(payload.get("affiliate_links")) and payload.get("affiliate_placement", "none") != "none"
+    return bool(payload.get("needs_product_tag") or payload.get("needs_paid_partnership"))
 
 
 class LeaseLost(Exception):
     """Someone else changed this job while it ran; stop without touching it."""
 
 
-AdapterFactory = Callable[[str, str], PublisherAdapter]
+AdapterFactory = Callable[[str, str], BaseAdapter]
 
 
 def backoff_seconds(attempt: int, retry_after: int = 0) -> int:
@@ -82,15 +112,21 @@ def poll_delay(waited: timedelta) -> timedelta:
 class Context:
     job_id: int
     attempt_id: int | None
-    adapter: PublisherAdapter
-    token: str
+    adapter: BaseAdapter
+    fresh_token: Callable[[], str]
     page_id: str
     path: Path
     post: PostText
     stage: str
     remote_video_id: str | None
     upload_url: str
+    publish_at: datetime | None = None
     responses: list[Any] = field(default_factory=list)
+
+    @property
+    def token(self) -> str:
+        """Asked for every request, because a long upload can outlive one access token."""
+        return self.fresh_token()
 
 
 class PublishRunner:
@@ -105,7 +141,10 @@ class PublishRunner:
         context: Context | None = None
         try:
             context = self._prepare(job_id, attempt_id)
-            self._send(context)
+            if isinstance(context.adapter, SessionAdapter):
+                self._send_session(context, context.adapter)
+            else:
+                self._send(context)
         except LeaseLost:
             with session_scope() as session:
                 self._close_attempt(session, attempt_id, context, "superseded", "", "")
@@ -119,19 +158,32 @@ class PublishRunner:
             self._fail(job_id, attempt_id, context, wrapped)
 
     def poll(self, job_id: int) -> None:
-        """Check a job in `platform_processing` once."""
+        """Check a job that waits for the platform once. Also used when the user asks for a fresh look."""
         try:
             context = self._load(job_id, None)
+            if context.remote_video_id is None:
+                assert isinstance(context.adapter, SessionAdapter)
+                if not self._find_lost_upload(context, context.adapter):
+                    return
             assert context.remote_video_id
             status = context.adapter.status(context.token, context.remote_video_id)
         except TransientError as exc:
             self._wait(job_id, note=exc.message, minimum=getattr(exc, "retry_after", 0))
             return
         except PublishError as exc:
+            if self._hold(job_id, exc):
+                return
             self._settle(job_id, None, None, workflow.NEEDS_REVIEW, exc.code, f"{exc.message} {exc.hint}".strip())
             return
         if status.state == "published":
             self._complete(context, status)
+        elif status.state == "scheduled":
+            self._accepted_schedule(context, status)
+        elif status.state == "private":
+            self._complete(context, status, workflow.UPLOADED_PRIVATE)
+        elif status.state == "missing":
+            message = "Video không còn trên nền tảng. Có thể nó đã bị xóa."
+            self._settle(job_id, None, None, workflow.NEEDS_REVIEW, "remote_missing", message)
         elif status.state == "error":
             self._remote_error(context, status)
         elif context.stage == "finishing" and status.state == "uploaded" and self._finish_is_lost(job_id):
@@ -196,18 +248,25 @@ class PublishRunner:
             snapshot = session.get(ApprovalSnapshot, job.snapshot_id) if job.snapshot_id else None
             if snapshot is None:
                 raise PlatformRejected("Bài không có bản nội dung đã duyệt.", "not_approved")
-            version = session.get_one(VideoVersion, snapshot.version_id)
+            version = session.get_one(VideoVersion, file_for(snapshot, account.id)[0])
+            platform_token = account.platform, account.secret_key
+            if account.platform == "youtube":
+                source = lambda: youtube.access_token(platform_token[1])  # noqa: E731
+            else:
+                fixed = token_for(account)
+                source = lambda: fixed  # noqa: E731
             return Context(
                 job_id=job_id,
                 attempt_id=attempt_id,
                 adapter=self._factory(job.platform, load_settings(session).graph_api_version),
-                token=token_for(account),
+                fresh_token=source,
                 page_id=account.external_id,
                 path=storage_path(version.path),
                 post=compose_post(snapshot.payload, account.id),
                 stage=job.stage,
                 remote_video_id=job.remote_video_id,
                 upload_url=job.upload_url,
+                publish_at=job.scheduled_at if job.mode == "native" else None,
             )
 
     def _prepare(self, job_id: int, attempt_id: int) -> Context:
@@ -216,25 +275,28 @@ class PublishRunner:
         with session_scope() as session:
             job = session.get_one(PublishingJob, job_id)
             snapshot = session.get_one(ApprovalSnapshot, job.snapshot_id)
-            version = session.get_one(VideoVersion, snapshot.version_id)
-            if job.stage in {"finishing", "finished"}:
+            version_id, sha256 = file_for(snapshot, job.account_id)
+            version = session.get_one(VideoVersion, version_id)
+            # Nothing of the file is sent again once the platform has all of it.
+            if job.stage == "finished" or (job.stage == "finishing" and job.remote_video_id):
                 return context
             if snapshot.revoked_at is not None or not snapshot_intact(snapshot):
                 raise PlatformRejected("Nội dung đã thay đổi sau khi duyệt.", "approval_revoked")
-            if not file_unchanged(version) or version.sha256 != snapshot.file_sha256:
+            if not file_unchanged(version) or version.sha256 != sha256:
                 raise PlatformRejected("Tệp video khác với bản đã duyệt.", "file_changed")
             errors = [i.message for i in context.adapter.validate(media_facts(version)) if i.level == "error"]
             if errors:
                 raise PlatformRejected(" ".join(errors), "media_not_accepted")
             if published_last_day(session, job.account_id) >= context.adapter.daily_limit:
                 raise PlatformRejected(
-                    f"Page đã đạt giới hạn {context.adapter.daily_limit} Reels trong 24 giờ.", "daily_limit"
+                    f"Tài khoản đã đạt giới hạn {context.adapter.daily_limit} bài trong 24 giờ.", "daily_limit"
                 )
         return context
 
     # Remote flow
 
     def _send(self, context: Context) -> None:
+        assert isinstance(context.adapter, PublisherAdapter)
         offset = 0
         if context.remote_video_id:
             status = context.adapter.status(context.token, context.remote_video_id)
@@ -258,8 +320,176 @@ class PublishRunner:
         self._upload(context, offset)
         self._finish(context)
 
+    # Session platforms
+
+    def _send_session(self, context: Context, adapter: SessionAdapter) -> None:
+        if context.remote_video_id:
+            return self._await_platform(context)
+        size, received = context.path.stat().st_size, 0
+        if url := self._session_url(context):
+            probe = adapter.probe(context.token, url, size)
+            context.responses.append({"step": "probe", "state": probe.state, "received": probe.received})
+            if probe.state == "complete":
+                return self._received(context, probe)
+            if probe.state == "expired":
+                self._require_nothing_sent(context)
+                self._drop_session(context)
+                url = ""
+            else:
+                received = probe.received
+                self._update(context, stage="started", progress=round(received / size, 4))
+        else:
+            self._require_nothing_sent(context)
+        if not url:
+            self._check_publish_time(context)
+            url = adapter.open_session(context.token, context.post, size, context.publish_at)
+            reference = f"upload-session-{uuid4().hex}"
+            get_secret_store().set(reference, url)
+            context.upload_url = SECRET_PREFIX + reference
+            self._update(context, stage="started", upload_url=context.upload_url, progress=0)
+            context.responses.append({"step": "open_session"})
+        while True:
+            final = received + adapter.chunk_size >= size
+            if final:
+                self._authorize(context, before="started")
+            elif self._cancelled(context):
+                raise UploadCancelled
+            try:
+                probe = adapter.send_chunk(context.token, url, context.path, received, size)
+            except (NetworkDownError, RateLimitError, TokenError):
+                # The platform did not take this chunk, so the video cannot exist yet.
+                if final:
+                    self._update(context, stage="started")
+                raise
+            except TransientError as exc:
+                if not final:
+                    raise
+                context.responses.append({"step": "last_chunk", "unknown": exc.code})
+                return self._await_platform(context)
+            except PublishError:
+                self._drop_session(context)
+                raise
+            if probe.state == "complete":
+                context.responses.append({"step": "upload", "response": probe.raw})
+                return self._received(context, probe)
+            if probe.state == "expired":
+                self._require_nothing_sent(context)
+                self._drop_session(context)
+                raise TransientError("Phiên tải lên đã hết hạn.", "session_expired")
+            if probe.received <= received:
+                self._update(context, stage="started")
+                raise TransientError("Nền tảng chưa nhận thêm dữ liệu.", "upload_stalled")
+            received = probe.received
+            self._update(context, stage="started", progress=round(received / size, 4))
+
+    @staticmethod
+    def _session_url(context: Context) -> str:
+        return (
+            get_secret_store().get(context.upload_url.removeprefix(SECRET_PREFIX)) or "" if context.upload_url else ""
+        )
+
+    @staticmethod
+    def _require_nothing_sent(context: Context) -> None:
+        """Without a usable session nobody can tell whether the last byte arrived. Never upload again by guess."""
+        if context.stage == "finishing":
+            raise PlatformRejected(
+                "Chưa rõ video đã được tải lên hay chưa.",
+                "outcome_unknown",
+                hint="Mở YouTube Studio kiểm tra. Nếu đã có video, dán liên kết của nó vào bài này.",
+            )
+
+    def _cancelled(self, context: Context) -> bool:
+        with session_scope() as session:
+            return self._own(session, context.job_id).cancel_requested
+
+    def _drop_session(self, context: Context) -> None:
+        get_secret_store().delete(context.upload_url.removeprefix(SECRET_PREFIX))
+        context.upload_url = ""
+        self._update(context, stage="", upload_url="", progress=0)
+
+    @staticmethod
+    def _check_publish_time(context: Context) -> None:
+        if context.publish_at and context.publish_at < utcnow() + PUBLISH_MARGIN:
+            raise PlatformRejected(
+                "Đã tới giờ công khai mà video chưa tải xong.",
+                "publish_time_passed",
+                hint="Video chưa xuất hiện trên YouTube. Hãy chọn giờ khác.",
+            )
+
+    def _received(self, context: Context, probe: UploadProbe) -> None:
+        self._store_video(context, probe)
+        self._await_platform(context)
+
+    @staticmethod
+    def _store_video(context: Context, probe: UploadProbe) -> None:
+        """The id is saved first. Only then is the upload session forgotten."""
+        with session_scope() as session:
+            job = session.get_one(PublishingJob, context.job_id)
+            job.remote_video_id, job.stage, job.progress = probe.remote_video_id, "finished", 1
+            job.finished_upload_at = job.finished_upload_at or utcnow()
+        context.remote_video_id, context.stage = probe.remote_video_id, "finished"
+        with session_scope() as session:
+            forget_session(session.get_one(PublishingJob, context.job_id))
+
+    def _find_lost_upload(self, context: Context, adapter: SessionAdapter) -> bool:
+        """The answer to the last chunk was lost. True when the session reports the finished video."""
+        url = self._session_url(context)
+        probe = adapter.probe(context.token, url, context.path.stat().st_size) if url else UploadProbe("expired")
+        if probe.state == "complete":
+            self._store_video(context, probe)
+            return True
+        if probe.state == "expired":
+            self._require_nothing_sent(context)
+        # The platform itself says that bytes are missing, so no video exists.
+        with session_scope() as session:
+            job = session.get_one(PublishingJob, context.job_id)
+            job.stage = "started"
+            grace = timedelta(minutes=load_settings(session).missed_grace_minutes)
+            late = job.mode != "native" and utcnow() > (job.scheduled_at or utcnow()) + grace
+        if late:
+            message = "Video chưa tải xong và đã qua giờ đăng. Bấm Thử lại để đăng ngay, hoặc đổi giờ."
+            self._settle(context.job_id, None, None, workflow.NEEDS_REVIEW, "upload_incomplete", message)
+        else:
+            self._settle(
+                context.job_id, None, None, workflow.SCHEDULED, "upload_incomplete", "Đang tải tiếp phần còn lại."
+            )
+        return False
+
+    def _accepted_schedule(self, context: Context, status: RemoteStatus) -> None:
+        """The platform confirmed the publish time. Check again shortly after that moment."""
+        assert status.publish_at
+        now = utcnow()
+        if now > status.publish_at + PLATFORM_TIMEOUT:
+            message = "Đã quá giờ công khai 12 giờ mà YouTube vẫn để video ở chế độ riêng tư."
+            self._settle(context.job_id, None, None, workflow.NEEDS_REVIEW, "remote_schedule_late", message)
+            return
+        self._settle(context.job_id, None, None, workflow.REMOTE_SCHEDULED, "", "")
+        with session_scope() as session:
+            job = session.get_one(PublishingJob, context.job_id)
+            job.mode, job.scheduled_at, job.visibility = "native", status.publish_at, status.visibility
+            job.next_attempt_at = max(status.publish_at + timedelta(minutes=1), now + timedelta(minutes=5))
+            job.permalink = context.adapter.permalink(context.token, context.remote_video_id or "")
+
+    def _hold(self, job_id: int, exc: PublishError) -> bool:
+        """The video is safe on the platform; only asking about it failed. Keep the state and say so."""
+        with session_scope() as session:
+            job = session.get_one(PublishingJob, job_id)
+            if isinstance(exc, TokenError | PermissionDenied):
+                account = session.get_one(SocialAccount, job.account_id)
+                account.status, account.last_error = "error", f"{exc.message} {exc.hint}".strip()
+            overdue = job.scheduled_at is not None and utcnow() > job.scheduled_at + timedelta(days=1)
+            if job.status not in workflow.REMOTE or (job.status == workflow.REMOTE_SCHEDULED and overdue):
+                return False
+            job.error_code, job.error = exc.code, f"Chưa kiểm tra lại được: {exc.message} {exc.hint}".strip()
+            if job.status == workflow.REMOTE_SCHEDULED:
+                job.next_attempt_at = utcnow() + timedelta(hours=1)
+            return True
+
+    # Platforms with a separate publish request
+
     def _upload(self, context: Context, offset: int) -> None:
         assert context.remote_video_id
+        assert isinstance(context.adapter, PublisherAdapter)
         size = context.path.stat().st_size
         if offset >= size:
             return self._update(context, stage="uploaded", progress=1)
@@ -287,22 +517,27 @@ class PublishRunner:
         context.responses.append({"step": "upload", "response": redact(response)})
         self._update(context, stage="uploaded", progress=1)
 
-    def _finish(self, context: Context) -> None:
-        assert context.remote_video_id
+    def _authorize(self, context: Context, before: str) -> None:
+        """Last point at which an edit, a cancel or a global pause can still stop the post."""
         with session_scope() as session:
             job = self._own(session, context.job_id)
             snapshot = session.get_one(ApprovalSnapshot, job.snapshot_id)
             if snapshot.revoked_at is not None:
                 # Reached only when the platform confirmed that nothing was published yet.
-                context.stage = "uploaded"
+                context.stage = before
                 raise PlatformRejected("Nội dung đã thay đổi sau khi duyệt.", "approval_revoked")
-            # Last point at which a cancel or a global pause can still stop the post.
             if job.cancel_requested:
                 raise UploadCancelled
             if load_settings(session).publishing_paused:
                 raise TransientError("Đang tạm dừng đăng bài.", "paused")
+            self._check_publish_time(context)
             job.stage, job.finished_upload_at = "finishing", utcnow()
         context.stage = "finishing"
+
+    def _finish(self, context: Context) -> None:
+        assert context.remote_video_id
+        assert isinstance(context.adapter, PublisherAdapter)
+        self._authorize(context, before="uploaded")
         try:
             response = context.adapter.finish(context.token, context.page_id, context.remote_video_id, context.post)
         except RateLimitError:
@@ -354,17 +589,24 @@ class PublishRunner:
     def _wait(self, job_id: int, note: str = "", minimum: int = 0) -> None:
         with session_scope() as session:
             job = session.get_one(PublishingJob, job_id)
+            if job.status in workflow.REMOTE:
+                # Nothing is at stake: the platform already has the video and its publish time.
+                job.error = note
+                if job.status == workflow.REMOTE_SCHEDULED:
+                    job.next_attempt_at = utcnow() + max(timedelta(minutes=5), timedelta(seconds=minimum))
+                return
             waited = utcnow() - (job.finished_upload_at or job.updated_at)
             if waited > PLATFORM_TIMEOUT:
                 workflow.transition(job, workflow.NEEDS_REVIEW)
                 job.error_code = "platform_timeout"
-                job.error = "Sau 12 giờ Meta vẫn chưa xác nhận xuất bản. Hãy kiểm tra trên Page rồi bấm Thử lại."
+                job.error = "Sau 12 giờ nền tảng vẫn chưa xác nhận xuất bản. Hãy tự kiểm tra rồi bấm Thử lại."
                 self._refresh(session, job)
                 return
             job.error = note
             job.next_attempt_at = utcnow() + max(poll_delay(waited), timedelta(seconds=minimum))
 
-    def _complete(self, context: Context, status: RemoteStatus) -> None:
+    def _complete(self, context: Context, status: RemoteStatus, target: str = workflow.PUBLISHED) -> None:
+        """Record what the platform confirmed: a visible post, or a video stored as private."""
         assert context.remote_video_id
         link = ""
         try:
@@ -374,17 +616,36 @@ class PublishRunner:
         with session_scope() as session:
             job = session.get_one(PublishingJob, context.job_id)
             snapshot = session.get_one(ApprovalSnapshot, job.snapshot_id)
-            version = session.get_one(VideoVersion, snapshot.version_id)
+            version = session.get_one(VideoVersion, file_for(snapshot, job.account_id)[0])
             account = session.get_one(SocialAccount, job.account_id)
             now = utcnow()
-            if job.status != workflow.PUBLISHED:
-                workflow.transition(job, workflow.PUBLISHED)
-            job.published_at, job.permalink, job.progress = now, link, 1
+            visible = target == workflow.PUBLISHED
+            if visible and job.status == workflow.REMOTE_SCHEDULED and job.scheduled_at and job.scheduled_at < now:
+                # The platform published it at its own time, not when this app looked.
+                now = job.scheduled_at
+            lost_schedule = not visible and job.mode == "native"
+            if job.status != target:
+                workflow.transition(job, target)
+            job.published_at, job.permalink, job.progress = now if visible else None, link, 1
             job.error_code, job.error, job.next_attempt_at = "", "", None
+            job.visibility = status.visibility
+            if not visible and job.scheduled_at and job.scheduled_at > now:
+                # Nobody holds this time any more, so it must not look like an upcoming post.
+                job.scheduled_at = None
+            if lost_schedule:
+                job.error_code = "schedule_not_set"
+                job.error = "Video đang riêng tư và không có lịch công khai trên YouTube."
             if compose_comment(snapshot.payload, account.id):
                 job.comment_status, job.comment_next_at = "pending", now + timedelta(seconds=10)
-            if snapshot.payload.get("needs_product_tag") or snapshot.payload.get("needs_paid_partnership"):
-                job.manual_status = "todo"
+            if _has_manual_steps(snapshot.payload, account.id):
+                job.manual_status = job.manual_status or "todo"
+            history = session.scalar(select(PublishHistory).where(PublishHistory.job_id == job.id))
+            if history is not None:
+                # Uploaded as private before, and looked at again now.
+                history.visibility, history.response = status.visibility, redact(status.raw)
+                history.published_at = now if visible else history.published_at
+                self._refresh(session, job)
+                return
             history = PublishHistory(
                 job_id=job.id,
                 account_id=account.id,
@@ -399,11 +660,12 @@ class PublishRunner:
                 post_id=self._post_id(context, job.id),
                 permalink=link,
                 published_at=now,
+                visibility=status.visibility,
                 response=redact(status.raw),
             )
             session.add(history)
             session.flush()
-            placement = snapshot.payload.get("affiliate_placement", "none")
+            placement = for_account(snapshot.payload, account.id).get("affiliate_placement", "none")
             if placement != "none":
                 session.add_all(
                     PublicationLink(
@@ -420,7 +682,8 @@ class PublishRunner:
             self._close_attempt(session, context.attempt_id, context, "published", "", "")
             page_name = account.name
             self._refresh(session, job)
-        self._log("info", f"Đã đăng thành công bài #{context.job_id} lên “{page_name}”", context.job_id)
+        done = "Đã đăng thành công bài" if visible else "Đã tải lên ở chế độ riêng tư bài"
+        self._log("info", f"{done} #{context.job_id} lên “{page_name}”", context.job_id)
 
     @staticmethod
     def _post_id(context: Context, job_id: int) -> str:
@@ -462,7 +725,12 @@ class PublishRunner:
         job: PublishingJob, exc: PublishError, stage: str, settings: UserSettings
     ) -> tuple[str, datetime | None]:
         now = utcnow()
-        if exc.retryable:
+        if isinstance(exc, QuotaExhausted):
+            # Trying again before the reset only wastes calls.
+            reset = next_reset(now) + timedelta(minutes=5)
+            if job.mode == "native" and job.scheduled_at and reset + timedelta(minutes=30) < job.scheduled_at:
+                return workflow.SCHEDULED, reset
+        elif exc.retryable:
             grace = timedelta(minutes=settings.missed_grace_minutes)
             offline_too_long = isinstance(exc, NetworkDownError) and now > (job.scheduled_at or now) + grace
             if offline_too_long and stage in {"", "started"}:
@@ -499,6 +767,8 @@ class PublishRunner:
                 job.next_attempt_at = None
             if reset:
                 reset_remote(job)
+            elif target == workflow.CANCELLED:
+                forget_session(job)
             self._close_attempt(session, attempt_id, context, outcome or target, code, message)
             self._refresh(session, job)
         if target in {workflow.FAILED, workflow.NEEDS_REVIEW, workflow.MISSED}:

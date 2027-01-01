@@ -24,6 +24,7 @@ from typing import Any
 from app.core.config import BACKEND_DIR, get_settings
 from app.core.errors import Conflict, Invalid, NotFound
 from app.core.time import utcnow
+from app.services.maintenance import strip_youtube_data
 from app.video_engine.tools import TaskCancelled
 
 FORMAT = 1
@@ -60,6 +61,7 @@ def snapshot_database(target: Path) -> str:
     """Consistent copy of a database that may be in use. Returns its schema revision."""
     with closing(sqlite3.connect(get_settings().database_path)) as source, closing(sqlite3.connect(target)) as copy:
         source.backup(copy)
+        strip_youtube_data(copy)
         # One self-contained file, without -wal and -shm companions.
         copy.execute("PRAGMA journal_mode=DELETE")
     return check_database(target)

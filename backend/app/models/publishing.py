@@ -31,6 +31,8 @@ class SocialAccount(Base, IdMixin, TimestampMixin):
     permissions: Mapped[list[str] | None] = mapped_column(JSON)
     last_error: Mapped[str] = mapped_column(Text, default="")
     page_context: Mapped[str] = mapped_column(Text, default="")
+    # Public name such as @channel, on platforms that have one.
+    handle: Mapped[str] = mapped_column(String(100), default="", server_default="")
     preferences: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     is_default: Mapped[bool] = mapped_column(default=False)
 
@@ -55,6 +57,7 @@ class PublishingJob(Base, IdMixin, TimestampMixin):
     status: Mapped[str] = mapped_column(String(30), default="scheduled", index=True)
     # How far the remote flow got: "", started, uploaded, finishing, finished.
     stage: Mapped[str] = mapped_column(String(20), default="")
+    # draft, now, schedule (this computer posts at the time) or native (uploaded now, the platform publishes it).
     mode: Mapped[str] = mapped_column(String(20), default="schedule")
     scheduled_at: Mapped[datetime | None] = mapped_column(index=True)
     next_attempt_at: Mapped[datetime | None] = mapped_column()
@@ -67,7 +70,10 @@ class PublishingJob(Base, IdMixin, TimestampMixin):
     locked_by: Mapped[str | None] = mapped_column(String(100))
     heartbeat_at: Mapped[datetime | None] = mapped_column()
     remote_video_id: Mapped[str | None] = mapped_column(String(100))
+    # Either an upload address that is useless without the token, or "secret:<key>" into the secret store.
     upload_url: Mapped[str] = mapped_column(Text, default="")
+    # Who can see the remote video, as last reported by the platform. Empty when unknown.
+    visibility: Mapped[str] = mapped_column(String(20), default="", server_default="")
     finished_upload_at: Mapped[datetime | None] = mapped_column()
     error_code: Mapped[str] = mapped_column(String(60), default="")
     error: Mapped[str] = mapped_column(Text, default="")
@@ -98,7 +104,7 @@ class PublishingAttempt(Base, IdMixin, TimestampMixin):
 
 
 class PublishHistory(Base, IdMixin, TimestampMixin):
-    """Confirmed publications. Survives deletion of the video or the account."""
+    """Confirmed uploads and publications. Survives deletion of the video or the account."""
 
     __tablename__ = "publish_history"
 
@@ -115,6 +121,9 @@ class PublishHistory(Base, IdMixin, TimestampMixin):
     post_id: Mapped[str] = mapped_column(String(100), default="")
     permalink: Mapped[str] = mapped_column(Text, default="")
     published_at: Mapped[datetime] = mapped_column(index=True)
+    # "api" when the platform confirmed it, "manual" when the user recorded a post made by hand.
+    source: Mapped[str] = mapped_column(String(10), default="api", server_default="api")
+    visibility: Mapped[str] = mapped_column(String(20), default="", server_default="")
     response: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
 
 
@@ -125,3 +134,17 @@ class AnalyticsSnapshot(Base, IdMixin, TimestampMixin):
     metrics: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
     # {"metric": "why it is unavailable"}
     unavailable: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict)
+
+
+class ApiUsage(Base, IdMixin, TimestampMixin):
+    """Calls this app made, per platform quota bucket and quota day. An estimate: other apps are not seen."""
+
+    __tablename__ = "api_usage"
+    __table_args__ = (UniqueConstraint("bucket", "day"),)
+
+    bucket: Mapped[str] = mapped_column(String(30))
+    day: Mapped[str] = mapped_column(String(10))
+    calls: Mapped[int] = mapped_column(default=0)
+    units: Mapped[int] = mapped_column(default=0)
+    # The platform itself said the bucket is empty.
+    exhausted: Mapped[bool] = mapped_column(default=False)

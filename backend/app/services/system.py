@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.time import utcnow
 from app.models import PublishingJob, SocialAccount, Video, WorkerHeartbeat
-from app.services import workflow
+from app.services import quota, workflow
 from app.services.settings import load_settings
 from app.video_engine import whisper
 from app.video_engine.tools import find_tool, tool_version
@@ -44,7 +44,19 @@ def worker_status(session: Session) -> dict[str, Any]:
 
 
 def facebook_status(session: Session) -> dict[str, Any]:
-    accounts = list(session.scalars(select(SocialAccount).where(SocialAccount.status != "disconnected")))
+    return {**_accounts_status(session, "facebook"), "graph_api_version": load_settings(session).graph_api_version}
+
+
+def youtube_status(session: Session) -> dict[str, Any]:
+    return {**_accounts_status(session, "youtube"), "quota": quota.overview(session)}
+
+
+def _accounts_status(session: Session, platform: str) -> dict[str, Any]:
+    accounts = list(
+        session.scalars(
+            select(SocialAccount).where(SocialAccount.status != "disconnected", SocialAccount.platform == platform)
+        )
+    )
     problems = [a.name for a in accounts if a.status == "error"]
     checked = [a.token_checked_at for a in accounts if a.token_checked_at]
     return {
@@ -52,7 +64,6 @@ def facebook_status(session: Session) -> dict[str, Any]:
         "ok": bool(accounts) and not problems,
         "problems": problems,
         "last_checked": max(checked) if checked else None,
-        "graph_api_version": load_settings(session).graph_api_version,
     }
 
 
@@ -82,7 +93,7 @@ def dashboard(session: Session) -> dict[str, Any]:
     }
     upcoming = session.scalars(
         select(PublishingJob)
-        .where(PublishingJob.status == workflow.SCHEDULED)
+        .where(PublishingJob.status.in_([workflow.SCHEDULED, workflow.REMOTE_SCHEDULED]))
         .order_by(PublishingJob.scheduled_at)
         .limit(6)
     )
@@ -90,7 +101,7 @@ def dashboard(session: Session) -> dict[str, Any]:
         "videos": sum(by_video.values()),
         "processing": by_video.get("processing", 0),
         "awaiting_approval": by_video.get("awaiting_approval", 0),
-        "scheduled": by_job.get(workflow.SCHEDULED, 0),
+        "scheduled": by_job.get(workflow.SCHEDULED, 0) + by_job.get(workflow.REMOTE_SCHEDULED, 0),
         "published": by_job.get(workflow.PUBLISHED, 0),
         "failed": by_job.get(workflow.FAILED, 0),
         "attention": by_job.get(workflow.NEEDS_REVIEW, 0) + by_job.get(workflow.MISSED, 0),

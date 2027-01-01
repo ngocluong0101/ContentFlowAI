@@ -21,6 +21,21 @@ from app.services.settings import load_settings
 PREFIX = "contentflow-"
 
 
+def strip_youtube_data(copy: sqlite3.Connection) -> None:
+    """Statistics from the YouTube API stay out of backups.
+
+    YouTube requires deleting them when access is withdrawn, which a stored backup would undo.
+    They can be fetched again while the channel is connected.
+    """
+    copy.execute(
+        "DELETE FROM analytics_snapshots WHERE history_id IN "
+        "(SELECT id FROM publish_history WHERE platform = 'youtube')"
+    )
+    copy.execute("UPDATE publish_history SET response = '{}' WHERE platform = 'youtube'")
+    copy.commit()
+    copy.execute("VACUUM")
+
+
 def backup_database(keep: int) -> Path:
     """Consistent copy through SQLite's backup API, safe while the app is running."""
     settings = get_settings()
@@ -30,6 +45,7 @@ def backup_database(keep: int) -> Path:
         copy = sqlite3.connect(target)
         try:
             source.backup(copy)
+            strip_youtube_data(copy)
             result = copy.execute("PRAGMA integrity_check").fetchone()[0]
         finally:
             copy.close()

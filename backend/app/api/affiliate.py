@@ -239,7 +239,7 @@ def analytics(
 @router.get("/manual-tasks")
 def manual_tasks(db: Db, done: bool = False) -> list[dict[str, Any]]:
     """Published posts with steps that only Facebook's own interface offers, or a comment needing attention."""
-    query = select(PublishingJob).where(PublishingJob.status == workflow.PUBLISHED)
+    query = select(PublishingJob).where(PublishingJob.status.in_([workflow.PUBLISHED, workflow.UPLOADED_PRIVATE]))
     if done:
         query = query.where(PublishingJob.manual_status == "done")
     else:

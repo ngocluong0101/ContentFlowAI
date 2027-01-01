@@ -7,11 +7,18 @@ import re
 from typing import Any
 
 MASK = "***"
-_SECRET_KEYS = re.compile(r"(token|secret|authorization|password|api_?key|appsecret_proof)", re.I)
+_SECRET_KEYS = re.compile(
+    r"(token|secret|authorization|password|api_?key|appsecret_proof|upload_url|code_verifier)", re.I
+)
 _PATTERNS = [
     re.compile(r"((?:access_token|input_token|fb_exchange_token|client_secret|appsecret_proof)=)[^&\s\"']+", re.I),
     re.compile(r"((?:OAuth|Bearer)\s+)[A-Za-z0-9|._\-]{8,}", re.I),
     re.compile(r"()\bEAA[A-Za-z0-9]{10,}"),
+    # Google: access tokens, refresh tokens, client secrets, and resumable upload sessions.
+    re.compile(r"()\bya29\.[A-Za-z0-9_\-.]{8,}"),
+    re.compile(r"()\b1//[A-Za-z0-9_\-]{10,}"),
+    re.compile(r"()\bGOCSPX-[A-Za-z0-9_\-]{8,}"),
+    re.compile(r"((?:upload_id|refresh_token|code_verifier|[?&]code)=)[^&\s\"']+", re.I),
 ]
 
 

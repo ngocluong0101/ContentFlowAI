@@ -1,4 +1,4 @@
-"""The real API and worker with a fake Meta and a throwaway data folder, for browser tests.
+"""The real API and worker with a fake Meta, a fake Google and a throwaway data folder, for browser tests.
 
 Run from `backend/`: `python -m tests.e2e_server`. It refuses every other network host, so it can never
 reach a real Page, and it never touches the user's data.
@@ -32,12 +32,17 @@ def main() -> None:
     from app.core.db import session_scope
     from app.integrations import registry
     from app.integrations.facebook.client import GraphClient
-    from app.services import accounts
+    from app.integrations.youtube.client import YouTubeClient
+    from app.integrations.youtube.oauth import GoogleOAuth
+    from app.services import accounts, quota
     from app.services.settings import save_settings
     from app.worker import Worker
     from tests.conftest import FakeMeta
+    from tests.fake_youtube import ALL_SCOPES, FakeYouTube
 
     fake = FakeMeta()
+    google = FakeYouTube()
+    google.scopes = ALL_SCOPES
 
     def offline(*_: Any, **__: Any) -> None:
         raise httpx.ConnectError("The test server has no network")
@@ -50,6 +55,12 @@ def main() -> None:
 
     registry.make_graph_client = make_client  # type: ignore[assignment]
     accounts.make_graph_client = make_client  # type: ignore[assignment]
+    registry.make_youtube_client = lambda: YouTubeClient(  # type: ignore[assignment]
+        meter=quota.record, transport=httpx.MockTransport(google)
+    )
+    registry.make_google_oauth = lambda client: GoogleOAuth(  # type: ignore[assignment]
+        client, transport=httpx.MockTransport(google)
+    )
     migrate()
     with session_scope() as session:
         save_settings(session, {"safety_min_gap_minutes": 0})

@@ -212,7 +212,7 @@ def set_thumbnail(session: Session, video: Video, at: float) -> None:
 
 def _busy_versions(session: Session, version_ids: list[int]) -> bool:
     """True when a pending post still needs one of these files."""
-    pending = workflow.OCCUPYING - {workflow.PUBLISHED}
+    pending = workflow.OCCUPYING - {workflow.PUBLISHED, workflow.UPLOADED_PRIVATE}
     query = (
         select(PublishingJob.id)
         .join(ApprovalSnapshot, ApprovalSnapshot.id == PublishingJob.snapshot_id)
@@ -244,7 +244,16 @@ def delete_version(session: Session, video_id: int, version_id: int) -> None:
         raise Conflict("Không thể xóa bản gốc. Hãy xóa cả video nếu không cần nữa.")
     if session.scalar(select(ContentProject.id).where(ContentProject.version_id == version_id)):
         raise Conflict("Phiên bản này đang được chọn để đăng. Hãy chọn phiên bản khác trước.", code="version_in_use")
-    if session.scalar(select(ApprovalSnapshot.id).where(ApprovalSnapshot.version_id == version_id).limit(1)):
+    content = session.scalar(select(ContentProject).where(ContentProject.video_id == video_id))
+    if content and any(o.get("version_id") == version_id for o in content.page_overrides.values()):
+        raise Conflict("Phiên bản này đang được chọn riêng cho một tài khoản.", code="version_in_use")
+    snapshots = session.scalars(
+        select(ApprovalSnapshot).where(ApprovalSnapshot.content_id == (content.id if content else 0))
+    )
+    used = {f["version_id"] for s in snapshots for f in s.payload.get("target_files", {}).values()}
+    if version_id in used or session.scalar(
+        select(ApprovalSnapshot.id).where(ApprovalSnapshot.version_id == version_id).limit(1)
+    ):
         raise Conflict("Phiên bản này đã từng được duyệt nên cần giữ lại để đối chiếu.", code="version_in_use")
     path = version.path
     session.execute(delete(VideoVersion).where(VideoVersion.id == version_id))

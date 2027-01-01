@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 from typing import Any
 from zoneinfo import ZoneInfo
 
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.core.time import utcnow
@@ -19,6 +19,8 @@ from app.models import AnalyticsSnapshot, PublishHistory, SocialAccount
 from app.services.accounts import token_for
 from app.services.settings import load_settings
 
+# What the YouTube Data API returns for a video. Kept apart from Facebook: a "view" is not the same thing there.
+YOUTUBE_METRICS = {"views": "Lượt xem", "reactions": "Lượt thích", "comments": "Bình luận"}
 METRICS = {
     "views": "Lượt xem",
     "reach": "Người tiếp cận",
@@ -50,7 +52,7 @@ def with_engagement(metrics: dict[str, Any], unavailable: dict[str, Any]) -> tup
     return metrics, unavailable
 
 
-def sync(session: Session, before_id: int | None = None, limit: int = SYNC_BATCH) -> dict[str, Any]:
+def sync(session: Session, before_id: int | None = None, limit: int = SYNC_BATCH, platform: str = "") -> dict[str, Any]:
     """Fetch metrics for one batch of posts, newest first. Call again with `next_id` until it is None."""
     query = (
         select(PublishHistory, SocialAccount)
@@ -61,6 +63,8 @@ def sync(session: Session, before_id: int | None = None, limit: int = SYNC_BATCH
     )
     if before_id is not None:
         query = query.where(PublishHistory.id < before_id)
+    if platform:
+        query = query.where(PublishHistory.platform == platform)
     rows = [(h, a) for h, a in session.execute(query)]
     updated, errors, limited = _fetch(session, rows)
     more = len(rows) == limit and not limited
@@ -84,6 +88,10 @@ def _fetch(session: Session, rows: list[tuple[PublishHistory, SocialAccount]]) -
             errors.append(f"{account.name}: {exc.message} {exc.hint}".strip())
             continue
         except PublishError as exc:
+            if exc.code == "yt_missing":
+                # YouTube requires dropping the numbers of a video that no longer exists.
+                session.execute(delete(AnalyticsSnapshot).where(AnalyticsSnapshot.history_id == history.id))
+                session.commit()
             errors.append(f"{history.title or history.remote_video_id}: {exc.message}")
             continue
         session.add(AnalyticsSnapshot(history_id=history.id, metrics=metrics, unavailable=unavailable))
@@ -132,7 +140,11 @@ def at_milestones(session: Session, rows: list[dict[str, Any]]) -> dict[int, dic
 
 
 def latest_rows(
-    session: Session, account_id: int | None = None, since: datetime | None = None, until: datetime | None = None
+    session: Session,
+    account_id: int | None = None,
+    since: datetime | None = None,
+    until: datetime | None = None,
+    platform: str = "facebook",
 ) -> list[dict[str, Any]]:
     newest = select(func.max(AnalyticsSnapshot.id)).group_by(AnalyticsSnapshot.history_id)
     query = (
@@ -141,6 +153,7 @@ def latest_rows(
             AnalyticsSnapshot,
             (AnalyticsSnapshot.history_id == PublishHistory.id) & AnalyticsSnapshot.id.in_(newest),
         )
+        .where(PublishHistory.platform == platform, PublishHistory.source == "api")
         .order_by(PublishHistory.published_at.desc())
     )
     if account_id:
@@ -151,7 +164,10 @@ def latest_rows(
         query = query.where(PublishHistory.published_at <= until)
     rows = []
     for history, snapshot in session.execute(query):
-        metrics, unavailable = with_engagement(snapshot.metrics, snapshot.unavailable) if snapshot else ({}, {})
+        metrics, unavailable = (snapshot.metrics, snapshot.unavailable) if snapshot else ({}, {})
+        if snapshot and platform != "youtube":
+            # YouTube's policy forbids deriving new metrics from its numbers.
+            metrics, unavailable = with_engagement(metrics, unavailable)
         rows.append(
             {
                 "history_id": history.id,

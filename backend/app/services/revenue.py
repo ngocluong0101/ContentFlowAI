@@ -193,7 +193,12 @@ def _views(session: Session, account_id: int | None) -> dict[int, int]:
     query = (
         select(PublishHistory.video_id, AnalyticsSnapshot.metrics)
         .join(AnalyticsSnapshot, AnalyticsSnapshot.history_id == PublishHistory.id)
-        .where(AnalyticsSnapshot.id.in_(newest), PublishHistory.video_id.is_not(None))
+        .where(
+            AnalyticsSnapshot.id.in_(newest),
+            PublishHistory.video_id.is_not(None),
+            # YouTube counts views differently, and its policy forbids mixing its numbers into new metrics.
+            PublishHistory.platform == "facebook",
+        )
     )
     if account_id:
         query = query.where(PublishHistory.account_id == account_id)

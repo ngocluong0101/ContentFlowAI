@@ -27,7 +27,7 @@ from app.models import ProcessingTask, PublishingJob, WorkerHeartbeat
 from app.scheduler import queue
 from app.scheduler.media import run_task
 from app.scheduler.publishing import PublishRunner
-from app.services import workflow
+from app.services import workflow, youtube
 from app.services.analytics import sync_due
 from app.services.maintenance import backup_database, backup_is_due, cleanup
 from app.services.settings import load_settings
@@ -118,6 +118,7 @@ class Worker:
     @staticmethod
     def _collect_metrics() -> None:
         with session_scope() as session:
+            youtube.verify_due(session)
             if saved := sync_due(session):
                 log_event(
                     "info", "analytics", f"Đã tự cập nhật số liệu của {saved} bài theo mốc 24 giờ, 72 giờ, 7 ngày."

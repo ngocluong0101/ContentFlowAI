@@ -14,6 +14,7 @@ from app import schemas as s
 from app.core.db import get_session
 from app.core.errors import Invalid, NotFound
 from app.integrations.registry import get_publisher
+from app.integrations.youtube.publisher import check_post
 from app.models import ContentContext, ContentProject, SocialAccount, Video, VideoVersion
 from app.services import content as service
 from app.services.affiliate import link_issues, products_of
@@ -24,6 +25,15 @@ router = APIRouter(prefix="/api", tags=["content"])
 Db = Annotated[Session, Depends(get_session)]
 
 
+def _facebook_target(db: Session, content: ContentProject) -> int | None:
+    """The comment preview belongs to a platform on which the app comments."""
+    targets = content.target_account_ids
+    found = db.scalar(
+        select(SocialAccount.id).where(SocialAccount.id.in_(targets), SocialAccount.platform == "facebook").limit(1)
+    )
+    return found or next(iter(targets), None)
+
+
 def content_out(db: Session, content: ContentProject) -> s.ContentOut:
     out = s.ContentOut.model_validate(content)
     if content.status == "approved" and (snapshot := service.current_snapshot(db, content)):
@@ -31,17 +41,31 @@ def content_out(db: Session, content: ContentProject) -> s.ContentOut:
     payload = service.build_payload(db, content)
     products = products_of(db, content.video_id)
     out.product_ids = [p.id for p in products]
-    out.comment_preview = service.compose_comment(payload, next(iter(content.target_account_ids), None))
-    names = {a.id: a.name for a in db.scalars(select(SocialAccount))}
+    out.comment_preview = service.compose_comment(payload, _facebook_target(db, content))
+    accounts = {a.id: a for a in db.scalars(select(SocialAccount))}
+    version_name = load_settings(db).graph_api_version
     for account_id in content.target_account_ids or [None]:
         post = service.compose_post(payload, account_id)
-        page = names.get(account_id, "") if account_id else ""
-        out.previews.append(s.PostPreview(account_id=account_id, page_name=page, title=post.title, text=post.text))
-    version = db.get(VideoVersion, content.version_id)
-    if version:
-        adapter = get_publisher("facebook", load_settings(db).graph_api_version)
-        found = adapter.validate(service.media_facts(version))
-        out.issues = [{"level": i.level, "message": i.message} for i in found]
+        account = accounts.get(account_id) if account_id else None
+        platform = account.platform if account else "facebook"
+        own = content.page_overrides.get(str(account_id), {}).get("version_id")
+        version = db.get(VideoVersion, own or content.version_id)
+        found = get_publisher(platform, version_name).validate(service.media_facts(version)) if version else []
+        found += check_post(post) if platform == "youtube" else []
+        issues = [{"level": i.level, "message": i.message} for i in found]
+        name = account.name if account else ""
+        out.previews.append(
+            s.PostPreview(
+                account_id=account_id,
+                page_name=name,
+                platform=platform,
+                title=post.title,
+                text=post.text,
+                issues=issues,
+            )
+        )
+        prefix = f"{name}: " if len(content.target_account_ids) > 1 else ""
+        out.issues += [{"level": i.level, "message": prefix + i.message} for i in found]
     written = "\n".join(
         [content.caption, content.cta, *(o.get("caption", "") for o in content.page_overrides.values())]
     )

@@ -29,6 +29,18 @@ INFO = PlatformInfo(
     name="Facebook Reels",
     available=True,
     docs_url="https://developers.facebook.com/docs/video-api/guides/reels-publishing/",
+    capabilities={
+        "oauth": "no",
+        "token_refresh": "no",
+        "validation": "yes",
+        "resumable_upload": "yes",
+        "native_schedule": "no",
+        "local_schedule": "yes",
+        "analytics": "optional",
+        "comment": "optional",
+        "affiliate_link": "yes",
+        "manual_export": "yes",
+    },
 )
 REQUIRED_PERMISSIONS = ["pages_show_list", "pages_read_engagement", "pages_manage_posts"]
 INSIGHT_PERMISSION = "read_insights"

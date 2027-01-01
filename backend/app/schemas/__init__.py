@@ -137,10 +137,29 @@ class AssetOut(Out):
 # Content
 
 
+class YouTubeOptions(Input):
+    """Only fields documented for videos.insert. `made_for_kids` stays null until the user answers."""
+
+    tags: list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]] = Field(
+        default=[], max_length=100
+    )
+    category_id: str = Field(default="22", pattern=r"^\d{1,4}$")
+    language: str = Field(default="vi", pattern=r"^([A-Za-z]{2,3}(-[A-Za-z0-9]{2,8})*)?$")
+    privacy: Literal["private", "unlisted", "public"] = "private"
+    made_for_kids: bool | None = None
+    paid_promotion: bool = False
+    synthetic_media: bool = False
+    notify_subscribers: bool = False
+    links_in_description: bool = False
+
+
 class PageOverride(Input):
     title: str = Field(default="", max_length=300)
     caption: str = Field(default="", max_length=20000)
     hashtags: list[str] = Field(default=[], max_length=60)
+    # A rendered version for this account only. None uses the version chosen for the content.
+    version_id: int | None = None
+    youtube: YouTubeOptions | None = None
 
 
 class ContentUpdate(Input):
@@ -189,8 +208,10 @@ class SnapshotOut(Out):
 class PostPreview(BaseModel):
     account_id: int | None
     page_name: str
+    platform: str = "facebook"
     title: str
     text: str
+    issues: list[dict[str, str]] = []
 
 
 class ContentOut(Out):
@@ -418,6 +439,7 @@ class AccountOut(Out):
     platform: str
     external_id: str
     name: str
+    handle: str
     avatar_url: str
     status: str
     token_hint: str
@@ -434,7 +456,7 @@ class AccountOut(Out):
 class JobIn(Input):
     content_id: int
     account_id: int
-    mode: Literal["schedule", "draft"] = "schedule"
+    mode: Literal["schedule", "native", "draft"] = "schedule"
     scheduled_at: UtcInput | None = None
     allow_repost: bool = False
 
@@ -449,6 +471,45 @@ class PreflightIn(Input):
     account_id: int
     scheduled_at: UtcInput | None = None
     allow_repost: bool = False
+    native: bool = False
+
+
+class ClientConfigIn(Input):
+    """Content of the JSON file downloaded from Google Cloud."""
+
+    config: str = Field(min_length=10, max_length=20_000)
+
+
+class FlowIn(Input):
+    # Also ask for the permission to change or remove a schedule that is already on YouTube.
+    manage: bool = False
+    account_id: int | None = None
+
+
+class FlowConfirmIn(Input):
+    channel_id: str = Field(max_length=100)
+
+
+class RemoteScheduleIn(Input):
+    scheduled_at: UtcInput
+    confirm: Literal[True]
+
+
+class ConfirmIn(Input):
+    confirm: Literal[True]
+
+
+class LinkVideoIn(Input):
+    url: str = Field(min_length=10, max_length=500)
+
+
+class ManualPostIn(Input):
+    platform: Literal["facebook", "youtube", "instagram", "tiktok"]
+    url: str = Field(min_length=10, max_length=1000)
+    page_name: str = Field(default="", max_length=300)
+    title: str = Field(default="", max_length=300)
+    video_id: int | None = None
+    published_at: UtcInput
 
 
 class PublishNowIn(Input):
@@ -487,6 +548,8 @@ class JobOut(Out):
     error: str
     published_at: datetime | None
     permalink: str
+    visibility: str
+    remote_video_id: str | None
     comment_status: str
     comment_error: str
     manual_status: str
@@ -523,6 +586,8 @@ class HistoryOut(Out):
     post_id: str
     permalink: str
     published_at: datetime
+    source: str
+    visibility: str
     response: dict[str, Any]
 
 

@@ -14,6 +14,10 @@ SCHEDULED = "scheduled"
 UPLOADING = "uploading"
 PLATFORM_PROCESSING = "platform_processing"
 PUBLISHED = "published"
+# The platform holds the video and publishes it at the agreed time, even when this computer is off.
+REMOTE_SCHEDULED = "remote_scheduled"
+# Uploaded and confirmed, visible only to the channel owner.
+UPLOADED_PRIVATE = "uploaded_private"
 FAILED = "failed"
 NEEDS_REVIEW = "needs_review"
 MISSED = "missed"
@@ -23,7 +27,9 @@ TRANSITIONS: dict[str, set[str]] = {
     DRAFT: {SCHEDULED, CANCELLED},
     SCHEDULED: {UPLOADING, MISSED, NEEDS_REVIEW, FAILED, CANCELLED, SCHEDULED, DRAFT},
     UPLOADING: {PLATFORM_PROCESSING, PUBLISHED, FAILED, NEEDS_REVIEW, SCHEDULED, MISSED, CANCELLED},
-    PLATFORM_PROCESSING: {PUBLISHED, FAILED, NEEDS_REVIEW, SCHEDULED},
+    PLATFORM_PROCESSING: {PUBLISHED, REMOTE_SCHEDULED, UPLOADED_PRIVATE, FAILED, NEEDS_REVIEW, SCHEDULED},
+    REMOTE_SCHEDULED: {REMOTE_SCHEDULED, PUBLISHED, UPLOADED_PRIVATE, PLATFORM_PROCESSING, FAILED, NEEDS_REVIEW},
+    UPLOADED_PRIVATE: {UPLOADED_PRIVATE, REMOTE_SCHEDULED, PUBLISHED, PLATFORM_PROCESSING, FAILED, NEEDS_REVIEW},
     # Retrying always reconciles with the platform before sending anything.
     FAILED: {SCHEDULED, CANCELLED},
     NEEDS_REVIEW: {SCHEDULED, PLATFORM_PROCESSING, PUBLISHED, CANCELLED},
@@ -32,8 +38,10 @@ TRANSITIONS: dict[str, set[str]] = {
     CANCELLED: {SCHEDULED},
 }
 IN_FLIGHT = {UPLOADING, PLATFORM_PROCESSING}
+# The video exists on the platform but is not public yet.
+REMOTE = {REMOTE_SCHEDULED, UPLOADED_PRIVATE}
 # States in which another post of the same video to the same Page would be a duplicate.
-OCCUPYING = {SCHEDULED, UPLOADING, PLATFORM_PROCESSING, NEEDS_REVIEW, MISSED, PUBLISHED}
+OCCUPYING = {SCHEDULED, UPLOADING, PLATFORM_PROCESSING, NEEDS_REVIEW, MISSED, PUBLISHED, *REMOTE}
 
 
 def transition(job: PublishingJob, target: str) -> None:
@@ -47,7 +55,17 @@ def transition(job: PublishingJob, target: str) -> None:
 
 
 # The job state that most needs the user's attention wins.
-_JOB_PRIORITY = [UPLOADING, PLATFORM_PROCESSING, NEEDS_REVIEW, MISSED, FAILED, SCHEDULED, PUBLISHED]
+_JOB_PRIORITY = [
+    UPLOADING,
+    PLATFORM_PROCESSING,
+    NEEDS_REVIEW,
+    MISSED,
+    FAILED,
+    SCHEDULED,
+    REMOTE_SCHEDULED,
+    PUBLISHED,
+    UPLOADED_PRIVATE,
+]
 
 
 def refresh_video_status(session: Session, video_id: int) -> None:
@@ -66,7 +84,7 @@ def refresh_video_status(session: Session, video_id: int) -> None:
         jobs = set(session.scalars(select(PublishingJob.status).where(PublishingJob.content_id == content.id)))
     active = next((s for s in _JOB_PRIORITY if s in jobs), None)
     # An edit after publishing reopens the video; the old publication stays in the history.
-    if active == PUBLISHED and content and content.status != "approved":
+    if active in {PUBLISHED, UPLOADED_PRIVATE} and content and content.status != "approved":
         active = None
     if busy and active not in IN_FLIGHT:
         video.status = "processing"

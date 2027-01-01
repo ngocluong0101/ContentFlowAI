@@ -82,6 +82,9 @@ class UserSettings(BaseModel):
     safety_daily_cap: int = Field(default=5, ge=1, le=30)
     missed_grace_minutes: int = Field(default=10, ge=1, le=720)
     max_publish_attempts: int = Field(default=5, ge=1, le=10)
+    # Google's default daily quotas. Change them when the Cloud Console shows other numbers.
+    youtube_upload_quota: int = Field(default=100, ge=1, le=100_000)
+    youtube_unit_quota: int = Field(default=10_000, ge=1, le=100_000_000)
     posting_slots: list[PostingSlot] = Field(default_factory=list)
 
     max_concurrent_tasks: int = Field(default=1, ge=1, le=4)

@@ -17,6 +17,7 @@ from app.models.content import ApprovalSnapshot, ContentContext, ContentProject
 from app.models.prompt import PromptRun, PromptTemplate, PromptVersion
 from app.models.publishing import (
     AnalyticsSnapshot,
+    ApiUsage,
     PublishHistory,
     PublishingAttempt,
     PublishingJob,
@@ -30,6 +31,7 @@ __all__ = [
     "AffiliateRecord",
     "AffiliateReport",
     "AnalyticsSnapshot",
+    "ApiUsage",
     "AppSetting",
     "ApprovalSnapshot",
     "AttributionDecision",

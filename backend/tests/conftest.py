@@ -23,6 +23,7 @@ from app.core.time import utcnow
 from app.integrations.facebook.client import GraphClient
 from app.scheduler.publishing import PublishRunner
 from app.video_engine.tools import find_tool
+from tests.fake_youtube import FakeYouTube
 
 PAGE_ID = "1000"
 PAGE_TOKEN = "EAATestPageToken0123456789abcdWXYZ"
@@ -256,6 +257,27 @@ def meta(env: Path, monkeypatch: pytest.MonkeyPatch) -> FakeMeta:
 
     monkeypatch.setattr(registry, "make_graph_client", make_client)
     monkeypatch.setattr(accounts, "make_graph_client", make_client)
+    return fake
+
+
+@pytest.fixture
+def youtube(env: Path, monkeypatch: pytest.MonkeyPatch) -> FakeYouTube:
+    fake = FakeYouTube()
+    from app.integrations import registry
+    from app.integrations.youtube.client import YouTubeClient
+    from app.integrations.youtube.oauth import GoogleOAuth, OAuthClient
+    from app.services import quota
+    from app.services import youtube as service
+
+    def make_client() -> YouTubeClient:
+        return YouTubeClient(meter=quota.record, transport=httpx.MockTransport(fake))
+
+    def make_oauth(client: OAuthClient) -> GoogleOAuth:
+        return GoogleOAuth(client, transport=httpx.MockTransport(fake))
+
+    monkeypatch.setattr(registry, "make_youtube_client", make_client)
+    monkeypatch.setattr(registry, "make_google_oauth", make_oauth)
+    service.forget_access_tokens()
     return fake
 
 

@@ -36,6 +36,7 @@ def health(db: Db) -> dict[str, Any]:
         "ffmpeg": ffmpeg,
         "worker": worker,
         "facebook": system.facebook_status(db),
+        "youtube": system.youtube_status(db),
         "whisper": system.whisper_status(db),
         "disk": system.disk_status(),
         "publishing_paused": load_settings(db).publishing_paused,
