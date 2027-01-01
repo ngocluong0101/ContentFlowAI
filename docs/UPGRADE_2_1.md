@@ -60,7 +60,23 @@ Bản 2.0 (`1c81554`): 224 test backend, 8 test frontend đạt; Ruff, MyPy, Typ
 
 ### Windows
 
-CI giờ chạy cả `windows-latest`. Đã rà mã và sửa việc đọc thông báo của FFmpeg, thêm `.gitattributes` cho tệp `.sh`. **Chưa chạy lần nào trên Windows**, nên lượt đầu có thể lộ lỗi mới.
+CI chạy cả `windows-latest`. [Lượt 53093808694](https://github.com/ngocluong0101/ContentFlowAI/actions/runs/53093808694) (commit `d8e13da`) là lượt đầu trên Windows:
+
+| Job | Kết quả |
+| --- | --- |
+| Backend Linux | 310/310 đạt |
+| Backend Windows | 309/310 đạt |
+| Frontend Linux và Windows, gồm 15 test trình duyệt | Đạt |
+
+**Test hỏng:** `test_filename_stays_one_argument` ghi cứng đường dẫn kiểu Linux, còn Windows dùng dấu `\`. Mã tạo lệnh FFmpeg không sai. Test giờ kiểm tra cả đường dẫn Linux lẫn Windows trên mọi hệ điều hành: tên tệp phải nằm ngay sau `-i`, đúng từng ký tự, và không xuất hiện ở đối số nào khác. Khi cố tình làm hỏng mã theo ba cách (bỏ `file:`, tách theo dấu cách, thêm dấu nháy), test đều báo lỗi.
+
+Kết quả chạy lại trên Linux sau khi sửa: 311 test backend, 8 test frontend, 15 test trình duyệt đạt; lint, kiểm tra kiểu và build sạch. **Kết quả trên Windows chờ lượt CI tiếp theo.**
+
+**Cảnh báo `ConnectionResetError: [WinError 10054]`:** không cần sửa. Trình duyệt ngắt kết nối trước, rồi asyncio trên Windows gặp lỗi khi đóng phía còn lại. Lúc đó ứng dụng đã xử lý xong kết nối.
+
+- Theo mô phỏng trên Linux, các yêu cầu vẫn được trả lời đủ. Tác dụng phụ duy nhất là máy chủ API có thể không tự thoát khi tắt ứng dụng.
+- `start.ps1` đã dừng hẳn tiến trình sau 20 giây. API không có việc dọn dẹp nào lúc tắt, còn worker là tiến trình riêng nên không bị ảnh hưởng.
+- Không ẩn cảnh báo này, vì làm vậy có thể che lỗi kết nối thật.
 
 ## Phần đã thay đổi
 
