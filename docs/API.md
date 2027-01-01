@@ -6,6 +6,7 @@ Tài liệu tương tác, luôn khớp với mã: <http://127.0.0.1:8790/api/doc
 - Mọi đường dẫn bắt đầu bằng `/api`. Thời gian là ISO 8601 UTC.
 - Danh sách phân trang trả về `{items, total, page, page_size}`.
 - Tham số `search` không phân biệt hoa thường và dấu: `may xay` tìm ra "Máy xay".
+- Tiền là số nguyên ở đơn vị nhỏ nhất của loại tiền: `1250` với `USD` là 12,50 USD.
 - Lỗi luôn có dạng `{"error": {"code", "message", "hint", "details"}}`.
 - API không có đăng nhập, chỉ lắng nghe trên 127.0.0.1. Yêu cầu ghi từ trang web khác bị chặn bằng kiểm tra `Origin` và `Host`.
 
@@ -16,9 +17,11 @@ Tài liệu tương tác, luôn khớp với mã: <http://127.0.0.1:8790/api/doc
 | Nội dung | `POST /videos/{id}/content`, `PATCH /content/{id}`, `POST /content/{id}/status`, `/approve`, `/export` |
 | Prompt và AI | `/prompts`, `/prompts/render`, `/contexts`, `POST /ai/import-result`, `GET /ai/models`, `POST /ai/generate` (SSE) |
 | Tài khoản | `/accounts/facebook`, `/discover`, `/connect`, `/{id}/test`, `/{id}/disconnect` |
-| Đăng bài | `POST /publishing/facebook`, `POST /jobs/schedule`, `/jobs/schedule-bulk`, `POST /jobs/{id}/reschedule`, `/cancel`, `/retry`, `/duplicate`, `GET /publishing/history` |
-| Affiliate | `/affiliate/products`, `/affiliate/import/preview`, `/affiliate/products/import`, `/affiliate/reports`, `/affiliate/analytics`, `/affiliate/manual-tasks` |
-| Số liệu | `GET /analytics` (có `trend` theo ngày), `/affiliate/analytics?sub_id=` |
-| Hệ thống | `GET /health`, `/dashboard`, `/settings`, `/logs`, `/backups` |
+| Đăng bài | `POST /publishing/facebook`, `POST /jobs/schedule`, `/jobs/schedule-bulk`, `POST /jobs/preflight` (chạy thử), `POST /jobs/{id}/pause`, `/resume`, `/reschedule`, `/cancel`, `/retry`, `/duplicate`, `GET /publishing/history` |
+| Affiliate | `/affiliate/products`, `/affiliate/import/preview`, `/affiliate/products/import`, `/affiliate/reports`, `/affiliate/analytics`, `/affiliate/manual-tasks`, `POST /affiliate/reports/{id}/revert`, `/restore` (`DELETE` tương đương `revert`) |
+| Link theo dõi | `GET/POST /affiliate/links`, `PUT/DELETE /affiliate/links/{id}` |
+| Doanh thu | `GET /affiliate/revenue`, `/affiliate/revenue/rows`, `/affiliate/revenue/rows/{row_key}`, `/affiliate/revenue/export`, `POST /affiliate/revenue/attributions` |
+| Số liệu | `GET /analytics` (có `trend` theo ngày và `at_age` theo mốc 24 giờ, 72 giờ, 7 ngày), `POST /analytics/sync?before_id=` (mỗi lượt 50 bài, lặp tới khi `next_id` rỗng), `/affiliate/analytics?sub_id=` |
+| Hệ thống | `GET /health`, `/dashboard`, `/settings`, `/logs`, `/backups`, `POST /backups/full`, `POST /backups/{name}/verify` |
 
 Đăng ngay và lên lịch hàng loạt bắt buộc có `"confirm": true`. Duyệt bắt buộc gửi `revision` mà người dùng đã xem; nếu nội dung đã đổi, API trả về `stale_revision`.

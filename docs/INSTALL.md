@@ -87,6 +87,26 @@ Khi sửa giao diện, chạy `npm run dev` rồi mở <http://127.0.0.1:5290>.
 | Phụ đề gắn cứng sai phông | Phông chữ phải được cài trên máy |
 | "Ổ đĩa sắp đầy" | Dọn ổ đĩa hoặc dùng Dọn tệp tạm trong Cài đặt |
 
+## Kiểm tra môi trường
+
+```bash
+cd backend
+.venv/bin/python -m app.cli doctor        # Windows: .venv\Scripts\python.exe -m app.cli doctor
+```
+
+Lệnh chỉ đọc, cho biết Python, FFmpeg, ổ đĩa, cơ sở dữ liệu, worker, Whisper và Ollama có sẵn sàng không.
+
+## Máy ngủ, tắt máy và tự khởi động
+
+Lịch đăng do worker trên máy bạn thực hiện. Khi máy ngủ hoặc tắt, không bài nào được đăng. Bài trễ quá mức cho phép chuyển sang **Lỡ lịch** và chờ bạn quyết định, không đăng bù hàng loạt.
+
+- Trên Windows: Settings > System > Power, đặt Sleep là Never khi cắm sạc trong thời gian có lịch.
+- Muốn tự chạy khi đăng nhập Windows (tùy chọn, **chưa chạy thử trên Windows**): nhấn `Win+R`, gõ `shell:startup`, tạo shortcut với đích dưới đây, thay đường dẫn bằng thư mục của bạn. Xóa shortcut để tắt.
+
+```text
+powershell -ExecutionPolicy Bypass -WindowStyle Minimized -File "C:\duong-dan\ContentFlowAI\scripts\start.ps1"
+```
+
 ## Sao lưu và chuyển máy
 
-Cơ sở dữ liệu tự sao lưu hằng ngày vào `backups/`, và trước mỗi lần nâng cấp schema. Bản sao lưu **không** gồm video và token. Chuyển máy: dừng ứng dụng, chép `backend/data/` và `storage/`, cài đặt lại rồi kết nối lại Page.
+Xem [BACKUP_RESTORE.md](BACKUP_RESTORE.md).

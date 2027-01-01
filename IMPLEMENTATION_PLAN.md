@@ -57,7 +57,8 @@ Ký hiệu: ✅ đã kiểm chứng · 🟡 đã viết, chưa kiểm chứng b�
 - ✅ Studio: thư viện, xem trước, timeline kéo cắt, bảng thuộc tính 7 thẻ, đổi bề rộng; AI bên ngoài có so sánh, JSON, hoàn tác
 - ✅ AI Assistant với Ollama thật: hiện dần, dừng, tạo lại, hỏi tiếp, ghi vào nội dung
 - ✅ Chiến dịch Affiliate theo Sub ID; tìm kiếm không phân biệt dấu; chế độ giảm chuyển động
-- ⬜ Tạm dừng riêng từng bài (hiện có Tạm dừng tất cả, hủy, đổi giờ); lưu cả cuộc trò chuyện AI
+- ✅ Tạm dừng riêng từng bài, chạy thử trước khi đăng (bản 2.0, xem docs/UPGRADE_PLAN.md)
+- ⬜ Lưu cả cuộc trò chuyện AI
 - 🔶 Tiếng Anh: có khung chuyển ngữ, chưa dịch
 
 ## Lỗi chỉ lộ ra khi chạy trình duyệt thật

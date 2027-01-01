@@ -27,15 +27,41 @@ Khi nào cần nhãn Hợp tác trả phí? Khi có trao đổi giá trị với
 
 1. Tải báo cáo đơn hàng hoặc lượt nhấp từ trang Affiliate chính thức (CSV hoặc .xlsx).
 2. Thẻ **Báo cáo**, chọn tệp, xác nhận cột nào là mã đơn, trạng thái, hoa hồng... Ứng dụng gợi ý sẵn nhưng tên cột có thể khác nhau giữa các lần xuất, nên hãy kiểm tra.
-3. Nhập lại cùng đơn hàng sẽ cập nhật trạng thái, không cộng trùng.
+3. Chọn loại tiền và xác nhận **ý nghĩa của từng trạng thái**. Ứng dụng đoán sẵn; trạng thái không hiểu được xếp vào "Chưa rõ trạng thái" và không tính là đơn hợp lệ.
+4. Mỗi lần nhập được giữ riêng. Đơn có trong nhiều báo cáo thì tính theo lần nhập mới nhất, không cộng trùng.
+5. Nhập nhầm: bấm **Hoàn tác** ở báo cáo đó. Các đơn trở về số liệu của lần nhập trước, và bạn có thể **Khôi phục** lại.
+6. Nhập lại đúng tệp cũ với cùng lựa chọn không thay đổi gì.
+
+Dòng bị bỏ qua được liệt kê kèm lý do. Các loại tiền được giữ riêng, không cộng chung vì ứng dụng không có tỷ giá.
+
+## Link theo dõi và quy nguồn theo video
+
+1. Trên trang Affiliate, tạo link có Sub ID riêng, ví dụ `vid-a` cho một video.
+2. Thêm link ở thẻ **Link theo dõi** hoặc trong Studio, thẻ **Affiliate**. Có thể tạo link riêng cho từng Page.
+3. Bài đăng dùng link này thay link chung của sản phẩm. Sau khi đăng, link, Sub ID và video không sửa được nữa; muốn đổi thì lưu trữ rồi tạo link mới.
+
+Đơn được tính cho video khi **mạng Affiliate và Sub ID trùng khớp chính xác**:
+
+| Kết quả | Nghĩa là |
+| --- | --- |
+| Đã quy nguồn | Sub ID chỉ thuộc về một video |
+| Trùng Sub ID | Nhiều video dùng chung Sub ID, bạn phải tự xác định |
+| Không khớp link nào | Sub ID không có trong Link theo dõi, hoặc đơn nằm ngoài khoảng ngày của link |
+| Không có Sub ID | Báo cáo không ghi Sub ID. Link chung của sản phẩm thường rơi vào đây |
+| Bạn đã xác định | Bạn chọn link bằng tay và ghi căn cứ; mọi lần chọn đều được lưu lại |
+
+Ứng dụng không suy đoán nguồn đơn từ tên sản phẩm.
 
 ## Đọc số liệu
 
 - Dấu "—" nghĩa là chưa có dữ liệu, không phải bằng 0.
-- Hoa hồng được tách theo trạng thái đơn. Chỉ đơn hoàn tất được gọi là "Hoa hồng đơn hoàn tất", và vẫn là số trong báo cáo; số thực nhận do mạng Affiliate quyết toán.
+- Hoa hồng được tách thành Chờ xác nhận, Đã xác nhận, Đã thanh toán, Đã hủy và Chưa rõ trạng thái. Đây là số trong báo cáo; số thực nhận do mạng Affiliate quyết toán.
 - Trạng thái mà ứng dụng không hiểu được xếp vào "Chưa rõ trạng thái".
-- Tỷ lệ chuyển đổi = đơn không bị hủy chia cho lượt nhấp, chỉ tính khi có đủ hai loại báo cáo.
-- Báo cáo không cho biết đơn đến từ video nào. Đặt Sub ID khác nhau cho từng video khi tạo link để so sánh hiệu quả ở mục Theo Sub ID.
+- Đơn hợp lệ = chờ xác nhận + đã xác nhận + đã thanh toán.
+- Tỷ lệ chuyển đổi = đơn hợp lệ chia cho lượt nhấp của cùng mạng Affiliate.
+- Hoa hồng mỗi lượt nhấp (EPC) = hoa hồng của đơn hợp lệ chia cho lượt nhấp của cùng mạng.
+- Hoa hồng mỗi 1.000 lượt xem chỉ tính cho video đã quy nguồn, với lượt xem Facebook trọn đời, nên không có khi lọc theo ngày.
+- CTR luôn để trống: báo cáo Affiliate không có lượt hiển thị link.
 
 ## Chiến dịch
 

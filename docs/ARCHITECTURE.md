@@ -68,6 +68,23 @@ stateDiagram-v2
 
 Duyệt tạo một bản chụp gồm nội dung, link sản phẩm và mã băm video. Worker đăng đúng bản chụp đó. Sửa bất kỳ phần nào ảnh hưởng tới bài sẽ hủy duyệt và dừng các bài đang chờ.
 
+## Doanh thu Affiliate
+
+```mermaid
+erDiagram
+  AFFILIATE_REPORTS ||--o{ AFFILIATE_RECORDS : "một lần nhập"
+  AFFILIATE_PRODUCTS ||--o{ TRACKING_LINKS : ""
+  VIDEOS ||--o{ TRACKING_LINKS : ""
+  TRACKING_LINKS ||--o{ PUBLICATION_LINKS : ""
+  PUBLISH_HISTORY ||--o{ PUBLICATION_LINKS : "link đã đăng, không sửa"
+  TRACKING_LINKS ||--o{ ATTRIBUTION_DECISIONS : "bạn xác định tay"
+  AFFILIATE_RECORDS }o..o{ TRACKING_LINKS : "trùng mạng và Sub ID"
+```
+
+- Mỗi lần nhập là một lô không bị ghi đè. Cùng một đơn có thể nằm trong nhiều lô; `is_current` đánh dấu dòng của lô mới nhất chưa hoàn tác. Hoàn tác chỉ tính lại dấu này, nên không mất dữ liệu.
+- Nguồn của đơn không được lưu mà tính lại mỗi lần xem, từ Sub ID và các quyết định tay. Thêm link sau khi nhập báo cáo vẫn có hiệu lực.
+- Số tiền là số nguyên ở đơn vị nhỏ nhất, kèm loại tiền.
+
 ## Bảo mật
 
 - Lắng nghe trên 127.0.0.1, không có đăng nhập. **Không** mở ra mạng ngoài.
@@ -76,7 +93,8 @@ Duyệt tạo một bản chụp gồm nội dung, link sản phẩm và mã bă
 - Chỉ tải video tới `https://rupload.facebook.com`; không theo chuyển hướng.
 - Tệp tải lên được đặt tên ngẫu nhiên và kiểm tra bằng ffprobe. FFmpeg được gọi bằng danh sách tham số, không qua shell.
 - Tệp bảng có giới hạn kích thước; CSV xuất ra được vô hiệu hóa công thức.
+- Bản sao lưu không chứa token. Khi khôi phục, tệp zip được coi là dữ liệu lạ: kiểm tra đường dẫn, liên kết tượng trưng và SHA-256 của từng tệp trước khi dùng.
 
 ## Kiểm thử
 
-Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn.
+Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn. `frontend/e2e` chạy API và worker thật trong Chrome với Meta giả và dữ liệu tạm (`backend/tests/e2e_server.py`).

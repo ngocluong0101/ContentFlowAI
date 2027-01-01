@@ -39,9 +39,10 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 | Thư viện, xử lý video bằng FFmpeg, phụ đề SRT | Đã kiểm chứng |
 | Prompt Library, Prompt Builder, AI bên ngoài | Đã kiểm chứng |
 | AI trên máy bằng Ollama | Đã chạy thử với `qwen3:4b-instruct` |
-| Duyệt, lịch, hàng đợi, thử lại, chống đăng trùng | Đã kiểm chứng với Meta giả lập |
+| Duyệt, lịch, hàng đợi, thử lại, chống đăng trùng, tạm dừng từng bài, chạy thử trước khi đăng | Đã kiểm chứng với Meta giả lập |
 | Đăng Facebook Reels, bình luận Affiliate, số liệu | Đã viết theo tài liệu Meta, chưa chạy với Page thật |
-| Affiliate Manager, nhập báo cáo CSV/Excel | Đã kiểm chứng với tệp mẫu tự tạo, chưa thử báo cáo thật từ Shopee |
+| Affiliate Manager, nhập và hoàn tác báo cáo, link theo dõi, trang Doanh thu | Đã kiểm chứng với tệp mẫu tự tạo, chưa thử báo cáo thật từ Shopee |
+| Sao lưu đầy đủ, khôi phục, kiểm tra môi trường | Đã kiểm chứng trên Linux với dữ liệu thử |
 | Nhận dạng giọng nói bằng Faster Whisper | Đã viết, chưa chạy với mô hình thật |
 | Script Windows | Đã viết, chưa chạy trên Windows |
 | Đăng YouTube Shorts, Instagram Reels, TikTok | **Chưa hỗ trợ.** Dùng "Xuất gói để đăng tay" |
@@ -66,6 +67,9 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 - [Kiểm tra đăng bài thật](docs/REAL_PUBLISH_CHECK.md)
 - [AI bên ngoài, Prompt Library, biến](docs/AI_AND_PROMPTS.md)
 - [Affiliate Manager](docs/AFFILIATE.md)
+- [Sao lưu và khôi phục](docs/BACKUP_RESTORE.md)
+- [Khả năng của từng nền tảng](docs/PLATFORMS.md)
+- [Kế hoạch nâng cấp 2.0](docs/UPGRADE_PLAN.md) và [nhật ký thay đổi](CHANGELOG.md)
 - [Kiến trúc](docs/ARCHITECTURE.md) và [API](docs/API.md)
 - [Kế hoạch, checklist đã làm và chưa làm](IMPLEMENTATION_PLAN.md)
 
@@ -75,6 +79,7 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 cd backend && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pytest && .venv/bin/ruff check . && .venv/bin/mypy app
 cd ../frontend && npm run typecheck && npm run lint && npm test && npm run build
+npm run test:e2e        # cần Google Chrome; chạy với Meta giả lập và dữ liệu tạm
 ```
 
 Test không gọi mạng thật. Test video cần FFmpeg. Đổi schema: thêm migration mới trong `backend/alembic/versions`, không sửa migration cũ.

@@ -57,7 +57,8 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 | | Studio nội dung | Xử lý video, soạn, duyệt và đăng |
 | | AI Assistant | Trò chuyện với AI trên máy, hoặc làm việc với AI bên ngoài |
 | | Prompt Library | Quản lý mẫu prompt |
-| | Affiliate Manager | Sản phẩm, chiến dịch, báo cáo hoa hồng |
+| | Affiliate Manager | Sản phẩm, chiến dịch, link theo dõi, báo cáo |
+| | Doanh thu | Hoa hồng theo trạng thái, video, sản phẩm, chiến dịch, Page |
 | Publishing | Lịch đăng bài | Xem và kéo đổi giờ đăng |
 | | Hàng đợi xuất bản | Theo dõi bài đang gửi và video đang xử lý |
 | | Tài khoản kết nối | Facebook Page và quyền |
@@ -212,7 +213,9 @@ Hàng đợi xuất bản có hai phần: **Bài đăng** và **Xử lý video**
 | Lỡ lịch | Trễ quá mức cho phép (mặc định 10 phút) nên không tự đăng bù | **Đổi giờ**, **Thử lại** hoặc **Hủy bài** |
 | Cần kiểm tra | Chưa rõ Facebook đã nhận bài chưa | **Mở Page xem trước.** Chỉ thử lại khi chắc chắn chưa có bài |
 
-**Dừng khẩn cấp:** bấm nút tạm dừng ở thanh trên cùng, hoặc **Tạm dừng tất cả** ở Hàng đợi. Bài đến giờ được giữ lại cho tới khi bạn tiếp tục. Không tạm dừng riêng từng bài được; hãy đổi giờ hoặc hủy bài đó.
+**Dừng khẩn cấp:** bấm nút tạm dừng ở thanh trên cùng, hoặc **Tạm dừng tất cả** ở Hàng đợi. Bài đến giờ được giữ lại cho tới khi bạn tiếp tục. Để giữ lại **một** bài, mở menu của bài trong Hàng đợi, chọn **Tạm dừng bài này**. Nếu đã qua giờ đăng khi bạn bấm Tiếp tục, ứng dụng yêu cầu chọn giờ mới.
+
+**Chạy thử:** hộp thoại Đăng ngay và Lên lịch tự kiểm tra Page, quyền, hạn token, bản duyệt, tệp video, bài trùng, giờ và khoảng cách. Bước này không gửi gì tới Facebook.
 
 ## 11. Affiliate Manager
 
@@ -225,7 +228,9 @@ Hàng đợi xuất bản có hai phần: **Bài đăng** và **Xử lý video**
 
 **Chiến dịch** gom sản phẩm theo đợt quảng bá và ghép với báo cáo theo Sub ID.
 
-**Báo cáo:** tải tệp đơn hàng hoặc lượt nhấp từ trang Affiliate, nhập vào thẻ **Báo cáo** và xác nhận từng cột. Nhập lại cùng đơn hàng chỉ cập nhật trạng thái, không cộng trùng. Kết quả nằm ở thẻ **Hiệu quả**. Chi tiết: [AFFILIATE.md](AFFILIATE.md).
+**Báo cáo:** tải tệp đơn hàng hoặc lượt nhấp từ trang Affiliate, nhập vào thẻ **Báo cáo** và xác nhận từng cột. Kiểm tra cả ý nghĩa của từng trạng thái và loại tiền. Nhập lại cùng đơn hàng không cộng trùng. Nhập nhầm thì bấm **Hoàn tác** ở thẻ Báo cáo. Kết quả nằm ở thẻ **Hiệu quả** và trang **Doanh thu**.
+
+**Link theo dõi:** muốn biết đơn đến từ video nào, tạo link có Sub ID riêng cho video đó trên trang Affiliate, rồi thêm ở thẻ **Link theo dõi** hoặc ngay trong Studio, thẻ Affiliate. Bài đăng sẽ dùng link này thay link chung. Chi tiết: [AFFILIATE.md](AFFILIATE.md).
 
 ## 12. Phân tích hiệu suất
 
@@ -244,11 +249,11 @@ Bấm **Cập nhật số liệu** để lấy số mới từ Facebook (cần q
 | Affiliate | Câu thông báo tiếp thị liên kết mặc định |
 | AI trên máy | Địa chỉ Ollama, mô hình mặc định, system prompt |
 | Nhận dạng giọng nói | Chọn và tải mô hình Whisper |
-| Sao lưu và dọn dẹp | Tự sao lưu hằng ngày, **Sao lưu ngay**, **Dọn tệp tạm** |
+| Sao lưu và dọn dẹp | **Sao lưu đầy đủ**, kiểm tra bản sao lưu, tự sao lưu dữ liệu hằng ngày, **Dọn tệp tạm** |
 
 Nhớ bấm **Lưu thay đổi**.
 
-Bản sao lưu nằm trong thư mục `backups/` và **chỉ có cơ sở dữ liệu**. Để giữ cả video, tắt ứng dụng rồi chép thêm `storage/`. Token không được sao lưu, nên khi chuyển máy bạn phải kết nối lại Page.
+Bản sao lưu nằm trong thư mục `backups/`. Bản hằng ngày chỉ có cơ sở dữ liệu; **Sao lưu đầy đủ** gồm cả video. Token không nằm trong bản nào, nên khi chuyển máy bạn phải kết nối lại Page. Cách khôi phục: [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
 
 Khi có lỗi lạ, mở **Nhật ký hệ thống** và lọc mức **Lỗi**. Token luôn được che trong nhật ký.
 
