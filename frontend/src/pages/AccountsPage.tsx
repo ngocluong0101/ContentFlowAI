@@ -9,10 +9,13 @@ import { Avatar, Badge, EmptyState, ErrorState, Notice, PageHeader, Panel, Skele
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { Dialog, useConfirm } from '@/components/ui/overlay'
 import { QuotaPanel, YouTubeConnectDialog } from '@/features/accounts/YouTubeConnect'
+import { CATEGORIES, LANGUAGES } from '@/features/publishing/Targets'
 import { useAccounts, useAction, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
+import { PRIVACY } from '@/lib/labels'
 import { cn, splitList } from '@/lib/utils'
 import type { Account, Platform } from '@/types'
+import type { Playlist } from '@/types/centers'
 
 const REFRESH = ['accounts', 'health', 'dashboard']
 const GRID = 'grid gap-4 [grid-template-columns:repeat(auto-fill,minmax(min(100%,22rem),1fr))]'
@@ -24,7 +27,8 @@ export default function AccountsPage() {
   const connecting = params.get('connect')
   const setConnecting = (platform: '1' | 'youtube' | null) => setParams(platform ? { connect: platform } : {}, { replace: true })
   const [again, setAgain] = useState<Account | undefined>()
-  const [editing, setEditing] = useState<Account | null>(null)
+  const [opened, setEditing] = useState<Account | null>(null)
+  const editing = opened ?? data?.items.find((a) => a.id === Number(params.get('edit'))) ?? null
   const confirm = useConfirm()
   const test = useAction((id: number) => api.post<Account>(`/accounts/${id}/test`), {
     success: (a) => (a.status === 'connected' && !a.missing_permissions.length ? 'Kết nối hoạt động tốt.' : undefined),
@@ -47,7 +51,7 @@ export default function AccountsPage() {
               <AccountCard
                 key={account.id}
                 account={account}
-                permissions={account.platform === 'youtube' ? SCOPES : [...data.required_permissions.map((name): Permission => [name, name, 'đăng bài']), ...Object.entries(purpose).map(([name, use]): Permission => [name, name, use])]}
+                permissions={account.platform === 'youtube' ? SCOPES : [...data.required_permissions.map((name): Permission => [name, name, 'đăng bài']), ...Object.entries(purpose).map(([name, use]): Permission => [name, name, use]), ['pages_read_user_content', 'pages_read_user_content', 'đọc bình luận']]}
                 testing={test.isPending && test.variables === account.id}
                 onTest={() => test.mutate(account.id)}
                 onEdit={() => setEditing(account)}
@@ -76,7 +80,7 @@ export default function AccountsPage() {
       </section>
       {connecting === 'youtube' && data && <YouTubeConnectDialog setup={data.youtube} account={again} onClose={() => (setAgain(undefined), setConnecting(null))} />}
       {connecting && connecting !== 'youtube' && <ConnectDialog required={data?.required_permissions ?? []} optional={optional} onClose={() => setConnecting(null)} />}
-      {editing && <AccountDialog account={editing} onClose={() => setEditing(null)} />}
+      {editing && <AccountDialog account={editing} onClose={() => (setEditing(null), params.has('edit') && setParams({}, { replace: true }))} />}
     </>
   )
 }
@@ -87,7 +91,10 @@ const GOOGLE = 'https://www.googleapis.com/auth/'
 const SCOPES: Permission[] = [
   [`${GOOGLE}youtube.upload`, 'youtube.upload', 'tải video lên'],
   [`${GOOGLE}youtube.readonly`, 'youtube.readonly', 'xem trạng thái và số liệu'],
-  [`${GOOGLE}youtube`, 'youtube', 'đổi lịch trên YouTube'],
+  [`${GOOGLE}youtube`, 'youtube', 'đổi lịch và quản lý playlist'],
+  [`${GOOGLE}youtube.force-ssl`, 'youtube.force-ssl', 'bình luận và phụ đề'],
+  [`${GOOGLE}yt-analytics.readonly`, 'yt-analytics.readonly', 'YouTube Analytics'],
+  [`${GOOGLE}yt-analytics-monetary.readonly`, 'yt-analytics-monetary.readonly', 'doanh thu quảng cáo'],
 ]
 
 const CAPABILITIES: [string, string][] = [['oauth', 'Đăng nhập OAuth'], ['validation', 'Kiểm tra video trước khi gửi'], ['resumable_upload', 'Tải tiếp khi mất mạng'], ['native_schedule', 'Nền tảng tự đăng đúng giờ'], ['local_schedule', 'Máy này đăng đúng giờ'], ['analytics', 'Lấy số liệu'], ['comment', 'Bình luận Affiliate'], ['affiliate_link', 'Link bấm được trong bài'], ['manual_export', 'Xuất gói để đăng tay']]
@@ -206,7 +213,7 @@ function ConnectDialog({ required, optional, onClose }: { required: string[]; op
         {found && (found.length ? (
           <div className="space-y-2">{found.map((p) => <Checkbox key={p.id} label={p.name} hint={p.has_token ? undefined : 'Facebook không cấp token cho Page này'} disabled={!p.has_token} checked={chosen.includes(p.id)} onChange={(on) => setChosen(on ? [...chosen, p.id] : chosen.filter((x) => x !== p.id))} />)}</div>
         ) : <Notice tone="warn">Token không thấy Page nào. Kiểm tra quyền pages_show_list và Page đã chọn khi cấp quyền.</Notice>)}
-        <Notice title="Quyền cần có">{required.join(', ')}. Tùy chọn: {optional.join(' (số liệu), ')} (bình luận Affiliate).</Notice>
+        <Notice title="Quyền cần có">{required.join(', ')}. Tùy chọn: {optional.join(' (số liệu), ')} (bình luận Affiliate và trả lời bình luận), pages_read_user_content (đọc bình luận).</Notice>
         <Notice title="Ứng dụng Meta cần ở chế độ Live">Bài đăng khi ứng dụng còn ở chế độ Development chỉ người có vai trò trong ứng dụng nhìn thấy.</Notice>
       </div>
     </Dialog>
@@ -217,14 +224,29 @@ function AccountDialog({ account, onClose }: { account: Account; onClose: () => 
   const [context, setContext] = useState(account.page_context)
   const [hashtags, setHashtags] = useState(account.preferences.default_hashtags.join(' '))
   const [cta, setCta] = useState(account.preferences.default_cta)
+  const [style, setStyle] = useState(account.preferences.caption_style)
+  const [playlist, setPlaylist] = useState(account.preferences.default_playlist_id)
+  const [defaults, setDefaults] = useState(account.preferences.youtube)
+  const playlists = useQuery({ queryKey: ['playlists', account.id], queryFn: () => api.get<Playlist[]>(`/channels/${account.id}/playlists`), enabled: account.platform === 'youtube' && account.status === 'connected', staleTime: 60_000 }).data
   const [isDefault, setDefault] = useState(account.is_default)
-  const save = useAction(() => api.patch(`/accounts/${account.id}`, { page_context: context, preferences: { default_hashtags: splitList(hashtags, /[\s,]+/), default_cta: cta }, is_default: isDefault }), { success: 'Đã lưu.', refresh: ['accounts', 'render'], onDone: onClose })
+  const save = useAction(() => api.patch(`/accounts/${account.id}`, { page_context: context, preferences: { default_hashtags: splitList(hashtags, /[\s,]+/), default_cta: cta, caption_style: style, default_playlist_id: playlist, youtube: defaults }, is_default: isDefault }), { success: 'Đã lưu.', refresh: ['accounts', 'render', 'ai-task-prompt'], onDone: onClose })
   return (
     <Dialog open onClose={onClose} title={account.name} footer={<Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}>Lưu</Button>}>
       <div className="space-y-4">
         <Field label={account.platform === 'youtube' ? 'Ngữ cảnh của kênh' : 'Ngữ cảnh của Page'} hint="Chủ đề, đối tượng, giọng điệu. Được đưa vào prompt khi chọn tài khoản này."><Textarea rows={6} value={context} onChange={(e) => setContext(e.target.value)} /></Field>
         <Field label="Hashtag thường dùng" hint="AI dùng làm gợi ý, không tự chèn vào bài"><Input value={hashtags} onChange={(e) => setHashtags(e.target.value)} /></Field>
         <Field label="Kêu gọi hành động thường dùng" hint="AI dùng làm gợi ý, không tự chèn vào bài"><Input value={cta} onChange={(e) => setCta(e.target.value)} /></Field>
+        <Field label="Phong cách caption" hint="Ví dụ: xưng mình, câu ngắn, ít emoji. AI làm theo khi viết cho tài khoản này"><Textarea rows={2} maxLength={2000} value={style} onChange={(e) => setStyle(e.target.value)} /></Field>
+        {account.platform === 'youtube' && (
+          <fieldset className="grid gap-4 border-t pt-4 sm:grid-cols-2">
+            <legend className="sr-only">Mặc định cho bài YouTube mới</legend>
+            <p className="font-semibold sm:col-span-2">Mặc định cho bài YouTube mới</p>
+            <Field label="Hiển thị"><Select value={defaults.privacy} onChange={(e) => setDefaults({ ...defaults, privacy: e.target.value as typeof defaults.privacy })} options={Object.entries(PRIVACY).map(([id, p]): [string, string] => [id, p.label])} /></Field>
+            <Field label="Danh mục"><Select value={defaults.category_id} onChange={(e) => setDefaults({ ...defaults, category_id: e.target.value })} options={CATEGORIES} /></Field>
+            <Field label="Ngôn ngữ"><Select value={defaults.language} onChange={(e) => setDefaults({ ...defaults, language: e.target.value })} options={LANGUAGES} /></Field>
+            <Field label="Playlist" hint="Được chọn sẵn khi thêm video vào playlist"><Select value={playlist} onChange={(e) => setPlaylist(e.target.value)} options={[['', 'Không chọn sẵn'], ...(playlists ?? []).map((p): [string, string] => [p.id, p.title]), ...(playlist && !playlists?.some((p) => p.id === playlist) ? [[playlist, 'Playlist đã lưu'] as [string, string]] : [])]} /></Field>
+          </fieldset>
+        )}
         <Checkbox label="Chọn sẵn tài khoản này cho video mới" checked={isDefault} onChange={setDefault} />
       </div>
     </Dialog>

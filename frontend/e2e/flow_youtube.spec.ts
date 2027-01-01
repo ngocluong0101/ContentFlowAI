@@ -6,9 +6,8 @@
  */
 import { join } from 'node:path'
 import { expect, test } from '@playwright/test'
-import { call, importVideo, makeVideo } from './helpers'
+import { call, connectYouTube, importVideo, makeVideo } from './helpers'
 
-const CLIENT = JSON.stringify({ installed: { client_id: '123-abc.apps.googleusercontent.com', client_secret: 'GOCSPX-testsecret0123' } })
 interface Account { id: number; platform: string; name: string }
 interface Job { id: number; platform: string; status: string; remote_video_id: string | null }
 
@@ -21,21 +20,8 @@ test.beforeEach(({ page }) => {
 })
 test.afterEach(() => expect(errors.splice(0)).toEqual([]))
 
-test('connect a channel after confirming it', async ({ page, context }) => {
-  await context.route('https://accounts.google.com/**', (route) => {
-    const sent = new URL(route.request().url()).searchParams
-    const back = `${sent.get('redirect_uri')}/?state=${sent.get('state')}&code=4/testcode`
-    return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` })
-  })
-  await page.goto('/accounts?connect=youtube')
-  const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Hoặc dán nội dung tệp').fill(CLIENT)
-  await dialog.getByRole('button', { name: 'Lưu và tiếp tục' }).click()
-  await dialog.getByLabel('Cho phép đổi và hủy lịch đã đặt trên YouTube').click()
-  await dialog.getByRole('button', { name: 'Mở trang cấp quyền của Google' }).click()
-  await expect(dialog.getByText('@kenhthu')).toBeVisible()
-  await dialog.getByRole('button', { name: 'Đúng kênh này' }).click()
-  await expect(dialog).toBeHidden()
+test('connect a channel after confirming it', async ({ page }) => {
+  await connectYouTube(page)
   await expect(page.getByRole('heading', { name: 'Kênh Thử' })).toBeVisible()
   await expect(page.getByText('Hạn mức YouTube API hôm nay')).toBeVisible()
 })

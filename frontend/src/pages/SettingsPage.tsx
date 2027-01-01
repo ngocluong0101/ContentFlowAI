@@ -83,6 +83,8 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
             <Field label="Địa chỉ Ollama"><Input value={values.ollama_url} onChange={(e) => set('ollama_url', e.target.value)} /></Field>
             <ModelField value={values.ollama_model} onChange={(v) => set('ollama_model', v)} />
             {number('ai_temperature', 'Độ sáng tạo', 0, 2)}
+            {number('ai_timeout_seconds', 'Chờ mô hình tối đa (giây)', 10, 3600)}
+            {number('ai_context_tokens', 'Giới hạn ngữ cảnh (token)', 0, 262144, '0 là theo mặc định của mô hình. Số lớn tốn thêm RAM')}
             <Field label="System prompt" className="sm:col-span-2"><Textarea rows={4} value={values.ai_system_prompt} onChange={(e) => set('ai_system_prompt', e.target.value)} /></Field>
           </div>
         </Panel>

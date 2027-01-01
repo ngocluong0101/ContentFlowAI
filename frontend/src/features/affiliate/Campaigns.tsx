@@ -6,13 +6,16 @@
 import { useQuery } from '@tanstack/react-query'
 import { CalendarRange, ChartNoAxesColumn, Hash, Megaphone, MoreHorizontal, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import { useState } from 'react'
+import { PlatformIcon } from '@/components/PlatformIcon'
 import { Button, IconButton } from '@/components/ui/button'
 import { Badge, EmptyState, RowsSkeleton } from '@/components/ui/display'
 import { Checkbox, Field, Input, SearchInput, Select, Textarea } from '@/components/ui/form'
 import { ActionMenu, Dialog, useConfirm } from '@/components/ui/overlay'
 import { useAffiliateMeta } from '@/features/affiliate/ImportTable'
+import { CampaignDetail } from '@/features/affiliate/CampaignDetail'
 import { Performance } from '@/features/affiliate/Performance'
-import { useAction, useSettings, useZone } from '@/hooks/data'
+import { PickMany } from '@/features/research/PickMany'
+import { useAccounts, useAction, useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
 import type { Tone } from '@/lib/labels'
 import { toWall } from '@/lib/time'
@@ -34,9 +37,11 @@ export function Campaigns({ onImport }: { onImport: () => void }) {
   const products = useQuery({ queryKey: ['products', 'picker', 'all'], queryFn: () => api.get<Paged<Product>>('/affiliate/products', { page_size: 200 }) }).data?.items
   const [draft, setDraft] = useState<Campaign | null>(null)
   const [viewing, setViewing] = useState<Campaign | null>(null)
+  const [opened, setOpened] = useState<Campaign | null>(null)
+  const accounts = useAccounts().data?.items ?? []
   const confirm = useConfirm()
   const save = useAction((next: Campaign[]) => api.patch('/settings', { affiliate_campaigns: next }), { success: 'Đã lưu chiến dịch.', refresh: ['settings'], onDone: () => setDraft(null) })
-  const create = () => setDraft({ id: crypto.randomUUID(), name: '', network: 'shopee', sub_id: '', product_ids: [], starts_on: null, ends_on: null, note: '' })
+  const create = () => setDraft({ id: crypto.randomUUID(), name: '', network: 'shopee', sub_id: '', product_ids: [], account_ids: [], market: '', series: '', starts_on: null, ends_on: null, note: '' })
   const today = toWall(new Date(), zone).slice(0, 10)
   if (!settings) return <RowsSkeleton />
   return (
@@ -72,15 +77,17 @@ export function Campaigns({ onImport }: { onImport: () => void }) {
                   <div className="flex gap-2"><dt className="shrink-0 text-muted"><CalendarRange size={15} className="mt-0.5" aria-label="Thời gian" /></dt><dd>{c.starts_on || c.ends_on ? [c.starts_on && `từ ${day(c.starts_on)}`, c.ends_on && `đến ${day(c.ends_on)}`].filter(Boolean).join(' ') : 'Không giới hạn thời gian'}</dd></div>
                   <div className="flex gap-2"><dt className="shrink-0 text-muted"><Hash size={15} className="mt-0.5" aria-label="Sub ID" /></dt><dd className="min-w-0 truncate">{c.sub_id || <span className="text-muted">Chưa đặt Sub ID</span>}</dd></div>
                   <div className="flex gap-2"><dt className="shrink-0 text-muted"><Package size={15} className="mt-0.5" aria-label="Sản phẩm" /></dt><dd className="line-clamp-2">{names.length ? names.join(', ') : <span className="text-muted">Chưa chọn sản phẩm</span>}</dd></div>
+                  {(c.account_ids.length > 0 || c.series) && <p className="flex flex-wrap items-center gap-x-3 gap-y-1">{accounts.filter((a) => c.account_ids.includes(a.id)).map((a) => <span key={a.id} className="inline-flex items-center gap-1.5"><PlatformIcon platform={a.platform} /> {a.name}</span>)}{c.series && <span className="text-muted">Loạt bài: {c.series}</span>}</p>}
                   {c.note && <p className="line-clamp-3 whitespace-pre-wrap text-muted">{c.note}</p>}
                 </dl>
-                <div className="border-t p-1.5"><Button size="sm" variant="ghost" className="w-full" icon={ChartNoAxesColumn} disabled={!c.sub_id} onClick={() => setViewing(c)}>{c.sub_id ? 'Xem hiệu quả' : 'Cần Sub ID để xem hiệu quả'}</Button></div>
+                <div className="flex flex-wrap border-t p-1.5"><Button size="sm" variant="ghost" className="flex-1" icon={Megaphone} onClick={() => setOpened(c)}>Tổng hợp</Button><Button size="sm" variant="ghost" className="flex-1" icon={ChartNoAxesColumn} disabled={!c.sub_id} onClick={() => setViewing(c)}>{c.sub_id ? 'Xem hiệu quả' : 'Cần Sub ID để xem hiệu quả'}</Button></div>
               </li>
             )
           })}
         </ul>
       )}
       {draft && <CampaignDialog draft={draft} products={products ?? []} networks={meta?.networks ?? {}} saving={save.isPending} onClose={() => setDraft(null)} onSave={(c) => save.mutate(campaigns.some((x) => x.id === c.id) ? campaigns.map((x) => (x.id === c.id ? c : x)) : [...campaigns, c])} />}
+      {opened && <CampaignDetail campaign={opened} onClose={() => setOpened(null)} />}
       {viewing && (
         <Dialog open onClose={() => setViewing(null)} size="xl" title={viewing.name} description={`Các dòng báo cáo mang Sub ID “${viewing.sub_id}”`}>
           <Performance compact subId={viewing.sub_id} onImport={onImport} />
@@ -95,6 +102,7 @@ function CampaignDialog(props: { draft: Campaign; products: Product[]; networks:
   const [search, setSearch] = useState('')
   const set = (change: Partial<Campaign>) => setForm({ ...form, ...change })
   const backwards = Boolean(form.starts_on && form.ends_on && form.ends_on < form.starts_on)
+  const accounts = useAccounts().data?.items.filter((a) => a.status !== 'disconnected' || form.account_ids.includes(a.id)) ?? []
   const shown = props.products.filter((p) => fold(p.name).includes(fold(search.trim())))
   return (
     <Dialog
@@ -118,6 +126,11 @@ function CampaignDialog(props: { draft: Campaign; products: Product[]; networks:
             {!shown.length && <p className="text-support text-muted">Không có sản phẩm nào.</p>}
           </div>
         </fieldset>
+        <PickMany label="Page và kênh" items={accounts} value={form.account_ids} onChange={(account_ids) => set({ account_ids })} empty="Chưa kết nối tài khoản nào." />
+        <div className="space-y-4">
+          <Field label="Thị trường"><Select value={form.market} onChange={(e) => set({ market: e.target.value as Campaign['market'] })} options={[['', 'Chưa chọn'], ['vn', 'Việt Nam'], ['global', 'Quốc tế']]} /></Field>
+          <Field label="Loạt bài"><Input maxLength={200} value={form.series} onChange={(e) => set({ series: e.target.value })} /></Field>
+        </div>
         <Field label="Ghi chú" className="sm:col-span-2"><Textarea rows={2} maxLength={2000} value={form.note} onChange={(e) => set({ note: e.target.value })} /></Field>
       </div>
     </Dialog>

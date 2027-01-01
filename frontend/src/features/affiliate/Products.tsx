@@ -2,16 +2,17 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Copy, Download, ExternalLink, EyeOff, FileUp, Film, LayoutGrid, MoreHorizontal, Package, Pencil, Percent, Rows3, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
 import { Badge, EmptyState, ErrorState, Notice, Pager, RowsSkeleton, Skeleton, Table, Td, Th } from '@/components/ui/display'
 import { Checkbox, Field, Input, SearchInput, Segmented, Select, Textarea } from '@/components/ui/form'
 import { ActionMenu, Dialog, useConfirm } from '@/components/ui/overlay'
 import { useAffiliateMeta } from '@/features/affiliate/ImportTable'
 import { AssetPicker } from '@/features/studio/ProcessPanel'
-import { useAction, useDebounced, useStored } from '@/hooks/data'
+import { useAction, useDebounced, useStored, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { formatVnd } from '@/lib/format'
+import { toWall, wallToIso } from '@/lib/time'
 import { cn, copyText, downloadCsv } from '@/lib/utils'
 import type { Asset, Paged, Product, Video } from '@/types'
 
@@ -25,7 +26,7 @@ function ProductImage({ product, className }: { product: Product; className?: st
 
 type ProductDraft = Omit<Product, 'id' | 'video_count'> & { id?: number }
 const GRID = 'grid gap-3 [grid-template-columns:repeat(auto-fill,minmax(min(100%,19rem),1fr))]'
-const empty: ProductDraft = { name: '', category: '', network: 'shopee', external_id: '', price_vnd: null, commission_rate: null, description: '', benefits: '', target_audience: '', image_url: '', image_asset_id: null, product_url: '', affiliate_url: '', notes: '', is_active: true }
+const empty: ProductDraft = { name: '', category: '', network: 'shopee', external_id: '', price_vnd: null, commission_rate: null, description: '', benefits: '', target_audience: '', image_url: '', image_asset_id: null, product_url: '', affiliate_url: '', notes: '', price_checked_at: null, commission_source: '', market: '', selling_points: '', verified_claims: '', is_active: true }
 
 export function Products({ onImport }: { onImport: () => void }) {
   const meta = useAffiliateMeta()
@@ -60,8 +61,8 @@ export function Products({ onImport }: { onImport: () => void }) {
     {
       onDone: (rows) =>
         downloadCsv('san-pham-affiliate.csv', [
-          ['Tên sản phẩm', 'Mã sản phẩm', 'Mạng', 'Danh mục', 'Giá', 'Hoa hồng (%)', 'Affiliate Link', 'Link sản phẩm', 'Số video', 'Đang dùng'],
-          ...rows.map((p) => [p.name, p.external_id, meta?.networks[p.network] ?? p.network, p.category, p.price_vnd, p.commission_rate, p.affiliate_url, p.product_url, p.video_count, p.is_active ? 'Có' : 'Không']),
+          ['Tên sản phẩm', 'Mã sản phẩm', 'Mạng', 'Danh mục', 'Giá', 'Hoa hồng (%)', 'Affiliate Link', 'Link sản phẩm', 'Số video', 'Đang dùng', 'Ngày xem giá', 'Nguồn hoa hồng', 'Điểm bán hàng', 'Thông tin đã kiểm chứng'],
+          ...rows.map((p) => [p.name, p.external_id, meta?.networks[p.network] ?? p.network, p.category, p.price_vnd, p.commission_rate, p.affiliate_url, p.product_url, p.video_count, p.is_active ? 'Có' : 'Không', p.price_checked_at?.slice(0, 10), p.commission_source, p.selling_points, p.verified_claims]),
         ]),
     },
   )
@@ -163,6 +164,7 @@ function ProductDialog({ draft, onClose }: { draft: ProductDraft; onClose: () =>
     },
     { success: 'Đã lưu sản phẩm.', refresh: ['products', 'affiliate-meta', 'content', 'jobs', 'render'], onDone: onClose },
   )
+  const { zone } = useZone()
   const number = (text: string) => (text === '' ? null : Number(text))
   return (
     <Dialog open onClose={onClose} size="lg" title={draft.id ? 'Sửa sản phẩm' : 'Thêm sản phẩm'} footer={<Button variant="primary" loading={save.isPending} disabled={!form.name.trim()} onClick={() => save.mutate(undefined)}>Lưu</Button>}>
@@ -175,15 +177,36 @@ function ProductDialog({ draft, onClose }: { draft: ProductDraft; onClose: () =>
         <datalist id="categories">{meta?.categories.map((c) => <option key={c} value={c} />)}</datalist>
         <Field label="Mã sản phẩm" hint="Giúp khớp với báo cáo"><Input value={form.external_id} onChange={(e) => set({ external_id: e.target.value })} /></Field>
         <Field label="Giá (₫)"><Input type="number" min={0} value={form.price_vnd ?? ''} onChange={(e) => set({ price_vnd: number(e.target.value) })} /></Field>
+        <Field label="Ngày xem giá" hint="Thiếu ngày này, AI không được nhắc tới giá"><Input type="date" value={form.price_checked_at ? toWall(form.price_checked_at, zone).slice(0, 10) : ''} onChange={(e) => set({ price_checked_at: e.target.value ? wallToIso(`${e.target.value}T12:00`, zone) : null })} /></Field>
         <Field label="Hoa hồng (%)"><Input type="number" min={0} max={100} step={0.1} value={form.commission_rate ?? ''} onChange={(e) => set({ commission_rate: number(e.target.value) })} /></Field>
+        <Field label="Nguồn tỷ lệ hoa hồng" hint="Ví dụ: trang Affiliate, ngày 01/01"><Input maxLength={300} value={form.commission_source} onChange={(e) => set({ commission_source: e.target.value })} /></Field>
         <Field label="Mô tả" className="sm:col-span-2" hint="AI chỉ được dùng thông tin ở đây, nên hãy ghi đúng thực tế"><Textarea rows={4} value={form.description} onChange={(e) => set({ description: e.target.value })} /></Field>
         <Field label="Lợi ích chính" className="sm:col-span-2"><Textarea value={form.benefits} onChange={(e) => set({ benefits: e.target.value })} /></Field>
+        <Field label="Điểm bán hàng"><Textarea rows={3} value={form.selling_points} onChange={(e) => set({ selling_points: e.target.value })} /></Field>
+        <Field label="Thông tin đã kiểm chứng" hint="Kèm nguồn: nhãn sản phẩm, trang hãng, bạn tự đo"><Textarea rows={3} value={form.verified_claims} onChange={(e) => set({ verified_claims: e.target.value })} /></Field>
         <Field label="Đối tượng"><Input value={form.target_audience} onChange={(e) => set({ target_audience: e.target.value })} /></Field>
+        <Field label="Thị trường"><Select value={form.market} onChange={(e) => set({ market: e.target.value as Product['market'] })} options={[['', 'Chưa chọn'], ['vn', 'Việt Nam'], ['global', 'Quốc tế']]} /></Field>
         <AssetPicker label="Ảnh sản phẩm" kind="image" assets={assets} value={form.image_asset_id ? String(form.image_asset_id) : ''} onChange={(id) => set({ image_asset_id: Number(id) || null })} />
         <Field label="Ghi chú riêng" className="sm:col-span-2"><Textarea rows={2} value={form.notes} onChange={(e) => set({ notes: e.target.value })} /></Field>
         <Checkbox label="Đang dùng" hint="Bỏ chọn để ẩn khỏi danh sách chọn trong Studio" checked={form.is_active} onChange={(is_active) => set({ is_active })} />
+        {draft.id && <ProductUses id={draft.id} />}
       </div>
     </Dialog>
+  )
+}
+
+interface Uses { videos: { id: number; name: string }[]; campaigns: { id: string; name: string }[]; ideas: { id: number; title: string }[] }
+
+/** Where the product is already used. */
+function ProductUses({ id }: { id: number }) {
+  const data = useQuery({ queryKey: ['products', 'uses', id], queryFn: () => api.get<Uses>(`/affiliate/products/${id}/links`) }).data
+  if (!data || !(data.videos.length || data.campaigns.length || data.ideas.length)) return null
+  return (
+    <dl className="space-y-2 border-t pt-4 text-support sm:col-span-2">
+      {data.videos.length > 0 && <div><dt className="text-muted">Video</dt><dd className="flex flex-wrap gap-x-3">{data.videos.map((v) => <Link key={v.id} to={`/studio/${v.id}`} className="text-accent-soft hover:underline">{v.name}</Link>)}</dd></div>}
+      {data.campaigns.length > 0 && <div><dt className="text-muted">Chiến dịch</dt><dd>{data.campaigns.map((c) => c.name).join(', ')}</dd></div>}
+      {data.ideas.length > 0 && <div><dt className="text-muted">Ý tưởng</dt><dd>{data.ideas.map((i) => i.title).join(', ')}</dd></div>}
+    </dl>
   )
 }
 

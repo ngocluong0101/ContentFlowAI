@@ -1,15 +1,17 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
-import { PanelLeftClose, PanelLeftOpen } from 'lucide-react'
+import { ChevronDown, PanelLeftClose, PanelLeftOpen } from 'lucide-react'
 import { motion } from 'motion/react'
-import type { KeyboardEvent } from 'react'
-import { Link, NavLink } from 'react-router-dom'
+import { useEffect, useRef, type KeyboardEvent } from 'react'
+import { Link, NavLink, useLocation } from 'react-router-dom'
+import { PlatformIcon } from '@/components/PlatformIcon'
 import { LogoMark, Wordmark } from '@/components/Brand'
 import { IconButton } from '@/components/ui/button'
 import { Tip } from '@/components/ui/overlay'
+import { useStored } from '@/hooks/data'
 import { useAttention } from '@/hooks/system'
 import { t } from '@/lib/i18n'
 import { cn } from '@/lib/utils'
-import { NAV, type NavItem } from '@/layouts/nav'
+import { NAV, type NavGroup, type NavItem } from '@/layouts/nav'
 
 /** Arrow keys, Home and End move between links; Tab still leaves the menu normally. */
 function moveFocus(event: KeyboardEvent<HTMLElement>) {
@@ -23,6 +25,13 @@ function moveFocus(event: KeyboardEvent<HTMLElement>) {
 
 export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; open: boolean; onToggle: () => void }) {
   const { badges } = useAttention()
+  const { pathname } = useLocation()
+  const nav = useRef<HTMLElement>(null)
+  // The list is taller than most screens, so keep the current page's link in view.
+  // Braces matter: newer Chrome returns a promise here, and React would call it as a cleanup.
+  useEffect(() => {
+    nav.current?.querySelector('[aria-current=page]')?.scrollIntoView({ block: 'nearest' })
+  }, [pathname])
   return (
     <aside
       className={cn(
@@ -35,12 +44,12 @@ export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; ope
         <LogoMark />
         <Wordmark className={cn(collapsed && 'lg:hidden')} />
       </Link>
-      <nav className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2 [scrollbar-width:none]" aria-label="Điều hướng chính" onKeyDown={moveFocus}>
-        {NAV.map(({ group, items }) => (
-          <section key={group} aria-label={group}>
-            <p className={cn('px-2.5 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.065em] text-faint', collapsed && 'lg:mx-1 lg:my-3 lg:h-px lg:bg-line lg:p-0 lg:text-[0px]')}>{group}</p>
+      <nav ref={nav} className="relative min-h-0 flex-1 scroll-pb-4 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2 [scrollbar-width:none]" aria-label="Điều hướng chính" onKeyDown={moveFocus}>
+        {NAV.map((section) => section.platform ? <PlatformGroup key={section.group} section={section} platform={section.platform} collapsed={collapsed} /> : (
+          <section key={section.group} aria-label={section.group}>
+            <p className={cn('px-2.5 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.065em] text-faint', collapsed && 'lg:mx-1 lg:my-3 lg:h-px lg:bg-line lg:p-0 lg:text-[0px]')}>{section.group}</p>
             <ul className="space-y-0.5">
-              {items.map((item) => (
+              {section.items.map((item) => (
                 <li key={item.to}>
                   <Item item={item} collapsed={collapsed} count={badges[item.to] ?? 0} />
                 </li>
@@ -53,6 +62,42 @@ export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; ope
         <IconButton label={collapsed ? 'Mở thanh bên, phím [' : 'Thu gọn thanh bên, phím ['} icon={collapsed ? PanelLeftOpen : PanelLeftClose} className="w-11" onClick={onToggle} />
       </div>
     </aside>
+  )
+}
+
+/** Eight links of one platform would push the rest away, so the group folds and remembers it. */
+function PlatformGroup({ section, platform, collapsed }: { section: NavGroup; platform: string; collapsed: boolean }) {
+  const inside = useLocation().pathname.startsWith(`/${platform}`)
+  const [open, setOpen] = useStored<boolean>(`nav-${platform}`, false)
+  const shown = open || inside
+  const id = `nav-${platform}`
+  return (
+    <section aria-label={section.group} className="mt-3">
+      <button
+        type="button"
+        aria-expanded={shown}
+        aria-controls={id}
+        disabled={inside}
+        onClick={() => setOpen(!open)}
+        className={cn('flex h-9 w-full items-center gap-3 rounded-lg px-[13px] text-sm font-semibold transition-colors enabled:hover:bg-raised/70', collapsed && 'lg:hidden')}
+      >
+        <PlatformIcon platform={platform} className="h-[18px] w-[18px]" />
+        <span className="flex-1 text-left">{section.group}</span>
+        {!inside && <ChevronDown size={15} className={cn('text-muted transition-transform', shown && 'rotate-180')} />}
+      </button>
+      {collapsed && (
+        <Tip text={section.group} side="right">
+          <Link to={section.items[0].to} aria-label={section.group} className={cn('hidden h-10 items-center rounded-lg px-[13px] transition-colors hover:bg-raised/70 lg:flex', inside && 'bg-accent/10')}>
+            <PlatformIcon platform={platform} className="h-[18px] w-[18px]" />
+          </Link>
+        </Tip>
+      )}
+      {shown && (
+        <ul id={id} className={cn('mt-0.5 space-y-0.5', collapsed && 'lg:hidden')}>
+          {section.items.map((item) => <li key={item.to}><Item item={item} collapsed={false} count={0} /></li>)}
+        </ul>
+      )}
+    </section>
   )
 }
 

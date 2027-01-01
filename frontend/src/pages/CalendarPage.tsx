@@ -11,7 +11,7 @@ import listPlugin from '@fullcalendar/list'
 import FullCalendar from '@fullcalendar/react'
 import timeGrid from '@fullcalendar/timegrid'
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { CalendarPlus } from 'lucide-react'
+import { CalendarPlus, Lightbulb } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PlatformIcon } from '@/components/PlatformIcon'
@@ -20,12 +20,15 @@ import { ErrorState, Notice, PageHeader, Panel, StatusBadge, tones } from '@/com
 import { Select } from '@/components/ui/form'
 import { AccountFilter, JobDialog, PlatformFilter } from '@/features/jobs/dialogs'
 import { useQuick } from '@/features/quick/QuickActions'
+import { IdeaDialog } from '@/features/research/IdeaDialog'
+import { useIdeas } from '@/features/research/shared'
 import { useAction, useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { JOB_STATUSES, statusInfo, type Tone } from '@/lib/labels'
 import { addMinutes, toWall, wallToIso } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { Job, Paged } from '@/types'
+import type { Idea } from '@/types/centers'
 
 const MOVABLE = ['draft', 'scheduled', 'missed', 'failed', 'needs_review']
 const TINT: Record<Tone, string> = {
@@ -59,6 +62,10 @@ export default function CalendarPage() {
   const [status, setStatus] = useState('')
   const settings = useSettings().data?.values
   const [jobId, setJobId] = useState<number | null>(null)
+  const [idea, setIdea] = useState<Idea | null>(null)
+  const planned = useIdeas({ since: range?.start.slice(0, 10) ?? '', until: range?.end.slice(0, 10) ?? '', account_id: account }).data?.items.filter((i) => i.planned_on && !['scheduled', 'published', 'measured'].includes(i.stage) && (!platform || i.platform.startsWith(platform))) ?? []
+  const showIdeas = range !== null && !status && planned.length > 0
+  const plan = useAction(({ id, planned_on }: { id: number; planned_on: string }) => api.patch(`/ideas/${id}`, { planned_on }), { success: 'Đã đổi ngày dự kiến.', refresh: ['ideas'] })
   const quick = useQuick()
   const query = useQuery({
     queryKey: ['jobs', 'calendar', range, account, platform, status, zone],
@@ -71,7 +78,13 @@ export default function CalendarPage() {
     success: (job) => `Đã chuyển sang ${at(job.scheduled_at)}.`,
     refresh: ['jobs', 'dashboard'],
   })
-  const drop = (info: EventDropArg) => move.mutate({ id: Number(info.event.id), when: wallToIso(info.event.start!.toISOString(), zone) }, { onError: () => info.revert() })
+  const drop = (info: EventDropArg) => {
+    const moved = info.event.extendedProps.idea as Idea | undefined
+    // A plan has a day, a post has a time. One never turns into the other by dragging.
+    if (moved ? !info.event.allDay : info.event.allDay && info.view.type !== 'dayGridMonth') return info.revert()
+    if (moved) return plan.mutate({ id: moved.id, planned_on: info.event.startStr.slice(0, 10) }, { onError: () => info.revert() })
+    move.mutate({ id: Number(info.event.id), when: wallToIso(info.event.start!.toISOString(), zone) }, { onError: () => info.revert() })
+  }
 
   /** Month cells carry no time, so they start at 19:00; anything already past starts an hour from now. */
   const pick = (date: string, allDay: boolean) => {
@@ -123,7 +136,8 @@ export default function CalendarPage() {
             buttonText={{ today: 'Hôm nay', day: 'Ngày', week: 'Tuần', month: 'Tháng', list: 'Danh sách' }}
             height="max(34rem, calc(100vh - 19rem))"
             scrollTime="07:00:00"
-            allDaySlot={false}
+            allDaySlot={showIdeas}
+            allDayText="Ý tưởng"
             slotDuration="00:30:00"
             displayEventEnd={false}
             defaultTimedEventDuration="01:00"
@@ -135,17 +149,18 @@ export default function CalendarPage() {
             slotLabelFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
             datesSet={(info) => setRange({ start: info.start.toISOString(), end: info.end.toISOString() })}
-            events={(query.data?.items ?? []).filter((j) => j.scheduled_at).map((job) => ({
+            events={[...(showIdeas ? planned : []).map((i) => ({ id: `idea-${i.id}`, title: i.title, start: i.planned_on!, allDay: true, startEditable: true, extendedProps: { idea: i } })), ...(query.data?.items ?? []).filter((j) => j.scheduled_at).map((job) => ({
               id: String(job.id),
               title: job.title || 'Chưa có tiêu đề',
               start: `${toWall(job.scheduled_at!, zone)}:00Z`,
               startEditable: MOVABLE.includes(job.status),
               extendedProps: { job },
-            }))}
+            }))]}
             dateClick={(info) => pick(info.dateStr, info.allDay)}
-            eventClick={(info) => setJobId(Number(info.event.id))}
+            eventClick={(info) => (info.event.extendedProps.idea ? setIdea(info.event.extendedProps.idea as Idea) : setJobId(Number(info.event.id)))}
             eventDrop={drop}
             eventContent={({ event, timeText, view }) => {
+              if (event.extendedProps.idea) return <span className="flex min-w-0 items-center gap-1.5 overflow-hidden rounded-md border border-dashed border-muted/60 bg-panel px-1.5 py-1" title={`Ý tưởng: ${event.title}`}><Lightbulb size={12} className="shrink-0 text-muted" aria-label="Ý tưởng" /><span className="truncate">{event.title}</span></span>
               const job = event.extendedProps.job as Job
               const { label, tone, icon: Icon } = statusInfo(job.status)
               const keeper = job.status === 'remote_scheduled' || job.mode === 'native' ? ', YouTube tự đăng' : ''
@@ -176,6 +191,7 @@ export default function CalendarPage() {
           />
         </Panel>
       )}
+      {idea && <IdeaDialog key={idea.id} idea={idea} onClose={() => setIdea(null)} />}
       {jobId && <JobDialog jobId={jobId} onClose={() => setJobId(null)} />}
     </>
   )

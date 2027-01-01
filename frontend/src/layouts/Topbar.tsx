@@ -76,8 +76,9 @@ export function Topbar(props: { onMenu: () => void; onSearch: () => void; dark: 
 function Breadcrumb() {
   const { pathname } = useLocation()
   const root = `/${pathname.split('/')[1]}`
-  const section = NAV.find(({ items }) => items.some((i) => i.to === root))
-  const page = section?.items.find((i) => i.to === root)
+  const here = (to: string) => to === root || to === pathname
+  const section = NAV.find(({ items }) => items.some((i) => here(i.to)))
+  const page = section?.items.find((i) => here(i.to))
   const videoId = root === '/studio' ? Number(pathname.split('/')[2]) : 0
   const video = useQuery({ queryKey: ['video', videoId], queryFn: () => api.get<VideoDetail>(`/videos/${videoId}`), enabled: videoId > 0, retry: false }).data
   if (!section || !page) return <span className="flex-1" />

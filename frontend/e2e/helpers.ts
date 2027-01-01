@@ -30,3 +30,23 @@ export async function importVideo(page: Page, request: APIRequestContext, file: 
   const { items } = await call<{ items: { id: number }[] }>(request, 'GET', '/videos')
   return Math.max(...items.map((v) => v.id))
 }
+
+const CLIENT = JSON.stringify({ installed: { client_id: '123-abc.apps.googleusercontent.com', client_secret: 'GOCSPX-testsecret0123' } })
+
+/** Goes through the whole connect dialog. Google's consent page is answered here, so nothing leaves the machine. */
+export async function connectYouTube(page: Page, extras: string[] = []): Promise<void> {
+  await page.context().route('https://accounts.google.com/**', (route) => {
+    const sent = new URL(route.request().url()).searchParams
+    const back = `${sent.get('redirect_uri')}/?state=${sent.get('state')}&code=4/testcode`
+    return route.fulfill({ contentType: 'text/html', body: `<script>location.replace(${JSON.stringify(back)})</script>` })
+  })
+  await page.goto('/accounts?connect=youtube')
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Hoặc dán nội dung tệp').fill(CLIENT)
+  await dialog.getByRole('button', { name: 'Lưu và tiếp tục' }).click()
+  for (const name of ['Quản lý lịch và playlist', ...extras]) await dialog.getByRole('checkbox', { name }).click()
+  await dialog.getByRole('button', { name: 'Mở trang cấp quyền của Google' }).click()
+  await expect(dialog.getByText('@kenhthu')).toBeVisible()
+  await dialog.getByRole('button', { name: 'Đúng kênh này' }).click()
+  await expect(dialog).toBeHidden()
+}

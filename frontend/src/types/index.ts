@@ -239,6 +239,7 @@ export interface Content {
   is_ai_generated: boolean
   target_account_ids: number[]
   page_overrides: Record<string, PageOverride>
+  seo: Seo
   prompt_template_id: number | null
   affiliate_placement: Placement
   disclosure_text: string
@@ -250,6 +251,13 @@ export interface Content {
   issues: { level: 'error' | 'warning'; message: string }[]
   product_ids: number[]
   comment_preview: string
+}
+export interface Seo {
+  main_keyword: string
+  secondary_keywords: string[]
+  chapters: { at: number; title: string }[]
+  title_variants: string[]
+  thumbnail_text: string
 }
 export interface ContentRow {
   id: number
@@ -317,6 +325,13 @@ export interface ModelList {
   hint: string
 }
 
+export interface Preferences {
+  default_hashtags: string[]
+  default_cta: string
+  caption_style: string
+  default_playlist_id: string
+  youtube: { privacy: 'private' | 'unlisted' | 'public'; category_id: string; language: string }
+}
 export interface Account {
   id: number
   platform: string
@@ -332,7 +347,7 @@ export interface Account {
   missing_permissions: string[]
   last_error: string
   page_context: string
-  preferences: { default_hashtags: string[]; default_cta: string }
+  preferences: Preferences
   is_default: boolean
 }
 export interface AccountList {
@@ -347,6 +362,7 @@ export interface YouTubeSetup {
   client_hint: string
   required_scopes: string[]
   manage_scope: string
+  optional_scopes: Record<'manage' | 'engage' | 'analytics' | 'revenue', string>
 }
 export interface ConnectFlow {
   id: string
@@ -458,6 +474,8 @@ export interface UserSettings {
   ollama_url: string
   ollama_model: string
   ai_temperature: number
+  ai_context_tokens: number
+  ai_timeout_seconds: number
   ai_system_prompt: string
   affiliate_disclosure: string
   affiliate_campaigns: Campaign[]
@@ -473,6 +491,9 @@ export interface Campaign {
   network: string
   sub_id: string
   product_ids: number[]
+  account_ids: number[]
+  market: '' | 'vn' | 'global'
+  series: string
   starts_on: string | null
   ends_on: string | null
   note: string
@@ -538,6 +559,7 @@ export interface Run {
   model: string
   video_id: number | null
   template_id: number | null
+  conversation: string
   prompt: string
   result: string
   status: string
@@ -567,6 +589,11 @@ export interface Product {
   product_url: string
   affiliate_url: string
   notes: string
+  price_checked_at: string | null
+  commission_source: string
+  market: '' | 'vn' | 'global'
+  selling_points: string
+  verified_claims: string
   is_active: boolean
   video_count: number
 }

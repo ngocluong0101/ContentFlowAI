@@ -13,12 +13,20 @@ import type { Account, ConnectFlow, YouTubeQuota, YouTubeSetup } from '@/types'
 
 const REFRESH = ['accounts', 'health', 'dashboard']
 
+/** Each box adds one Google scope. Uploading and scheduling work with none of them. */
+const EXTRAS: [keyof YouTubeSetup['optional_scopes'], string, string][] = [
+  ['manage', 'Quản lý lịch và playlist', 'Đổi, hủy lịch đã đặt trên YouTube và sắp xếp playlist'],
+  ['engage', 'Bình luận và phụ đề', 'Đọc bình luận, trả lời từng câu sau khi bạn xác nhận, tải phụ đề lên'],
+  ['analytics', 'Số liệu YouTube Analytics', 'Thời lượng xem, nguồn lưu lượng, quốc gia. Cần bật YouTube Analytics API trong Google Cloud'],
+  ['revenue', 'Doanh thu quảng cáo', 'Chỉ có dữ liệu khi kênh đã bật kiếm tiền'],
+]
+
 export function YouTubeConnectDialog({ setup, account, onClose }: { setup: YouTubeSetup; account?: Account; onClose: () => void }) {
   const client = useQueryClient()
   const [replacing, setReplacing] = useState(false)
-  const [manage, setManage] = useState(account?.permissions?.includes(setup.manage_scope) ?? false)
+  const [extras, setExtras] = useState(() => EXTRAS.map(([id]) => id).filter((id) => account?.permissions?.includes(setup.optional_scopes[id])))
   const [flow, setFlow] = useState<(ConnectFlow & { auth_url: string }) | null>(null)
-  const start = useAction(() => api.post<ConnectFlow & { auth_url: string }>('/youtube/connect', { manage, account_id: account?.id ?? null }))
+  const start = useAction(() => api.post<ConnectFlow & { auth_url: string }>('/youtube/connect', { extras, account_id: account?.id ?? null }))
   const poll = useQuery({
     queryKey: ['youtube-connect', flow?.id],
     queryFn: () => api.get<ConnectFlow>(`/youtube/connect/${flow!.id}`),
@@ -95,7 +103,10 @@ export function YouTubeConnectDialog({ setup, account, onClose }: { setup: YouTu
         {(!state || state.status === 'error') && (
           <>
             <p className="text-muted">Bạn đăng nhập và cấp quyền trên trang của Google. Ứng dụng không thấy mật khẩu của bạn.</p>
-            <Checkbox label="Cho phép đổi và hủy lịch đã đặt trên YouTube" hint="Google sẽ hỏi thêm quyền quản lý kênh. Nếu bỏ trống, bạn vẫn đăng và hẹn giờ được, còn đổi lịch thì làm trong YouTube Studio." checked={manage} onChange={setManage} />
+            <fieldset className="space-y-3">
+              <legend className="mb-2 text-support font-medium text-muted">Quyền thêm, chỉ chọn cái bạn cần</legend>
+              {EXTRAS.map(([id, label, hint]) => <Checkbox key={id} label={label} hint={hint} checked={extras.includes(id)} onChange={(on) => setExtras(on ? [...extras, id] : extras.filter((x) => x !== id))} />)}
+            </fieldset>
             <p className="flex flex-wrap items-center gap-x-2 text-xs text-muted">OAuth client: {setup.client_hint}<button type="button" className="text-accent-soft hover:underline" onClick={() => setReplacing(true)}>Đổi client</button></p>
           </>
         )}

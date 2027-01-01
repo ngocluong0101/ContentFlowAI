@@ -18,8 +18,8 @@ export interface TargetText {
 const EMPTY: TargetText = { title: '', caption: '', hashtags: '' }
 
 /** Categories open to uploads in most regions. YouTube has no "Shorts" category. */
-const CATEGORIES: [string, string][] = [['22', 'Mọi người và blog'], ['26', 'Hướng dẫn và phong cách'], ['28', 'Khoa học và công nghệ'], ['27', 'Giáo dục'], ['24', 'Giải trí'], ['23', 'Hài kịch'], ['10', 'Âm nhạc'], ['20', 'Trò chơi'], ['17', 'Thể thao'], ['19', 'Du lịch và sự kiện'], ['15', 'Thú cưng và động vật'], ['2', 'Ô tô và xe cộ'], ['1', 'Phim và hoạt hình'], ['25', 'Tin tức và chính trị']]
-const LANGUAGES: [string, string][] = [['vi', 'Tiếng Việt'], ['en', 'Tiếng Anh'], ['ja', 'Tiếng Nhật'], ['ko', 'Tiếng Hàn'], ['th', 'Tiếng Thái'], ['id', 'Tiếng Indonesia'], ['zh', 'Tiếng Trung'], ['', 'Không khai báo']]
+export const CATEGORIES: [string, string][] = [['22', 'Mọi người và blog'], ['26', 'Hướng dẫn và phong cách'], ['28', 'Khoa học và công nghệ'], ['27', 'Giáo dục'], ['24', 'Giải trí'], ['23', 'Hài kịch'], ['10', 'Âm nhạc'], ['20', 'Trò chơi'], ['17', 'Thể thao'], ['19', 'Du lịch và sự kiện'], ['15', 'Thú cưng và động vật'], ['2', 'Ô tô và xe cộ'], ['1', 'Phim và hoạt hình'], ['25', 'Tin tức và chính trị']]
+export const LANGUAGES: [string, string][] = [['vi', 'Tiếng Việt'], ['en', 'Tiếng Anh'], ['ja', 'Tiếng Nhật'], ['ko', 'Tiếng Hàn'], ['th', 'Tiếng Thái'], ['id', 'Tiếng Indonesia'], ['zh', 'Tiếng Trung'], ['', 'Không khai báo']]
 
 interface Props {
   video: VideoDetail

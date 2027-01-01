@@ -4,19 +4,20 @@
  * @author: Ngoc Luong <ngocluongg0101@gmail.com>
  */
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowUp, BookText, Bot, ChevronDown, Copy, Cpu, Eraser, FileInput, Film, RotateCw, Square } from 'lucide-react'
+import { ArrowUp, Download, Trash2, BookText, Bot, ChevronDown, Copy, Cpu, Eraser, FileInput, Film, RotateCw, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Button } from '@/components/ui/button'
+import { Button, IconButton } from '@/components/ui/button'
 import { Badge, EmptyState, Notice, Skeleton, StatusBadge } from '@/components/ui/display'
-import { Checkbox, Chip, Field, Select, Textarea } from '@/components/ui/form'
-import { Popover, Tip } from '@/components/ui/overlay'
+import { Checkbox, Chip, Field, Segmented, Select, Textarea } from '@/components/ui/form'
+import { Popover, Tip, useConfirm } from '@/components/ui/overlay'
 import { ReviewFields } from '@/features/ai/AiWorkbench'
 import { showError, useAction, useSettings, useZone } from '@/hooks/data'
 import { useModels } from '@/hooks/system'
 import { api, ApiError, streamGenerate } from '@/lib/api'
-import { cn, copyText } from '@/lib/utils'
+import { cn, copyText, downloadText } from '@/lib/utils'
 import type { Content, Context, Parsed, Prompt, PromptMeta, Rendered, Run, Video } from '@/types'
+import type { Conversation } from '@/types/centers'
 
 interface Turn {
   question: string
@@ -32,6 +33,8 @@ const SEPARATOR = '\n\n---\nDữ liệu tham khảo:\n'
 const VIDEO_DATA = 'Tiêu đề video: {{video_title}}\nThời lượng: {{video_duration}}\nChủ đề: {{topic}}\nCaption hiện tại: {{caption}}\nTranscript: {{video_transcript}}'
 const SUGGESTED = ['hook', 'caption', 'title', 'topic', 'script', 'hashtag']
 const HISTORY_LIMIT = 10
+
+const toTurn = (run: Run): Turn => ({ question: run.prompt.split(SEPARATOR)[0], prompt: run.prompt, answer: run.result, model: run.model, state: run.status === 'succeeded' ? 'done' : run.status === 'failed' ? 'failed' : 'stopped', error: run.error })
 
 function restore(): Turn[] {
   try {
@@ -50,6 +53,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
   const prompts = useQuery({ queryKey: ['prompts'], queryFn: () => api.get<Prompt[]>('/prompts') }).data
   const meta = useQuery({ queryKey: ['prompt-meta'], queryFn: () => api.get<PromptMeta>('/prompts/meta'), staleTime: Infinity }).data
   const [turns, setTurns] = useState<Turn[]>(restore)
+  const [conversation, setConversation] = useState(() => sessionStorage.getItem('assistant-conversation') || crypto.randomUUID())
   const [text, setText] = useState('')
   /** Variables the text already holds because it came from a template. */
   const [carried, setCarried] = useState<string[] | null>(null)
@@ -71,6 +75,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
   const suggestions = SUGGESTED.map((category) => prompts?.find((p) => p.category === category)).filter((p) => p !== undefined)
 
   useEffect(() => sessionStorage.setItem('assistant-chat', JSON.stringify(turns.slice(-30))), [turns])
+  useEffect(() => sessionStorage.setItem('assistant-conversation', conversation), [conversation])
   useEffect(() => () => abort.current?.abort(), [])
   useEffect(() => {
     if (follow.current && list.current) list.current.scrollTop = list.current.scrollHeight
@@ -87,7 +92,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
       .flatMap((t) => [{ role: 'user' as const, content: t.question }, { role: 'assistant' as const, content: t.answer }])
     try {
       await streamGenerate(
-        { prompt, history, model, temperature, system: system ?? settings?.ai_system_prompt ?? '', json_output: false, video_id: video?.id ?? null, template_id: null },
+        { prompt, history, model, temperature, system: system ?? settings?.ai_system_prompt ?? '', json_output: false, video_id: video?.id ?? null, template_id: null, conversation },
         (piece) => patchLast((t) => ({ answer: t.answer + piece })),
         signal,
       )
@@ -100,6 +105,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
       }
     } finally {
       void client.invalidateQueries({ queryKey: ['runs'] })
+      void client.invalidateQueries({ queryKey: ['conversations'] })
     }
   }
   const send = async () => {
@@ -132,8 +138,19 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
       setCarried([])
       return input.current?.focus()
     }
-    setTurns([{ question, prompt: saved.prompt, answer: saved.result, model: saved.model, state: saved.status === 'succeeded' ? 'done' : saved.status === 'failed' ? 'failed' : 'stopped', error: saved.error }])
+    setConversation(crypto.randomUUID())
+    setTurns([toTurn(saved)])
   }
+  const resume = useAction((id: string) => api.get<Run[]>('/ai/runs', { conversation: id, limit: 100 }), {
+    onDone: (runs) => {
+      if (!runs.length) return
+      setConversation(runs[0].conversation)
+      // Newest first from the server. An answer made again replaces the one before it.
+      setTurns([...runs].reverse().map(toTurn).filter((t, i, all) => all[i + 1]?.prompt !== t.prompt))
+    },
+  })
+  const fresh = () => (setTurns([]), setConversation(crypto.randomUUID()))
+  const exportChat = () => downloadText('hoi-thoai-ai.md', turns.map((t) => `## ${t.question}\n\n${t.answer}\n`).join('\n'))
 
   const blocked = models.data && (!models.data.available || !names.length)
   return (
@@ -144,7 +161,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
             <Cpu size={15} className={cn('shrink-0', model ? 'text-good' : 'text-muted')} />
             <span className="truncate">{!models.data ? 'Đang tìm mô hình' : model ? <><b className="font-semibold">{model}</b> <span className="text-muted">chạy trên máy này</span></> : 'Chưa có mô hình để chạy'}</span>
           </span>
-          {turns.length > 0 && <Button size="sm" variant="ghost" icon={Eraser} disabled={running} onClick={() => setTurns([])}>Hội thoại mới</Button>}
+          {turns.length > 0 && <><Button size="sm" variant="ghost" icon={Download} disabled={running} onClick={exportChat}>Xuất</Button><Button size="sm" variant="ghost" icon={Eraser} disabled={running} onClick={fresh}>Hội thoại mới</Button></>}
         </div>
         <div
           ref={list}
@@ -239,7 +256,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
             <Textarea aria-label="System prompt" className="mt-2" rows={5} value={system ?? settings?.ai_system_prompt ?? ''} onChange={(e) => setSystem(e.target.value)} />
           </details>
         </section>
-        <Runs videoId={video?.id ?? null} disabled={running} onOpen={open} />
+        <Runs videoId={video?.id ?? null} disabled={running} onOpen={open} current={conversation} onResume={(id) => resume.mutate(id)} onDeleted={(id) => id === conversation && fresh()} />
       </aside>
     </div>
   )
@@ -284,8 +301,12 @@ function TurnView({ turn, content, onApply, onRegenerate }: { turn: Turn; conten
   )
 }
 
-/** Saved questions. The server keeps each one separately, not as whole conversations. */
-function Runs({ videoId, disabled, onOpen }: { videoId: number | null; disabled: boolean; onOpen: (run: Run) => void }) {
+/** Saved conversations, or every single question including prompts copied for other AI tools. */
+function Runs({ videoId, disabled, onOpen, current, onResume, onDeleted }: { videoId: number | null; disabled: boolean; onOpen: (run: Run) => void; current: string; onResume: (id: string) => void; onDeleted: (id: string) => void }) {
+  const confirm = useConfirm()
+  const [view, setView] = useState<'chats' | 'runs'>('chats')
+  const chats = useQuery({ queryKey: ['conversations'], queryFn: () => api.get<Conversation[]>('/ai/conversations') }).data
+  const remove = useAction((id: string) => api.delete(`/ai/conversations/${id}`).then(() => id), { success: 'Đã xóa hội thoại.', refresh: ['conversations', 'runs'], onDone: onDeleted })
   const { at } = useZone()
   const [mine, setMine] = useState(false)
   const only = mine ? videoId : null
@@ -293,11 +314,21 @@ function Runs({ videoId, disabled, onOpen }: { videoId: number | null; disabled:
   return (
     <section aria-label="Lịch sử hỏi" className="flex min-h-48 flex-1 flex-col overflow-hidden rounded-xl border bg-panel shadow-card">
       <div className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
-        <h2 className="font-semibold">Lịch sử hỏi</h2>
-        {videoId && <Chip on={mine} onClick={() => setMine(!mine)}>Video này</Chip>}
+        <h2 className="sr-only">Lịch sử hỏi</h2>
+        <Segmented label="Kiểu lịch sử" value={view} onChange={setView} options={[{ value: 'chats', label: 'Hội thoại' }, { value: 'runs', label: 'Từng câu' }]} />
+        {view === 'runs' && videoId && <Chip on={mine} onClick={() => setMine(!mine)}>Video này</Chip>}
       </div>
       <div className="relative min-h-0 flex-1 overflow-y-auto p-1.5">
-        {!runs ? <Skeleton className="m-2 h-24" /> : runs.length ? (
+        {view === 'chats' ? (!chats ? <Skeleton className="m-2 h-24" /> : chats.length ? (
+          <ul>
+            {chats.map((c) => (
+              <li key={c.id} className={cn('flex items-center rounded-lg hover:bg-raised/70', c.id === current && 'bg-raised/70')}>
+                <button type="button" disabled={disabled} onClick={() => onResume(c.id)} className="min-w-0 flex-1 px-2.5 py-2 text-left disabled:opacity-60"><span className="line-clamp-2 text-support">{c.title}</span><span className="mt-1 block text-xs text-muted">{c.turns} câu, {at(c.last_at)}</span></button>
+                <IconButton label={`Xóa hội thoại ${c.title}`} icon={Trash2} disabled={disabled} onClick={() => void confirm({ title: 'Xóa hội thoại này?', body: c.title, action: 'Xóa', danger: true }).then((ok) => ok && remove.mutate(c.id))} />
+              </li>
+            ))}
+          </ul>
+        ) : <p className="px-3 py-6 text-center text-support text-muted">Hội thoại với mô hình trên máy sẽ được lưu ở đây.</p>) : !runs ? <Skeleton className="m-2 h-24" /> : runs.length ? (
           <ul>
             {runs.map((run) => (
               <li key={run.id}>

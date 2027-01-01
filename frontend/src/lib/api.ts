@@ -89,6 +89,9 @@ export interface GenerateBody {
   history?: { role: 'user' | 'assistant'; content: string }[]
   video_id: number | null
   template_id: number | null
+  conversation?: string
+  /** false keeps the prompt and answer out of the history. */
+  keep?: boolean
 }
 
 /** Streams text from the local model. Aborting the signal stops the model too. */
