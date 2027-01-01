@@ -23,6 +23,18 @@ Tài liệu Reels Publishing API không có tham số để gắn thẻ sản ph
 
 Khi nào cần nhãn Hợp tác trả phí? Khi có trao đổi giá trị với thương hiệu, ví dụ được trả tiền hoặc tặng sản phẩm. Chúng tôi chưa tìm được tài liệu chính thức khẳng định riêng trường hợp chỉ nhận hoa hồng theo đơn, nên ứng dụng để bạn tự quyết định. Hãy đọc chính sách hiện hành của Meta và của mạng Affiliate.
 
+## Đặt link ở đâu
+
+| Vị trí | Bấm được | Ứng dụng làm |
+| --- | --- | --- |
+| Caption Facebook | Có | Tự chèn |
+| Bình luận đầu tiên trên Facebook | Có | Tự gửi một lần |
+| Mô tả hoặc bình luận YouTube Shorts | **Không** | Mặc định không chèn; có thể bật để người xem tự gõ lại |
+| Trang kênh YouTube, video liên quan | Có | Nhắc ở thẻ **Việc làm tay**, kèm nút sao chép |
+| YouTube Shopping | Tùy kênh | Chưa hỗ trợ, làm trong YouTube Studio |
+
+Muốn tách doanh thu theo nền tảng, tạo link có Sub ID riêng cho từng Page và kênh ở thẻ **Link theo dõi**.
+
 ## Nhập báo cáo
 
 1. Tải báo cáo đơn hàng hoặc lượt nhấp từ trang Affiliate chính thức (CSV hoặc .xlsx).

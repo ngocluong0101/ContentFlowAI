@@ -1,9 +1,9 @@
 <!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
 # ContentFlow AI
 
-Studio nội dung cá nhân chạy trên máy của bạn: nhập video, xử lý, viết nội dung với AI, duyệt, lên lịch và đăng Facebook Reels qua API chính thức. Có sẵn Affiliate Manager. Không cần API AI trả phí, không có máy chủ trung gian.
+Studio nội dung cá nhân chạy trên máy của bạn: nhập video, xử lý, viết nội dung với AI, duyệt, lên lịch và đăng lên Facebook Reels và YouTube qua API chính thức. Có sẵn Affiliate Manager. Không cần API AI trả phí, không có máy chủ trung gian.
 
-> **Trạng thái:** luồng đăng bài đã được kiểm thử với máy chủ Meta giả lập, **chưa** được chạy với một Facebook Page thật. Làm theo [docs/REAL_PUBLISH_CHECK.md](docs/REAL_PUBLISH_CHECK.md) trước khi dùng cho lịch đăng thật.
+> **Trạng thái:** luồng đăng bài đã được kiểm thử với Meta và Google giả lập, **chưa** được chạy với Page hay kênh YouTube thật. Làm theo [docs/REAL_PUBLISH_CHECK.md](docs/REAL_PUBLISH_CHECK.md) trước khi dùng cho lịch đăng thật.
 
 ## Bắt đầu
 
@@ -29,7 +29,7 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 2. **Xử lý** trong Studio: cắt, đổi khung hình 9:16, phụ đề, logo, chuẩn hóa âm lượng. Mỗi lần tạo một phiên bản mới.
 3. **Viết nội dung** bằng tay, bằng ChatGPT/Claude/Gemini qua sao chép và dán, hoặc bằng Ollama trên máy.
 4. **Lưu, xem trước, duyệt.** Bài đăng dùng đúng bản đã duyệt.
-5. **Đăng ngay hoặc lên lịch.** Máy phải bật và ứng dụng phải chạy vào giờ đăng.
+5. **Đăng ngay hoặc lên lịch.** Máy phải bật và ứng dụng phải chạy vào giờ đăng, trừ bài đã giao cho YouTube giữ lịch.
 6. **Theo dõi** ở Hàng đợi xuất bản, Lịch sử đăng bài và Phân tích hiệu suất.
 
 ## Tính năng
@@ -45,15 +45,17 @@ Mở <http://127.0.0.1:8790>. Chi tiết và cách xử lý lỗi: [docs/INSTALL
 | Sao lưu đầy đủ, khôi phục, kiểm tra môi trường | Đã kiểm chứng trên Linux với dữ liệu thử |
 | Nhận dạng giọng nói bằng Faster Whisper | Đã viết, chưa chạy với mô hình thật |
 | Script Windows | Đã viết, chưa chạy trên Windows |
-| Đăng YouTube Shorts, Instagram Reels, TikTok | **Chưa hỗ trợ.** Dùng "Xuất gói để đăng tay" |
+| Kết nối và đăng YouTube, lịch trên YouTube, số liệu từng video | Đã kiểm chứng với Google giả lập, chưa chạy với kênh thật |
+| Một video cho nhiều Page và kênh, nội dung riêng từng nơi | Đã kiểm chứng với Meta và Google giả lập |
+| Đăng Instagram Reels, TikTok | **Chưa hỗ trợ.** Xuất gói để đăng tay rồi ghi nhận lại |
 | Đăng nhập Facebook bằng OAuth | **Chưa hỗ trợ.** Dán token theo hướng dẫn |
 | Gắn thẻ sản phẩm, nhãn Hợp tác trả phí | Tài liệu Reels API không có tham số; ứng dụng nhắc bạn làm tay |
 
 ## An toàn
 
-- **Chế độ an toàn** (mặc định bật): các bài trên một Page cách nhau ít nhất 15 phút, tối đa 5 bài trong 24 giờ, không đăng lại cùng một video.
+- **Chế độ an toàn** (mặc định bật): các bài trên một Page hoặc kênh cách nhau ít nhất 15 phút, tối đa 5 bài trong 24 giờ, không đăng lại cùng một video.
 - Bài lỡ giờ quá 10 phút không tự đăng bù mà chờ bạn quyết định.
-- Khi không rõ Facebook đã nhận bài chưa, ứng dụng đối chiếu trước, không gửi lại ngay.
+- Khi không rõ nền tảng đã nhận bài chưa, ứng dụng đối chiếu trước, không gửi lại ngay.
 - Token được cất ngoài cơ sở dữ liệu và che trong nhật ký.
 - Ứng dụng không có đăng nhập và chỉ lắng nghe trên 127.0.0.1. Đừng mở ra Internet.
 
@@ -64,12 +66,13 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 - **[Hướng dẫn sử dụng toàn bộ hệ thống](docs/USER_GUIDE.md)**
 - [Cài đặt, FFmpeg, Ollama, Whisper](docs/INSTALL.md)
 - [Tạo ứng dụng Meta, token, quyền](docs/FACEBOOK_SETUP.md)
+- [Tạo OAuth client và kết nối YouTube](docs/YOUTUBE_SETUP.md)
 - [Kiểm tra đăng bài thật](docs/REAL_PUBLISH_CHECK.md)
 - [AI bên ngoài, Prompt Library, biến](docs/AI_AND_PROMPTS.md)
 - [Affiliate Manager](docs/AFFILIATE.md)
 - [Sao lưu và khôi phục](docs/BACKUP_RESTORE.md)
 - [Khả năng của từng nền tảng](docs/PLATFORMS.md)
-- [Kế hoạch nâng cấp 2.0](docs/UPGRADE_PLAN.md) và [nhật ký thay đổi](CHANGELOG.md)
+- Kế hoạch nâng cấp [2.1](docs/UPGRADE_2_1.md), [2.0](docs/UPGRADE_PLAN.md) và [nhật ký thay đổi](CHANGELOG.md)
 - [Kiến trúc](docs/ARCHITECTURE.md) và [API](docs/API.md)
 - [Kế hoạch, checklist đã làm và chưa làm](IMPLEMENTATION_PLAN.md)
 

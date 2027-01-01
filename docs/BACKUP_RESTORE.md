@@ -8,7 +8,7 @@
 | Khi nào tạo | Tự động hằng ngày, và trước mỗi lần nâng cấp | Khi bạn bấm, hoặc chạy lệnh |
 | Chuyển sang máy khác | Không đủ, thiếu video | Được |
 
-Cả hai **không** có token, `.env`, tệp tạm, gói đã xuất và mô hình Whisper. Bản đầy đủ chiếm gần bằng tổng dung lượng video.
+Cả hai **không** có token, OAuth client, số liệu YouTube, `.env`, tệp tạm, gói đã xuất và mô hình Whisper. Bản đầy đủ chiếm gần bằng tổng dung lượng video.
 
 ## Sao lưu
 
@@ -31,7 +31,7 @@ cd backend
 
    Muốn xem nội dung trước, thêm `--to thu-muc-trong` để giải nén ra chỗ riêng (chỉ với bản đầy đủ).
 2. **Tắt ứng dụng**, rồi chạy lại với `--apply`. Lệnh từ chối nếu ứng dụng còn chạy.
-3. **Mở ứng dụng.** Việc đăng bài đang tạm dừng. Kết nối lại Page, xem hàng đợi: bài đã đăng **sau** thời điểm sao lưu có thể vẫn nằm trong lịch, hãy hủy chúng. Sau đó bấm **Tiếp tục đăng bài**.
+3. **Mở ứng dụng.** Việc đăng bài đang tạm dừng. Kết nối lại Page và kênh, xem hàng đợi: bài đã đăng **sau** thời điểm sao lưu có thể vẫn nằm trong lịch, hãy hủy chúng. Sau đó bấm **Tiếp tục đăng bài**.
 
 Khôi phục từ tệp `.db` dùng cùng lệnh, chỉ thay cơ sở dữ liệu và giữ nguyên video hiện có.
 
@@ -43,6 +43,10 @@ Dữ liệu cũ được chuyển vào `backups/before-restore-<thời điểm>/
 - các thư mục trong `storage/` về `storage/` của dự án.
 
 Khi chắc chắn không cần nữa, tự xóa thư mục `before-restore-...`.
+
+## Quay lại phiên bản 2.0
+
+Dùng mã của commit `1c81554` và khôi phục bản `.db` tạo trước khi nâng cấp. Hoặc, trước khi đổi mã, chạy `.venv/bin/alembic downgrade 0003` trong `backend`: bạn mất bộ đếm hạn mức, nhãn đăng tay và chế độ hiển thị. Ngắt kết nối YouTube và hủy các bài YouTube đang chờ trước, vì bản 2.0 không biết xử lý chúng. Lịch đã nằm trên YouTube vẫn chạy.
 
 ## Quay lại phiên bản 1
 

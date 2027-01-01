@@ -6,7 +6,7 @@
 1. **Chuẩn bị.** Trang Tổng quan: Worker, FFmpeg, Facebook API đều sẵn sàng. Bấm Kiểm tra ở Tài khoản kết nối. Dùng video bạn có quyền sử dụng.
 2. **Một bài đăng ngay.** Nhập video ngắn của bạn, tạo phiên bản Facebook Reels, chọn phiên bản đó ở thẻ Xuất bản, viết caption ghi rõ là bài thử, lưu, duyệt, Đăng ngay.
    - Hộp thoại đăng phải báo đạt mọi mục kiểm tra, và **ID Page** đúng là Page thử nghiệm.
-   - Hàng đợi phải đi qua Đang tải lên, Facebook đang xử lý, rồi Đã đăng.
+   - Hàng đợi phải đi qua Đang tải lên, Nền tảng đang xử lý, rồi Đã đăng.
    - Bấm Xem trên Facebook. So caption, hashtag với bản xem trước.
    - Chỉ có **một** bài trên Page.
 3. **Một bài lên lịch.** Hẹn 20 phút sau, đóng trình duyệt nhưng để script chạy. Bài phải lên đúng giờ, sai lệch dưới một phút trước khi bắt đầu tải.
@@ -19,6 +19,21 @@
 
 Xong thì xóa bài thử trực tiếp trên Facebook. Nếu một bước sai, mở chi tiết bài trong Hàng đợi, xem mục "Phản hồi từ Facebook" (token đã được che).
 
+## YouTube
+
+Làm phần này sau khi đã [kết nối kênh](YOUTUBE_SETUP.md). Dùng video do bạn sở hữu và giữ **Riêng tư** cho tới bước 4.
+
+1. **Một video riêng tư.** Tạo phiên bản YouTube Shorts, chọn kênh ở thẻ Xuất bản, trả lời câu hỏi về trẻ em, để Hiển thị là Riêng tư, duyệt, Đăng ngay. Bài phải dừng ở **Đã tải lên, riêng tư**. Trong YouTube Studio có đúng **một** video, đúng tiêu đề, mô tả và các khai báo.
+2. **Mất mạng giữa lúc tải.** Dùng video vài trăm MB, ngắt mạng khi thanh tiến độ đang chạy rồi nối lại. Tiến độ phải đi tiếp, không về 0, và chỉ có một video.
+3. **Khởi động lại.** Tắt ứng dụng giữa lúc tải rồi mở lại. Kết quả như bước 2.
+4. **Lịch trên YouTube.** Chọn Hiển thị là Công khai, lên lịch sau 30 phút với **YouTube tự đăng**. Chờ trạng thái **Đã hẹn trên YouTube**, kiểm tra giờ trong YouTube Studio, rồi tắt ứng dụng. Video phải tự công khai đúng giờ.
+5. **Đổi và hủy lịch** (nếu đã cấp quyền quản lý). Đổi giờ rồi hủy từ Hàng đợi, so lại với YouTube Studio sau mỗi lần.
+6. **Shorts.** Xem YouTube có xếp video vào thẻ Shorts của kênh không. Ứng dụng không quyết định được việc này.
+7. **Số liệu và hạn mức.** Cập nhật số liệu, rồi so thẻ hạn mức với Cloud Console.
+8. **Ngắt kết nối.** Ứng dụng phải biến mất khỏi trang quyền của tài khoản Google.
+
+Xong thì xóa video thử trong YouTube Studio.
+
 ## Khi bài ở trạng thái "Cần kiểm tra"
 
-Ứng dụng không chắc Facebook đã nhận lệnh đăng hay chưa. Bấm **Thử lại**: ứng dụng hỏi Facebook về video đã gửi trước, không tạo bài mới khi chưa rõ kết quả.
+Ứng dụng không chắc Facebook đã nhận lệnh đăng hay chưa. Bấm **Thử lại**: ứng dụng hỏi Facebook về video đã gửi trước, không tạo bài mới khi chưa rõ kết quả. Với YouTube, nếu phiên tải đã hết hạn, hãy tìm video trong YouTube Studio và dán liên kết vào chi tiết bài.

@@ -1,7 +1,21 @@
 <!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
 # Nhật ký thay đổi
 
-## 2.0 (đang phát triển)
+## 2.1 (đang phát triển)
+
+### Thêm mới
+- Kết nối kênh YouTube bằng OAuth 2.0; bạn xác nhận đúng kênh trước khi lưu.
+- Đăng YouTube: tải tiếp sau khi mất mạng hoặc khởi động lại, tiêu đề, mô tả, thẻ, hiển thị và các khai báo riêng cho từng kênh.
+- Hai kiểu lịch cho YouTube: YouTube tự đăng, hoặc máy này đăng. Đổi và hủy lịch trên YouTube từ Hàng đợi.
+- Một video đăng lên nhiều Page và kênh, mỗi nơi có nội dung, phiên bản video và lịch riêng. Một nơi lỗi không làm đăng lại nơi khác.
+- Theo dõi hạn mức YouTube API; ghi nhận bài đăng tay; lọc theo nền tảng; cảnh báo hai bài quá sát nhau trên lịch.
+- Số liệu gốc của từng video YouTube, tách khỏi Facebook.
+
+### Thay đổi khác
+- `GET /api/accounts` trả về mọi nền tảng. `GET /api/accounts/facebook` chỉ còn Facebook.
+- Migration `0004`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
+
+## 2.0
 
 ### Sửa lỗi
 - **Mất dữ liệu Affiliate:** nhập báo cáo mới rồi xóa nó từng xóa luôn đơn của báo cáo cũ. Giờ mỗi lần nhập được giữ riêng và hoàn tác được.

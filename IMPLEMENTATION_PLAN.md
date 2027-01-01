@@ -1,6 +1,8 @@
 <!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
 # Kế hoạch triển khai ContentFlow AI
 
+> Tệp này ghi lại bản đầu tiên. Trạng thái mới nhất: [docs/UPGRADE_2_1.md](docs/UPGRADE_2_1.md).
+
 Ký hiệu: ✅ đã kiểm chứng · 🟡 đã viết, chưa kiểm chứng bằng dịch vụ/mô hình thật · ⬜ chưa làm
 
 ## Quyết định thiết kế

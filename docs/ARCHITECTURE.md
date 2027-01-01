@@ -13,6 +13,8 @@ flowchart LR
   WORKER -->|tùy chọn| WHISPER[Faster Whisper]
   WORKER -->|đăng bài| META[Graph API]
   API -->|kết nối, số liệu| META
+  WORKER -->|đăng bài| YT[YouTube Data API]
+  API -->|OAuth, số liệu, đổi lịch| YT
 ```
 
 API và worker là hai tiến trình độc lập, chỉ trao đổi qua SQLite. Đóng trình duyệt không ảnh hưởng tới lịch đăng.
@@ -24,7 +26,7 @@ API và worker là hai tiến trình độc lập, chỉ trao đổi qua SQLite.
 | `api/` | Đường dẫn HTTP, chỉ kiểm tra đầu vào và gọi service |
 | `services/` | Nghiệp vụ: video, nội dung, duyệt, lịch, prompt, affiliate, sao lưu |
 | `scheduler/` | Nhận việc nguyên tử, đăng bài, chạy tác vụ video |
-| `integrations/` | `PublisherAdapter` và bản cho Facebook; YouTube, Instagram, TikTok chỉ khai báo là chưa hỗ trợ |
+| `integrations/` | Adapter cho Facebook và YouTube, kèm bảng khả năng; Instagram, TikTok chỉ khai báo là chưa hỗ trợ |
 | `video_engine/` | Đọc thông tin, dựng lệnh FFmpeg, phụ đề, Whisper |
 | `ai_engine/` | Ollama, ghép biến vào prompt, đọc kết quả AI |
 | `core/` | Cấu hình, DB, kho bí mật, che token, chặn yêu cầu chéo trang |
@@ -48,7 +50,12 @@ stateDiagram-v2
   uploading --> platform_processing: đã gửi lệnh đăng
   uploading --> scheduled: lỗi tạm thời, thử lại
   uploading --> failed
-  platform_processing --> published: Meta xác nhận
+  platform_processing --> published: nền tảng xác nhận
+  platform_processing --> remote_scheduled: YouTube nhận lịch
+  platform_processing --> uploaded_private: video ở chế độ riêng tư
+  remote_scheduled --> published: YouTube tự công khai
+  remote_scheduled --> uploaded_private: bạn hủy lịch
+  uploaded_private --> remote_scheduled: bạn đặt giờ
   platform_processing --> failed
   platform_processing --> needs_review: không rõ kết quả
   missed --> scheduled: bạn chọn lại
@@ -63,6 +70,12 @@ stateDiagram-v2
 3. Bước hiện tại được ghi vào DB **trước** mỗi lời gọi tới Meta. Nếu tiến trình chết giữa chừng, ứng dụng biết lệnh nào có thể đã tới nơi.
 4. Khi không rõ kết quả, ứng dụng hỏi trạng thái video cũ. Nó không bao giờ mở phiên tải mới khi chưa rõ kết quả.
 5. Chỉ ghi "Đã đăng" khi Meta trả về `publish_status = published`.
+
+### Hai kiểu tải lên
+
+Facebook trả mã video ngay khi mở phiên tải, còn YouTube chỉ trả sau khối cuối cùng. Vì vậy có hai loại adapter trong `integrations/base.py`, và một phiên tải có thể tồn tại mà chưa có mã video.
+
+Với YouTube, chỉ khối cuối mới tạo ra video. Ứng dụng ghi bước `finishing` vào DB trước khi gửi khối đó. Nếu mất phản hồi, nó hỏi lại phiên cũ. Nếu phiên không còn, bài dừng ở Cần kiểm tra; bạn dán liên kết video và ứng dụng kiểm tra video có thuộc đúng kênh không.
 
 ### Duyệt nội dung
 
@@ -90,11 +103,14 @@ erDiagram
 - Lắng nghe trên 127.0.0.1, không có đăng nhập. **Không** mở ra mạng ngoài.
 - Yêu cầu ghi từ nguồn lạ bị chặn theo `Origin`; tên miền lạ trỏ về máy bị chặn theo `Host`.
 - Token nằm trong kho bí mật của hệ điều hành hoặc tệp Fernet, không nằm trong DB, không trả về giao diện, và được che trong nhật ký.
-- Chỉ tải video tới `https://rupload.facebook.com`; không theo chuyển hướng.
+- Chỉ tải video tới `https://rupload.facebook.com` và địa chỉ tải lên của `https://www.googleapis.com`; không theo chuyển hướng.
+- OAuth của Google dùng PKCE, `state` một lần và cổng ngẫu nhiên trên 127.0.0.1. Kênh chỉ được lưu sau khi bạn xác nhận.
+- Địa chỉ phiên tải của YouTube được coi là bí mật: nằm trong kho bí mật và bị xóa khi dùng xong.
+- Số liệu YouTube không nằm trong bản sao lưu, và bị xóa khi ngắt kết nối hoặc khi không xác nhận lại được quyền.
 - Tệp tải lên được đặt tên ngẫu nhiên và kiểm tra bằng ffprobe. FFmpeg được gọi bằng danh sách tham số, không qua shell.
 - Tệp bảng có giới hạn kích thước; CSV xuất ra được vô hiệu hóa công thức.
 - Bản sao lưu không chứa token. Khi khôi phục, tệp zip được coi là dữ liệu lạ: kiểm tra đường dẫn, liên kết tượng trưng và SHA-256 của từng tệp trước khi dùng.
 
 ## Kiểm thử
 
-Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn. `frontend/e2e` chạy API và worker thật trong Chrome với Meta giả và dữ liệu tạm (`backend/tests/e2e_server.py`).
+Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta và Google giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn. `frontend/e2e` chạy API và worker thật trong Chrome với Meta giả, Google giả và dữ liệu tạm (`backend/tests/e2e_server.py`).

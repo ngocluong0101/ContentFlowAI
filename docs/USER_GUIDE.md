@@ -1,9 +1,9 @@
 <!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
 # Hướng dẫn sử dụng ContentFlow AI
 
-ContentFlow AI giúp bạn đưa một video từ tệp thô thành bài Facebook Reels: nhập, xử lý, viết nội dung, duyệt, lên lịch, đăng và xem số liệu. Ứng dụng chạy trên máy của bạn.
+ContentFlow AI giúp bạn đưa một video từ tệp thô thành bài Facebook Reels hoặc YouTube Shorts: nhập, xử lý, viết nội dung, duyệt, lên lịch, đăng và xem số liệu. Ứng dụng chạy trên máy của bạn.
 
-> Luồng đăng bài mới được thử với Meta giả lập, chưa thử với Page thật. Trước khi lên lịch cho người xem thật, hãy làm theo [REAL_PUBLISH_CHECK.md](REAL_PUBLISH_CHECK.md).
+> Luồng đăng bài mới được thử với Meta và Google giả lập, chưa thử với Page hay kênh thật. Trước khi lên lịch cho người xem thật, hãy làm theo [REAL_PUBLISH_CHECK.md](REAL_PUBLISH_CHECK.md).
 
 **Mục lục**
 
@@ -14,7 +14,7 @@ ContentFlow AI giúp bạn đưa một video từ tệp thô thành bài Faceboo
 5. [Studio nội dung](#5-studio-nội-dung)
 6. [Viết nội dung với AI](#6-viết-nội-dung-với-ai)
 7. [Prompt Library](#7-prompt-library)
-8. [Kết nối Facebook Page](#8-kết-nối-facebook-page)
+8. [Kết nối Facebook và YouTube](#8-kết-nối-facebook-và-youtube)
 9. [Duyệt, đăng và lên lịch](#9-duyệt-đăng-và-lên-lịch)
 10. [Theo dõi và xử lý sự cố khi đăng](#10-theo-dõi-và-xử-lý-sự-cố-khi-đăng)
 11. [Affiliate Manager](#11-affiliate-manager)
@@ -37,11 +37,11 @@ Bạn có thể đóng trình duyệt mà lịch đăng vẫn chạy. Nhưng n�
 
 ## 2. Bài đầu tiên của bạn
 
-1. **Kết nối Page:** Tài khoản kết nối > **Kết nối Page** ([mục 8](#8-kết-nối-facebook-page)).
+1. **Kết nối Page:** Tài khoản kết nối > **Kết nối Page** hoặc **Kết nối YouTube** ([mục 8](#8-kết-nối-facebook-và-youtube)).
 2. **Nhập video:** Thư viện video > **Nhập video**, kéo tệp vào.
-3. **Tạo bản Reels:** mở video trong Studio, thẻ **Video**, chọn preset **Facebook Reels**, bấm **Tạo phiên bản mới** và chờ hoàn tất.
+3. **Tạo bản video dọc:** mở video trong Studio, thẻ **Video**, chọn preset **Facebook Reels** hoặc **YouTube Shorts**, bấm **Tạo phiên bản mới** và chờ hoàn tất.
 4. **Viết nội dung:** thẻ **Nội dung**, điền tiêu đề, caption, hashtag, nhấn `Ctrl+S`.
-5. **Chọn bản và Page:** thẻ **Xuất bản**, chọn phiên bản vừa tạo ở **Phiên bản dùng để đăng**, đánh dấu Page.
+5. **Chọn bản và nơi đăng:** thẻ **Xuất bản**, chọn phiên bản vừa tạo ở **Phiên bản dùng chung**, đánh dấu Page và kênh. Với kênh YouTube, trả lời câu hỏi về trẻ em.
 6. **Duyệt:** xem **Xem trước bài đăng**, bấm **Duyệt nội dung**.
 7. **Đăng:** bấm **Đăng ngay** hoặc **Lên lịch**, rồi xác nhận.
 8. **Theo dõi** ở Hàng đợi xuất bản.
@@ -61,8 +61,8 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 | | Doanh thu | Hoa hồng theo trạng thái, video, sản phẩm, chiến dịch, Page |
 | Publishing | Lịch đăng bài | Xem và kéo đổi giờ đăng |
 | | Hàng đợi xuất bản | Theo dõi bài đang gửi và video đang xử lý |
-| | Tài khoản kết nối | Facebook Page và quyền |
-| | Lịch sử đăng bài | Bài Facebook đã xác nhận xuất bản |
+| | Tài khoản kết nối | Facebook Page, kênh YouTube, quyền và hạn mức |
+| | Lịch sử đăng bài | Bài nền tảng đã xác nhận và bài bạn tự ghi nhận |
 | | Phân tích hiệu suất | Lượt xem, tương tác |
 | System | Nhật ký hệ thống | Các sự kiện và lỗi |
 | | Cài đặt | Giờ giấc, an toàn, AI, sao lưu |
@@ -158,7 +158,9 @@ Thẻ **AI Context** lưu ghi chú, kịch bản, tài liệu để dùng lại.
 
 Danh sách biến: [AI_AND_PROMPTS.md](AI_AND_PROMPTS.md).
 
-## 8. Kết nối Facebook Page
+## 8. Kết nối Facebook và YouTube
+
+### Facebook
 
 Chỉ đăng được lên **Page**, không đăng lên trang cá nhân hay nhóm. Bạn cần một ứng dụng Meta và token; các bước chi tiết ở [FACEBOOK_SETUP.md](FACEBOOK_SETUP.md).
 
@@ -173,17 +175,28 @@ Hai điều hay bị bỏ sót:
 
 Token được cất trong kho bí mật của máy và không hiện lại đầy đủ. **Ngắt kết nối** xóa token khỏi máy.
 
+### YouTube
+
+Bạn cần một OAuth client miễn phí của Google; các bước ở [YOUTUBE_SETUP.md](YOUTUBE_SETUP.md). Sau đó bấm **Kết nối YouTube**, cấp quyền trên trang của Google, rồi xác nhận đúng kênh. Thẻ **Hạn mức YouTube API hôm nay** cho biết còn đăng được khoảng bao nhiêu video.
+
 ## 9. Duyệt, đăng và lên lịch
 
 ### Duyệt
 
 Trong thẻ **Xuất bản**, lưu thay đổi, xem trước rồi bấm **Duyệt nội dung**. Bài được đăng đúng theo bản đã duyệt. Nếu sau đó bạn sửa nội dung, sản phẩm hoặc link, bạn phải duyệt lại.
 
-Muốn mỗi Page một lời khác nhau, mở **Nội dung riêng cho Page này**.
+Mỗi nơi đăng là một khung riêng. Với Page, mở **Nội dung riêng cho Page này** để viết lời khác. Nếu video có nhiều phiên bản, mỗi nơi chọn được một phiên bản.
+
+Với kênh YouTube, khung có thêm:
+
+- **Hiển thị:** Riêng tư (mặc định), Không công khai hoặc Công khai.
+- **Video có dành cho trẻ em không?** Bắt buộc trả lời.
+- Khai báo quảng cáo trả phí và nội dung tổng hợp trông như thật.
+- Thẻ, danh mục, ngôn ngữ và báo cho người đăng ký, trong phần tùy chọn khác.
 
 ### Đăng ngay
 
-Bấm **Đăng ngay**, kiểm tra Page và nội dung, rồi xác nhận. Bài hiện công khai và ứng dụng không thu hồi được; muốn xóa phải vào Facebook.
+Bấm **Đăng ngay**, kiểm tra nơi đăng và nội dung, rồi xác nhận. Bài Facebook luôn công khai; bài YouTube theo chế độ hiển thị bạn chọn. Ứng dụng không thu hồi được bài đã đăng; muốn xóa phải vào Facebook hoặc YouTube Studio.
 
 ### Lên lịch
 
@@ -191,31 +204,43 @@ Bấm **Đăng ngay**, kiểm tra Page và nội dung, rồi xác nhận. Bài h
 - **Nhiều video:** bấm **Lên lịch đăng** ở Tổng quan, Lịch hoặc Hàng đợi. Chọn các nội dung đã duyệt, giờ bắt đầu và khoảng cách, xem lại từng giờ rồi xác nhận.
 - **Đổi giờ:** kéo bài sang ô khác trên Lịch đăng bài, hoặc mở bài và bấm **Đổi giờ**.
 
+**Ai giữ lịch cho kênh YouTube:**
+
+| | YouTube tự đăng | Máy này đăng |
+| --- | --- | --- |
+| Khi nào tải lên | Ngay sau khi xác nhận, ở chế độ Riêng tư | Khi tới giờ |
+| Máy cần bật vào giờ đăng | Không, sau khi bài ghi **Đã hẹn trên YouTube** | Có |
+| Hiển thị | Phải là Công khai | Tùy bạn |
+| Đổi hoặc hủy | Trong chi tiết bài, cần quyền quản lý kênh; hoặc trong YouTube Studio | Như bài Facebook |
+| Nút Tạm dừng đăng bài | Không dừng được lịch đã nằm trên YouTube | Có tác dụng |
+
 ### Chế độ an toàn
 
-Mặc định bật: các bài trên một Page cách nhau ít nhất 15 phút, tối đa 5 bài trong 24 giờ, không đăng lại cùng một video. Chỉnh trong Cài đặt > Đăng bài.
+Mặc định bật: các bài trên một Page hoặc kênh cách nhau ít nhất 15 phút, tối đa 5 bài trong 24 giờ, không đăng lại cùng một video. Chỉnh trong Cài đặt > Đăng bài.
 
-### YouTube, Instagram, TikTok
+### Instagram, TikTok
 
-Chưa đăng tự động được. Tạo phiên bản bằng preset tương ứng, rồi bấm **Xuất gói để đăng tay** ở thẻ Xuất bản.
+Chưa đăng tự động được. Tạo phiên bản bằng preset tương ứng, rồi bấm **Xuất gói để đăng tay** ở thẻ Xuất bản. Đăng xong, vào Lịch sử đăng bài > **Ghi nhận bài đăng tay** và dán liên kết.
 
 ## 10. Theo dõi và xử lý sự cố khi đăng
 
-Hàng đợi xuất bản có hai phần: **Bài đăng** và **Xử lý video**. Bấm vào một bài để xem lỗi, các lần gửi và phản hồi từ Facebook.
+Hàng đợi xuất bản có hai phần: **Bài đăng** và **Xử lý video**. Bấm vào một bài để xem lỗi, các lần gửi và phản hồi từ nền tảng.
 
 | Trạng thái | Nghĩa là | Bạn nên làm |
 | --- | --- | --- |
 | Bản nháp | Có trên lịch nhưng sẽ không tự đăng | **Kích hoạt lịch** khi sẵn sàng |
 | Đã lên lịch | Đang chờ tới giờ | Giữ máy và ứng dụng chạy |
-| Đang tải lên, Facebook đang xử lý | Đang gửi | Chờ |
-| Đã đăng | Facebook đã xác nhận | Bấm **Xem trên Facebook** để kiểm tra |
+| Đang tải lên, Nền tảng đang xử lý | Đang gửi | Chờ |
+| Đã hẹn trên YouTube | YouTube giữ lịch và sẽ tự công khai | Có thể tắt máy |
+| Đã tải lên, riêng tư | Video đã ở trên kênh, chỉ bạn xem được | **Đặt giờ công khai**, hoặc đổi hiển thị trong YouTube Studio |
+| Đã đăng | Nền tảng đã xác nhận | Mở bài để kiểm tra |
 | Thất bại | Không gửi được | Đọc lỗi, sửa nguyên nhân, bấm **Thử lại** |
 | Lỡ lịch | Trễ quá mức cho phép (mặc định 10 phút) nên không tự đăng bù | **Đổi giờ**, **Thử lại** hoặc **Hủy bài** |
-| Cần kiểm tra | Chưa rõ Facebook đã nhận bài chưa | **Mở Page xem trước.** Chỉ thử lại khi chắc chắn chưa có bài |
+| Cần kiểm tra | Chưa rõ nền tảng đã nhận bài chưa | **Mở Page hoặc YouTube Studio xem trước.** Với YouTube, nếu đã có video, dán liên kết vào chi tiết bài |
 
 **Dừng khẩn cấp:** bấm nút tạm dừng ở thanh trên cùng, hoặc **Tạm dừng tất cả** ở Hàng đợi. Bài đến giờ được giữ lại cho tới khi bạn tiếp tục. Để giữ lại **một** bài, mở menu của bài trong Hàng đợi, chọn **Tạm dừng bài này**. Nếu đã qua giờ đăng khi bạn bấm Tiếp tục, ứng dụng yêu cầu chọn giờ mới.
 
-**Chạy thử:** hộp thoại Đăng ngay và Lên lịch tự kiểm tra Page, quyền, hạn token, bản duyệt, tệp video, bài trùng, giờ và khoảng cách. Bước này không gửi gì tới Facebook.
+**Chạy thử:** hộp thoại Đăng ngay và Lên lịch tự kiểm tra tài khoản, quyền, hạn token, bản duyệt, tệp video, bài trùng, giờ và khoảng cách. Bước này không gửi gì ra ngoài.
 
 ## 11. Affiliate Manager
 
@@ -224,7 +249,7 @@ Hàng đợi xuất bản có hai phần: **Bài đăng** và **Xử lý video**
 3. Gắn sản phẩm trong Studio, thẻ **Affiliate**; hoặc dùng **Gắn vào video** trong menu của sản phẩm.
 4. Chọn nơi đặt link: caption, bình luận đầu tiên hoặc cả hai. Dòng thông báo tiếp thị liên kết luôn được thêm vào.
 5. Duyệt và đăng như bình thường.
-6. Mở thẻ **Việc làm tay** để xem bài nào cần gắn thẻ sản phẩm hoặc bật nhãn Hợp tác trả phí. Hai việc này phải làm trên Facebook.
+6. Mở thẻ **Việc làm tay** để xem bài nào cần gắn thẻ sản phẩm hoặc bật nhãn Hợp tác trả phí. Hai việc này phải làm trên Facebook. Với YouTube Shorts, thẻ này nhắc bạn đặt link ở trang kênh, vì link trong mô tả không bấm được.
 
 **Chiến dịch** gom sản phẩm theo đợt quảng bá và ghép với báo cáo theo Sub ID.
 
@@ -238,13 +263,14 @@ Bấm **Cập nhật số liệu** để lấy số mới từ Facebook (cần q
 
 - "—" hoặc "Không khả dụng" nghĩa là Facebook không trả về số đó, không phải bằng 0.
 - Biểu đồ theo thời gian chỉ có điểm ở những ngày bạn đã cập nhật.
-- **Phân tích bằng AI** đưa bảng số liệu này vào prompt. Hãy kiểm tra lại nhận định của AI.
+- Chọn **YouTube** ở ô Nền tảng để xem số gốc của từng video. Hai nền tảng đếm lượt xem khác nhau nên không cộng chung. Thời gian xem và người đăng ký hiện chỉ có trong YouTube Studio.
+- **Phân tích bằng AI** (chỉ Facebook) đưa bảng số liệu này vào prompt. Hãy kiểm tra lại nhận định của AI.
 
 ## 13. Cài đặt, sao lưu, nhật ký
 
 | Mục | Nội dung |
 | --- | --- |
-| Đăng bài | Múi giờ, Chế độ an toàn, mức trễ cho phép, số lần gửi tối đa |
+| Đăng bài | Múi giờ, Chế độ an toàn, mức trễ cho phép, số lần gửi tối đa, hạn mức YouTube |
 | Khung giờ dùng lại | Giờ đăng quen thuộc để chọn nhanh khi lên lịch |
 | Affiliate | Câu thông báo tiếp thị liên kết mặc định |
 | AI trên máy | Địa chỉ Ollama, mô hình mặc định, system prompt |
@@ -253,7 +279,7 @@ Bấm **Cập nhật số liệu** để lấy số mới từ Facebook (cần q
 
 Nhớ bấm **Lưu thay đổi**.
 
-Bản sao lưu nằm trong thư mục `backups/`. Bản hằng ngày chỉ có cơ sở dữ liệu; **Sao lưu đầy đủ** gồm cả video. Token không nằm trong bản nào, nên khi chuyển máy bạn phải kết nối lại Page. Cách khôi phục: [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
+Bản sao lưu nằm trong thư mục `backups/`. Bản hằng ngày chỉ có cơ sở dữ liệu; **Sao lưu đầy đủ** gồm cả video. Token không nằm trong bản nào, nên khi chuyển máy bạn phải kết nối lại Page và kênh. Cách khôi phục: [BACKUP_RESTORE.md](BACKUP_RESTORE.md).
 
 Khi có lỗi lạ, mở **Nhật ký hệ thống** và lọc mức **Lỗi**. Token luôn được che trong nhật ký.
 
@@ -263,7 +289,7 @@ Khi có lỗi lạ, mở **Nhật ký hệ thống** và lọc mức **Lỗi**. 
 
 **Người khác không thấy bài đã đăng?** Ứng dụng Meta có thể còn ở chế độ Development. Chuyển sang Live.
 
-**Không thấy nút Đăng ngay, Lên lịch, hoặc nút bị khóa?** Hai nút chỉ hiện sau khi duyệt. Xem danh sách điều kiện ngay phía trên nút: đã lưu, đã chọn Page, không có lỗi, đã duyệt.
+**Không thấy nút Đăng ngay, Lên lịch, hoặc nút bị khóa?** Hai nút chỉ hiện sau khi duyệt. Xem danh sách điều kiện ngay phía trên nút: đã lưu, đã chọn nơi đăng, không có lỗi, đã duyệt.
 
 **Facebook không nhận video?** Tạo phiên bản bằng preset Facebook Reels, rồi chọn phiên bản đó ở thẻ Xuất bản.
 

@@ -1,6 +1,8 @@
 <!-- @author: Ngoc Luong <ngocluongg0101@gmail.com> -->
 # Kế hoạch nâng cấp 2.0
 
+> Phần tiếp theo nằm ở [UPGRADE_2_1.md](UPGRADE_2_1.md).
+
 Trạng thái: ✅ đã kiểm chứng trên máy · 🔶 một phần · ⬜ chưa làm · ⛔ bị chặn. "Kiểm chứng" nghĩa là test với Meta giả lập hoặc dữ liệu thử, không phải Page thật.
 
 ## Mốc ban đầu
