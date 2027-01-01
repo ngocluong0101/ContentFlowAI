@@ -57,29 +57,31 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 
 | Nhóm | Trang | Dùng để |
 | --- | --- | --- |
-| Workspace | Tổng quan | Việc cần làm hôm nay, số lượng, bài sắp đăng, tình trạng hệ thống |
+| Không gian làm việc | Tổng quan | Số lượng, lịch 7 ngày tới, việc cần làm hôm nay, hiệu suất, tình trạng hệ thống |
 | | Thư viện video | Nhập, tìm, sắp xếp video |
 | | Studio nội dung | Xử lý video, soạn, duyệt và đăng |
 | | Nghiên cứu nội dung | Ngách và tài liệu tham khảo |
 | | Ý tưởng và kế hoạch | Kho ý tưởng, kịch bản, ngày dự kiến |
 | | Quy trình tự động | Chạy nhiều bước liền nhau, dừng ở chỗ cần bạn |
-| | AI Assistant | Trò chuyện với AI trên máy, hoặc làm việc với AI bên ngoài |
+| Công cụ AI | AI Assistant | Trò chuyện với AI trên máy, hoặc làm việc với AI bên ngoài |
 | | Prompt Library | Quản lý mẫu prompt |
-| | Affiliate Manager | Sản phẩm, chiến dịch, link theo dõi, báo cáo |
-| | Doanh thu | Hoa hồng theo trạng thái, video, sản phẩm, chiến dịch, Page |
-| Publishing | Lịch đăng bài | Xem và kéo đổi giờ đăng |
+| Xuất bản | Lịch đăng bài | Xem và kéo đổi giờ đăng |
 | | Hàng đợi xuất bản | Theo dõi bài đang gửi và video đang xử lý |
 | | Tài khoản kết nối | Facebook Page, kênh YouTube, quyền và hạn mức |
 | | Lịch sử đăng bài | Bài nền tảng đã xác nhận và bài bạn tự ghi nhận |
-| | Phân tích hiệu suất | Lượt xem, tương tác |
-| | Báo cáo và thử nghiệm | Tổng kết theo kỳ, so sánh nhóm bài |
 | Facebook | Page, Bài đăng, Bình luận, Insights | Quản lý từng Page |
 | YouTube | Kênh, Video, SEO, Thumbnail, Playlist, Phụ đề, Bình luận, Analytics | Quản lý từng kênh |
-| System | Theo dõi hệ thống | Kiểm tra máy, dung lượng, tự chạy, tắt ứng dụng |
+| Kinh doanh và số liệu | Affiliate Manager | Sản phẩm, chiến dịch, link theo dõi, báo cáo |
+| | Doanh thu | Hoa hồng theo trạng thái, video, sản phẩm, chiến dịch, Page |
+| | Phân tích hiệu suất | Lượt xem, tương tác |
+| | Báo cáo và thử nghiệm | Tổng kết theo kỳ, so sánh nhóm bài |
+| Hệ thống | Theo dõi hệ thống | Kiểm tra máy, dung lượng, tự chạy, tắt ứng dụng |
 | | Nhật ký hệ thống | Các sự kiện và lỗi |
 | | Cài đặt | Giờ giấc, an toàn, AI, sao lưu |
 
-Thanh trên cùng cho biết Worker, Facebook và hệ thống có hoạt động không. Ở đây còn có chuông thông báo, nút tạm dừng toàn bộ, đổi nền sáng/tối và nút **Tạo mới**. Số nhỏ cạnh tên trang là số việc đang chờ bạn.
+Bấm tên nhóm để gập hoặc mở nhóm đó.
+
+Thanh trên cùng cho biết Worker, Facebook và hệ thống có hoạt động không. Ở đây còn có chuông thông báo, nút tạm dừng toàn bộ, đổi nền sáng/tối (mặc định là nền tối) và nút **Tạo mới**. Số nhỏ cạnh tên trang là số việc đang chờ bạn.
 
 **Phím tắt**
 

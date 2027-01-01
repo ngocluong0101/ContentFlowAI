@@ -6,17 +6,19 @@ Người dùng làm việc với video trên máy, từ lúc nhập tệp đến
 
 ## Nhận diện
 
-Dùng nền sáng hơi ngả xanh và bề mặt trắng để tách công cụ khỏi video. Màu xanh ngọc đánh dấu thao tác chính, liên kết và lựa chọn. Hình phong cảnh chia thành khung phim trong StudioArt chỉ xuất hiện khi thiết lập. Hình này không đại diện cho nội dung của người dùng.
+Dùng nền xanh đen nhiều lớp để video nổi lên trước công cụ. Nền sáng có bảng màu riêng, không phải bản đảo màu. Màu xanh dương đánh dấu thao tác chính, liên kết và lựa chọn. Màu tím chỉ dành cho phần AI, xanh lơ cho điểm nhấn nhỏ. Màu Facebook và YouTube chỉ dùng để nhận ra nền tảng. Hình phong cảnh chia thành khung phim trong StudioArt chỉ xuất hiện khi thiết lập. Hình này không đại diện cho nội dung của người dùng.
 
-Dùng token RGB trong `frontend/src/index.css` qua Tailwind. Đồng bộ cả hai bảng màu khi chỉnh sửa. Giao diện sáng là mặc định, lựa chọn được lưu trong trình duyệt.
+Dùng token RGB trong `frontend/src/index.css` qua Tailwind. Đồng bộ cả hai bảng màu khi chỉnh sửa. Giao diện tối là mặc định, lựa chọn được lưu trong trình duyệt.
 
-| Vai trò | Token | Màu sáng |
-| --- | --- | --- |
-| Nền và vùng làm việc | canvas, panel, sidebar, raised | #f5f7f6, #fff, #fff, #e9f0ee |
-| Nội dung và chú thích | ink, muted, faint | #142423, #4a5e5c, #5a6e6c |
-| Viền và trường nhập | line, line-strong | #dbe3e0, #abbdb8 |
-| Hành động | accent, accent-hover, accent-ink, accent-soft | #00705e, #00594d, #fff, #006656 |
-| Thành công, cảnh báo, lỗi, thông tin | good, warn, bad, info | #047352, #8f5200, #be2438, #0369a1 |
+| Vai trò | Token | Màu tối | Màu sáng |
+| --- | --- | --- | --- |
+| Nền và vùng làm việc | canvas, panel, sidebar, raised | #080f1d, #101c2e, #0a1323, #182943 | #f4f7fc, #fff, #fff, #eaf0fa |
+| Nội dung và chú thích | ink, muted, faint | #f2f6fd, #b0bfd6, #93a7c4 | #101d33, #495c76, #586a85 |
+| Viền và trường nhập | line, line-strong | #233550, #496182 | #dce4f0, #9cacc5 |
+| Hành động | accent, accent-hover, accent-ink, accent-soft | #3767df, #2857cc, #fff, #91b6ff | #2657d8, #1946c1, #fff, #214fc8 |
+| Thành công, cảnh báo, lỗi, thông tin | good, warn, bad, info | #40dcac, #ffc159, #ff858d, #65caff | #057652, #965200, #b92940, #096b9b |
+| AI, điểm nhấn, biểu đồ | ai, cyan, chart | #b89aff, #53d9eb, #5b8cff | #7042bd, #00758e, #2657d8 |
+| Nền tảng | facebook, youtube | #1662d3, #c4001d | #1662d3, #c4001d |
 
 ## Chữ và bố cục
 
