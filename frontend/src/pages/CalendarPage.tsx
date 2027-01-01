@@ -16,7 +16,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { VideoThumb } from '@/components/VideoThumb'
-import { ErrorState, Notice, PageHeader, Panel, StatusBadge, tones } from '@/components/ui/display'
+import { ErrorState, Notice, PageHeader, Panel, StatusBadge, eventTint, tones } from '@/components/ui/display'
 import { Select } from '@/components/ui/form'
 import { AccountFilter, JobDialog, PlatformFilter } from '@/features/jobs/dialogs'
 import { useQuick } from '@/features/quick/QuickActions'
@@ -24,21 +24,14 @@ import { IdeaDialog } from '@/features/research/IdeaDialog'
 import { useIdeas } from '@/features/research/shared'
 import { useAction, useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
-import { JOB_STATUSES, statusInfo, type Tone } from '@/lib/labels'
+import { JOB_STATUSES, statusInfo } from '@/lib/labels'
 import { addMinutes, toWall, wallToIso } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { Job, Paged } from '@/types'
 import type { Idea } from '@/types/centers'
 
+const LEGEND = ['scheduled', 'remote_scheduled', 'platform_processing', 'published', 'needs_review', 'failed']
 const MOVABLE = ['draft', 'scheduled', 'missed', 'failed', 'needs_review']
-const TINT: Record<Tone, string> = {
-  neutral: 'border-muted/60 bg-raised',
-  accent: 'border-accent bg-accent/15',
-  good: 'border-good bg-good/10',
-  warn: 'border-warn bg-warn/10',
-  bad: 'border-bad bg-bad/10',
-  info: 'border-info bg-info/10',
-}
 
 /** Waiting posts that follow another one on the same account within the minimum gap. */
 function tooClose(jobs: Job[], gap: number): Job[] {
@@ -100,7 +93,7 @@ export default function CalendarPage() {
   return (
     <>
       <PageHeader title="Lịch đăng bài" note={`Múi giờ ${zone}. Chọn ô trống để hẹn giờ đăng. Kéo bài để đổi giờ.`} actions={<Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>} />
-      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Lọc lịch">
+      <div className="filter-bar" role="group" aria-label="Lọc lịch">
         <PlatformFilter value={platform} onChange={(v) => (setPlatform(v), setAccount(''))} />
         <AccountFilter platform={platform} value={account} onChange={setAccount} />
         <Select
@@ -134,7 +127,7 @@ export default function CalendarPage() {
             initialView={window.innerWidth < 768 ? 'listWeek' : 'timeGridWeek'}
             headerToolbar={{ left: 'prev,next today', center: 'title', right: 'timeGridDay,timeGridWeek,dayGridMonth,listWeek' }}
             buttonText={{ today: 'Hôm nay', day: 'Ngày', week: 'Tuần', month: 'Tháng', list: 'Danh sách' }}
-            height="max(34rem, calc(100vh - 19rem))"
+            height="max(34rem, calc(100vh - 23rem))"
             scrollTime="07:00:00"
             allDaySlot={showIdeas}
             allDayText="Ý tưởng"
@@ -179,7 +172,7 @@ export default function CalendarPage() {
                 )
               const month = view.type === 'dayGridMonth'
               return (
-                <span className={cn('flex h-full min-w-0 gap-1.5 overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 [container-type:inline-size]', TINT[tone], month && 'items-center')} title={title}>
+                <span className={cn('flex h-full min-w-0 gap-1.5 overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 [container-type:inline-size]', eventTint[tone], month && 'items-center')} title={title}>
                   <VideoThumb id={job.video_id} fit="cover" className={cn('rounded', month ? 'h-6 w-[1.125rem]' : 'hidden h-9 w-[1.625rem] [@container_(min-width:7rem)]:flex')} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-1 text-micro tabular-nums text-muted"><PlatformIcon platform={job.platform} className="h-3.5 w-3.5" /><Icon size={11} className={cn('shrink-0', tones[tone])} aria-label={label} /><span className="truncate">{timeText}</span></span>
@@ -189,6 +182,13 @@ export default function CalendarPage() {
               )
             }}
           />
+          <ul aria-label="Chú thích màu" className="mt-4 flex flex-wrap gap-x-4 gap-y-2 border-t pt-4 text-xs text-muted">
+            {LEGEND.map((s) => {
+              const { label, tone, icon: Icon } = statusInfo(s)
+              return <li key={s} className="flex items-center gap-1.5"><Icon size={13} className={tones[tone]} aria-hidden />{label}</li>
+            })}
+            <li className="flex items-center gap-1.5"><Lightbulb size={13} aria-hidden />Viền đứt: ý tưởng dự kiến, chưa phải lịch đăng</li>
+          </ul>
         </Panel>
       )}
       {idea && <IdeaDialog key={idea.id} idea={idea} onClose={() => setIdea(null)} />}

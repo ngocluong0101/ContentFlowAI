@@ -14,13 +14,18 @@ export default {
         line: { DEFAULT: token('line'), strong: token('line-strong') },
         ink: token('ink'),
         muted: token('muted'),
-        // Below 4.5:1 on purpose: placeholders, idle icons and rulers only, never text people must read.
         faint: token('faint'),
         accent: { DEFAULT: token('accent'), hover: token('accent-hover'), ink: token('accent-ink'), soft: token('accent-soft') },
         good: token('good'),
         warn: token('warn'),
         bad: token('bad'),
         info: token('info'),
+        ai: token('ai'),
+        cyan: token('cyan'),
+        facebook: token('facebook'),
+        youtube: token('youtube'),
+        // Marks in charts need more contrast with the panel than a filled button does.
+        chart: token('chart'),
       },
       fontFamily: {
         sans: ['"Inter Variable"', 'system-ui', 'sans-serif'],

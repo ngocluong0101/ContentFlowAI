@@ -21,17 +21,17 @@ export function Topbar(props: { onMenu: () => void; onSearch: () => void; dark: 
   const navigate = useNavigate()
   const { paused } = props
   return (
-    <header className="app-bar relative z-20 flex h-14 shrink-0 items-center gap-1 border-b bg-sidebar px-2 sm:h-16 sm:gap-2 sm:px-5">
+    <header className="app-bar relative z-20 flex h-14 shrink-0 items-center gap-1 border-b bg-sidebar px-2 sm:h-[60px] sm:gap-2 sm:px-5">
       <IconButton id="open-nav" label="Mở menu" icon={Menu} className="lg:hidden" onClick={props.onMenu} />
       <Breadcrumb />
       <button
         type="button"
         onClick={props.onSearch}
         aria-label="Tìm kiếm và lệnh nhanh, Ctrl K"
-        className="ml-auto hidden h-9 w-48 shrink-0 items-center gap-2 rounded-lg border bg-canvas px-3 text-support text-muted transition-colors hover:border-line-strong lg:flex xl:w-60"
+        className="ml-auto hidden h-9 w-48 shrink-0 items-center gap-2 rounded-lg border bg-canvas px-3 text-support text-muted transition-colors hover:border-line-strong lg:flex xl:w-72"
       >
         <Search size={15} className="text-faint" />
-        <span className="flex-1 truncate text-left">Tìm kiếm</span>
+        <span className="flex-1 truncate text-left">Tìm kiếm và lệnh</span>
         <Kbd>Ctrl K</Kbd>
       </button>
       <IconButton label="Tìm kiếm" icon={Search} className="ml-auto lg:hidden" onClick={props.onSearch} />
@@ -87,8 +87,8 @@ function Breadcrumb() {
     <nav aria-label="Vị trí hiện tại" className="min-w-0 flex-1 overflow-hidden">
       {!video && <Link to="/" aria-label="ContentFlow AI, về Tổng quan" className="inline-block align-middle sm:hidden"><Wordmark className="text-[15px]" /></Link>}
       <ol className={cn("min-w-0 items-center gap-1.5 text-support text-muted", video ? "flex" : "hidden sm:flex")}>
-        <li className="hidden xl:block">{section.group}</li>
-        <ChevronRight size={13} className="hidden shrink-0 text-faint xl:block" aria-hidden />
+        <li className={cn('hidden shrink-0 whitespace-nowrap', video ? '2xl:block' : 'xl:block')}>{section.group}</li>
+        <ChevronRight size={13} className={cn('hidden shrink-0 text-faint', video ? '2xl:block' : 'xl:block')} aria-hidden />
         {video ? (
           <>
             <li className="hidden shrink-0 sm:block"><Link to={page.to} className="rounded transition-colors hover:text-ink">{t(page.label)}</Link></li>

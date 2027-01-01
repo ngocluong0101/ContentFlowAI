@@ -33,7 +33,7 @@ const ORIENTATIONS: [string, string][] = [
   ['horizontal', 'Ngang'],
   ['square', 'Vuông'],
 ]
-const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-4'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-4 sm:grid-cols-[repeat(auto-fill,minmax(11.5rem,1fr))]'
 
 export default function LibraryPage() {
   const [params, setParams] = useSearchParams()

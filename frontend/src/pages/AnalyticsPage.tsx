@@ -7,7 +7,7 @@ import { Chart } from '@/components/Chart'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { VideoThumb } from '@/components/VideoThumb'
 import { Button, IconButton } from '@/components/ui/button'
-import { EmptyState, ErrorState, Notice, PageHeader, Panel, RowsSkeleton, Table, Td, Th } from '@/components/ui/display'
+import { EmptyState, ErrorState, Notice, PageHeader, Panel, RowsSkeleton, Table, Td, Th, tints } from '@/components/ui/display'
 import { Checkbox, Field, Input, Segmented, Select } from '@/components/ui/form'
 import { Dialog, Tip } from '@/components/ui/overlay'
 import { AiWorkbench } from '@/features/ai/AiWorkbench'
@@ -192,9 +192,9 @@ function MetricCard({ id, name, rows, on, onClick }: { id: string; name: string;
   const sum = values.reduce((a, b) => a + b, 0)
   const mean = AVERAGED.includes(id)
   return (
-    <button type="button" aria-pressed={on} onClick={onClick} className={cn('min-w-0 rounded-xl border bg-panel p-4 text-left shadow-card transition-colors hover:border-line-strong hover:bg-raised/60', on && 'border-accent bg-accent/10 hover:border-accent hover:bg-accent/10')}>
-      <span className="flex items-center gap-2 text-support font-medium text-muted"><Icon size={15} className="shrink-0" /><span className="truncate" title={name}>{name}</span></span>
-      <span className="mt-2 block truncate text-metric font-semibold tabular-nums">{values.length ? show(id, mean ? sum / values.length : sum) : '—'}</span>
+    <button type="button" aria-pressed={on} onClick={onClick} className={cn('workspace-panel min-w-0 rounded-xl border bg-panel p-4 text-left shadow-card transition-colors hover:border-accent-soft/60 hover:bg-raised/60', on && 'border-accent-soft bg-accent/10 ring-1 ring-accent-soft/40 hover:bg-accent/10')}>
+      <span className="flex items-center justify-between gap-2 text-support font-medium text-muted"><span className="truncate" title={name}>{name}</span><span aria-hidden className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', tints[values.length ? 'accent' : 'neutral'])}><Icon size={14} /></span></span>
+      <span className="mt-1.5 block truncate text-metric font-semibold tabular-nums">{values.length ? show(id, mean ? sum / values.length : sum) : '—'}</span>
       <span className="mt-0.5 block text-xs text-muted">{values.length ? `${mean ? 'Trung bình' : 'Tổng'} của ${values.length}/${rows.length} video` : 'Không khả dụng'}</span>
     </button>
   )

@@ -51,10 +51,13 @@ export const NAV: NavGroup[] = [
       { to: '/research', label: 'Nghiên cứu nội dung', icon: Microscope },
       { to: '/ideas', label: 'Ý tưởng và kế hoạch', icon: Lightbulb },
       { to: '/automation', label: 'Quy trình tự động', icon: Workflow },
+    ],
+  },
+  {
+    group: 'Công cụ AI',
+    items: [
       { to: '/assistant', label: 'AI Assistant', icon: Bot },
       { to: '/prompts', label: 'Prompt Library', icon: TextQuote },
-      { to: '/affiliate', label: 'Affiliate Manager', icon: ShoppingBag },
-      { to: '/revenue', label: 'Doanh thu', icon: Banknote },
     ],
   },
   {
@@ -64,8 +67,6 @@ export const NAV: NavGroup[] = [
       { to: '/queue', label: 'Hàng đợi xuất bản', icon: ListVideo },
       { to: '/accounts', label: 'Tài khoản kết nối', icon: UserRoundCog },
       { to: '/history', label: 'Lịch sử đăng bài', icon: History },
-      { to: '/analytics', label: 'Phân tích hiệu suất', icon: ChartNoAxesColumn },
-      { to: '/growth', label: 'Báo cáo và thử nghiệm', icon: ClipboardList },
     ],
   },
   {
@@ -90,6 +91,15 @@ export const NAV: NavGroup[] = [
       { to: '/youtube/captions', label: 'Phụ đề YouTube', icon: Captions },
       { to: '/youtube/comments', label: 'Bình luận YouTube', icon: MessagesSquare },
       { to: '/youtube/analytics', label: 'YouTube Analytics', icon: CircleGauge },
+    ],
+  },
+  {
+    group: 'Kinh doanh và số liệu',
+    items: [
+      { to: '/affiliate', label: 'Affiliate Manager', icon: ShoppingBag },
+      { to: '/revenue', label: 'Doanh thu', icon: Banknote },
+      { to: '/analytics', label: 'Phân tích hiệu suất', icon: ChartNoAxesColumn },
+      { to: '/growth', label: 'Báo cáo và thử nghiệm', icon: ClipboardList },
     ],
   },
   {

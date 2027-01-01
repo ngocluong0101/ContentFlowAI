@@ -44,7 +44,10 @@ export default function AppLayout() {
     document.documentElement.classList.toggle('dark', dark)
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
-  useEffect(() => setDrawer(false), [location.pathname])
+  useEffect(() => {
+    setDrawer(false)
+    if (!location.hash) document.getElementById('main')?.scrollTo(0, 0)
+  }, [location.pathname, location.hash])
   useEffect(() => {
     const desktop = matchMedia('(min-width: 1024px)')
     const closeDrawer = () => setDrawer(false)
@@ -79,7 +82,7 @@ export default function AppLayout() {
               </Drawer.Content>
             </Drawer.Portal>
           </Drawer.Root>
-          <div className="flex min-w-0 flex-1 flex-col">
+          <div className="app-canvas flex min-w-0 flex-1 flex-col">
             <Topbar onMenu={() => setDrawer(true)} onSearch={() => setSearch(true)} dark={dark} onTheme={toggleTheme} paused={paused} pausing={pause.isPending} onPause={togglePause} />
             <main className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none focus-visible:ring-0" id="main" tabIndex={-1}>
               <motion.div
@@ -87,7 +90,7 @@ export default function AppLayout() {
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.2, ease: 'easeOut' }}
-                className={cn(studio ? 'min-h-full p-3 xl:h-full' : 'mx-auto min-h-full max-w-[1680px] p-4 sm:p-6 xl:px-8 xl:py-7')}
+                className={cn(studio ? 'min-h-full p-3 xl:h-full' : 'mx-auto min-h-full max-w-[1760px] p-4 sm:p-5 xl:p-6 2xl:px-8')}
               >
                 <Suspense fallback={<PageSkeleton />}>
                   <Outlet />

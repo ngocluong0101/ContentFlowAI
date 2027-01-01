@@ -15,7 +15,7 @@ export interface Point {
 
 const ink = 'rgb(var(--ink))'
 const muted = 'rgb(var(--muted))'
-const fill = 'rgb(var(--accent))'
+const fill = 'rgb(var(--chart))'
 const cut = (text: string, length: number) => (text.length > length ? `${text.slice(0, length - 1)}…` : text)
 
 export function Chart(props: { items: Point[]; format: (value: number) => string; name: string; kind?: 'rows' | 'columns' | 'line'; axis?: string }) {
