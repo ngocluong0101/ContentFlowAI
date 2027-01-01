@@ -107,7 +107,7 @@ const DOT: Record<CheckState, string> = { ok: 'bg-good', off: 'border border-mut
 function Status({ children, paused }: { children: ReactNode; paused?: boolean }) {
   const { checks, offline } = useChecks()
   const problems = checks.filter((c) => c.state === 'problem').length
-  const shown = checks.filter((c) => c.id === 'worker' || c.id === 'facebook')
+  const shown = checks.filter((c) => c.id === 'worker' || ((c.id === 'facebook' || c.id === 'youtube') && c.state !== 'off'))
   return (
     <Popover
       label="Trạng thái hệ thống"
@@ -121,7 +121,7 @@ function Status({ children, paused }: { children: ReactNode; paused?: boolean })
               {shown.map((c) => (
                 <span key={c.id} className="hidden items-center gap-1.5 2xl:flex">
                   <span className={cn('h-2 w-2 rounded-full', DOT[c.state])} />
-                  {c.id === 'worker' ? 'Worker' : 'Facebook'}
+                  {c.id === 'worker' ? 'Worker' : c.id === 'youtube' ? 'YouTube' : 'Facebook'}
                 </span>
               ))}
               <span className={cn('flex items-center gap-1.5', problems > 0 && 'text-warn')}>

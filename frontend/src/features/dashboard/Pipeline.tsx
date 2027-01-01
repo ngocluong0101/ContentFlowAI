@@ -8,8 +8,8 @@ const STAGES: { label: string; note: string; icon: LucideIcon; statuses: string[
   { label: 'Đã nhập', note: 'Chưa soạn', icon: Import, statuses: ['imported'] },
   { label: 'Đang soạn', note: 'Gồm chờ duyệt', icon: PencilLine, statuses: ['editing', 'processing', 'draft', 'awaiting_approval'] },
   { label: 'Đã duyệt', note: 'Chờ lên lịch', icon: ShieldCheck, statuses: ['approved'] },
-  { label: 'Đã lên lịch', note: 'Gồm đang gửi', icon: CalendarClock, statuses: ['scheduled', 'uploading', 'platform_processing'] },
-  { label: 'Đã đăng', note: 'Đã xác nhận', icon: CircleCheck, statuses: ['published'] },
+  { label: 'Đã lên lịch', note: 'Gồm đang gửi', icon: CalendarClock, statuses: ['scheduled', 'uploading', 'platform_processing', 'remote_scheduled'] },
+  { label: 'Đã đăng', note: 'Đã xác nhận', icon: CircleCheck, statuses: ['published', 'uploaded_private'] },
 ]
 
 export function Pipeline({ statuses }: { statuses: Record<string, number> | undefined }) {

@@ -44,7 +44,7 @@ export const useDashboard = () =>
   useQuery({ queryKey: ['dashboard'], queryFn: () => api.get<Dashboard>('/dashboard'), refetchInterval: 10_000 })
 
 export const useAccounts = () =>
-  useQuery({ queryKey: ['accounts'], queryFn: () => api.get<AccountList>('/accounts/facebook') })
+  useQuery({ queryKey: ['accounts'], queryFn: () => api.get<AccountList>('/accounts') })
 
 /** Polls quickly while something runs, slowly otherwise. */
 export const useTasks = (videoId?: number) =>

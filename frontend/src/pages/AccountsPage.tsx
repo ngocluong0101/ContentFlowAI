@@ -5,12 +5,13 @@ import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { Button } from '@/components/ui/button'
-import { Avatar, Badge, EmptyState, ErrorState, Notice, PageHeader, Panel, Skeleton, StatusBadge } from '@/components/ui/display'
+import { Avatar, Badge, EmptyState, ErrorState, Notice, PageHeader, Panel, Skeleton, StatusBadge, Table, Td, Th } from '@/components/ui/display'
 import { Checkbox, Field, Input, Select, Textarea } from '@/components/ui/form'
 import { Dialog, useConfirm } from '@/components/ui/overlay'
+import { QuotaPanel, YouTubeConnectDialog } from '@/features/accounts/YouTubeConnect'
 import { useAccounts, useAction, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
-import { splitList } from '@/lib/utils'
+import { cn, splitList } from '@/lib/utils'
 import type { Account, Platform } from '@/types'
 
 const REFRESH = ['accounts', 'health', 'dashboard']
@@ -20,21 +21,22 @@ export default function AccountsPage() {
   const { data, error, refetch } = useAccounts()
   const platforms = useQuery({ queryKey: ['platforms'], queryFn: () => api.get<Platform[]>('/platforms'), staleTime: Infinity }).data
   const [params, setParams] = useSearchParams()
-  const connecting = params.has('connect')
-  const setConnecting = (on: boolean) => setParams(on ? { connect: '1' } : {}, { replace: true })
+  const connecting = params.get('connect')
+  const setConnecting = (platform: '1' | 'youtube' | null) => setParams(platform ? { connect: platform } : {}, { replace: true })
+  const [again, setAgain] = useState<Account | undefined>()
   const [editing, setEditing] = useState<Account | null>(null)
   const confirm = useConfirm()
-  const test = useAction((id: number) => api.post<Account>(`/accounts/facebook/${id}/test`), {
+  const test = useAction((id: number) => api.post<Account>(`/accounts/${id}/test`), {
     success: (a) => (a.status === 'connected' && !a.missing_permissions.length ? 'Kết nối hoạt động tốt.' : undefined),
     refresh: REFRESH,
   })
-  const disconnect = useAction((id: number) => api.post(`/accounts/facebook/${id}/disconnect`), { success: 'Đã ngắt kết nối và xóa token trên máy.', refresh: REFRESH })
+  const disconnect = useAction((id: number) => api.post<Account>(`/accounts/${id}/disconnect`), { success: (a) => (a.last_error ? undefined : 'Đã ngắt kết nối và xóa quyền trên máy.'), refresh: REFRESH })
   const optional = data ? [data.insight_permission, data.comment_permission] : []
   const purpose: Record<string, string> = data ? { [data.insight_permission]: 'xem số liệu', [data.comment_permission]: 'bình luận Affiliate' } : {}
   return (
     <>
-      <PageHeader title="Tài khoản kết nối" note="Ứng dụng chỉ dùng Graph API chính thức. Không dùng mật khẩu hay cookie." actions={data?.items.length ? <Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button> : undefined} />
-      <section aria-label="Facebook Page">
+      <PageHeader title="Tài khoản kết nối" note="Ứng dụng chỉ dùng API chính thức. Không dùng mật khẩu hay cookie." actions={data?.items.length ? <><Button icon={PlugZap} onClick={() => setConnecting('youtube')}>Kết nối YouTube</Button><Button variant="primary" icon={PlugZap} onClick={() => setConnecting('1')}>Kết nối Page</Button></> : undefined} />
+      <section aria-label="Tài khoản">
         {error ? (
           <Panel><ErrorState error={error} onRetry={() => void refetch()} /></Panel>
         ) : !data ? (
@@ -45,20 +47,21 @@ export default function AccountsPage() {
               <AccountCard
                 key={account.id}
                 account={account}
-                required={data.required_permissions}
-                purpose={purpose}
+                permissions={account.platform === 'youtube' ? SCOPES : [...data.required_permissions.map((name): Permission => [name, name, 'đăng bài']), ...Object.entries(purpose).map(([name, use]): Permission => [name, name, use])]}
                 testing={test.isPending && test.variables === account.id}
                 onTest={() => test.mutate(account.id)}
                 onEdit={() => setEditing(account)}
-                onConnect={() => setConnecting(true)}
-                onDisconnect={() => void confirm({ title: `Ngắt kết nối “${account.name}”?`, body: 'Token trên máy bị xóa. Bài đang lên lịch cho Page này sẽ không được đăng. Lịch sử vẫn được giữ.', action: 'Ngắt kết nối', danger: true }).then((ok) => ok && disconnect.mutate(account.id))}
+                onConnect={() => (setAgain(account.platform === 'youtube' ? account : undefined), setConnecting(account.platform === 'youtube' ? 'youtube' : '1'))}
+                onDisconnect={() => void confirm({ title: `Ngắt kết nối “${account.name}”?`, body: account.platform === 'youtube' ? 'Ứng dụng báo Google thu hồi quyền, xóa quyền và số liệu YouTube trên máy. Video và lịch đã có trên YouTube không thay đổi. Kênh khác dùng chung tài khoản Google có thể phải kết nối lại.' : 'Token trên máy bị xóa. Bài đang lên lịch cho Page này sẽ không được đăng. Lịch sử vẫn được giữ.', action: 'Ngắt kết nối', danger: true }).then((ok) => ok && disconnect.mutate(account.id))}
               />
             ))}
           </ul>
         ) : (
-          <Panel><EmptyState icon={KeyRound} title="Chưa kết nối Page nào" action={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>}>Tạo ứng dụng trên Meta for Developers và chuẩn bị Page Access Token để kết nối. Xem hướng dẫn trong <code className="font-sans font-medium text-ink">docs/FACEBOOK_SETUP.md</code>.</EmptyState></Panel>
+          <Panel><EmptyState icon={KeyRound} title="Chưa kết nối tài khoản nào" action={<div className="flex flex-wrap justify-center gap-2"><Button variant="primary" icon={PlugZap} onClick={() => setConnecting('1')}>Kết nối Page</Button><Button icon={PlugZap} onClick={() => setConnecting('youtube')}>Kết nối YouTube</Button></div>}>Facebook cần Page Access Token, YouTube cần OAuth client của Google. Hướng dẫn nằm trong <code className="font-sans font-medium text-ink">docs/FACEBOOK_SETUP.md</code> và <code className="font-sans font-medium text-ink">docs/YOUTUBE_SETUP.md</code>.</EmptyState></Panel>
         )}
       </section>
+      {data?.items.some((a) => a.platform === 'youtube' && a.status !== 'disconnected') && <div className="mt-5"><QuotaPanel /></div>}
+      {platforms && <div className="mt-8"><Capabilities platforms={platforms} /></div>}
       <section className="mt-8">
         <h2 className="mb-3 text-section font-semibold">Nền tảng khác</h2>
         <ul className={GRID}>
@@ -71,17 +74,45 @@ export default function AccountsPage() {
           ))}
         </ul>
       </section>
-      {connecting && <ConnectDialog required={data?.required_permissions ?? []} optional={optional} onClose={() => setConnecting(false)} />}
+      {connecting === 'youtube' && data && <YouTubeConnectDialog setup={data.youtube} account={again} onClose={() => (setAgain(undefined), setConnecting(null))} />}
+      {connecting && connecting !== 'youtube' && <ConnectDialog required={data?.required_permissions ?? []} optional={optional} onClose={() => setConnecting(null)} />}
       {editing && <AccountDialog account={editing} onClose={() => setEditing(null)} />}
     </>
   )
 }
 
-function AccountCard(props: { account: Account; required: string[]; purpose: Record<string, string>; testing: boolean; onTest: () => void; onEdit: () => void; onConnect: () => void; onDisconnect: () => void }) {
+/** [value from the platform, name shown, what it is for] */
+type Permission = [string, string, string]
+const GOOGLE = 'https://www.googleapis.com/auth/'
+const SCOPES: Permission[] = [
+  [`${GOOGLE}youtube.upload`, 'youtube.upload', 'tải video lên'],
+  [`${GOOGLE}youtube.readonly`, 'youtube.readonly', 'xem trạng thái và số liệu'],
+  [`${GOOGLE}youtube`, 'youtube', 'đổi lịch trên YouTube'],
+]
+
+const CAPABILITIES: [string, string][] = [['oauth', 'Đăng nhập OAuth'], ['validation', 'Kiểm tra video trước khi gửi'], ['resumable_upload', 'Tải tiếp khi mất mạng'], ['native_schedule', 'Nền tảng tự đăng đúng giờ'], ['local_schedule', 'Máy này đăng đúng giờ'], ['analytics', 'Lấy số liệu'], ['comment', 'Bình luận Affiliate'], ['affiliate_link', 'Link bấm được trong bài'], ['manual_export', 'Xuất gói để đăng tay']]
+const ANSWERS = { yes: ['Có', 'text-good'], optional: ['Cần thêm quyền', 'text-ink'], manual: ['Làm tay', 'text-warn'], no: ['Không', 'text-muted'] } as const
+
+function Capabilities({ platforms }: { platforms: Platform[] }) {
+  return (
+    <Panel title="Mỗi nền tảng làm được gì" flush>
+      <Table head={<><Th>Chức năng</Th>{platforms.map((p) => <Th key={p.id}>{p.name}</Th>)}</>}>
+        {CAPABILITIES.map(([id, label]) => (
+          <tr key={id}>
+            <Td className="whitespace-nowrap">{label}</Td>
+            {platforms.map((p) => <Td key={p.id} className={cn('whitespace-nowrap', ANSWERS[p.capabilities[id] ?? 'no'][1])}>{ANSWERS[p.capabilities[id] ?? 'no'][0]}</Td>)}
+          </tr>
+        ))}
+      </Table>
+    </Panel>
+  )
+}
+
+function AccountCard(props: { account: Account; permissions: Permission[]; testing: boolean; onTest: () => void; onEdit: () => void; onConnect: () => void; onDisconnect: () => void }) {
   const { account } = props
   const { at } = useZone()
   const off = account.status === 'disconnected'
-  const permissions = [...props.required.map((name) => [name, 'đăng bài'] as const), ...Object.entries(props.purpose)]
+  const youtube = account.platform === 'youtube'
   return (
     <li className="flex min-w-0 flex-col rounded-xl border bg-panel shadow-card">
       <div className="flex items-start gap-3.5 p-5 pb-4">
@@ -91,28 +122,31 @@ function AccountCard(props: { account: Account; required: string[]; purpose: Rec
         </span>
         <div className="min-w-0 flex-1">
           <h2 className="truncate text-base font-semibold" title={account.name}>{account.name}</h2>
-          <p className="mt-0.5 truncate text-support tabular-nums text-muted">Page ID {account.external_id}</p>
+          <p className="mt-0.5 truncate text-support tabular-nums text-muted">{youtube ? account.handle || account.external_id : `Page ID ${account.external_id}`}</p>
         </div>
         <div className="flex flex-col items-end gap-1.5"><StatusBadge status={account.status} />{account.is_default && <Badge tone="accent">Mặc định</Badge>}</div>
       </div>
       <div className="flex-1 space-y-4 px-5 pb-5">
         {account.last_error && <Notice tone="bad">{account.last_error}</Notice>}
-        {account.missing_permissions.length > 0 && <Notice tone="warn" title="Thiếu quyền để đăng bài">{account.missing_permissions.join(', ')}</Notice>}
+        {account.missing_permissions.length > 0 && <Notice tone="warn" title="Thiếu quyền để đăng bài">{account.missing_permissions.map((p) => p.replace(GOOGLE, '')).join(', ')}</Notice>}
         {!off && (
           <>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-support">
               <dt className="text-muted">Kiểm tra lần cuối</dt><dd className="text-right tabular-nums">{account.token_checked_at ? at(account.token_checked_at) : 'Chưa kiểm tra'}</dd>
-              <dt className="text-muted">Token</dt><dd className="text-right font-mono text-xs leading-5">{account.token_hint}</dd>
-              <dt className="text-muted">Hạn dùng</dt><dd className="text-right tabular-nums">{account.token_expires_at ? at(account.token_expires_at) : 'Facebook không ghi'}</dd>
+              {youtube ? (
+                <><dt className="text-muted">Mã kênh</dt><dd className="min-w-0 truncate text-right font-mono text-xs leading-5" title={account.external_id}>{account.external_id}</dd><dt className="text-muted">Gia hạn quyền</dt><dd className="text-right">Tự động</dd></>
+              ) : (
+                <><dt className="text-muted">Token</dt><dd className="text-right font-mono text-xs leading-5">{account.token_hint}</dd><dt className="text-muted">Hạn dùng</dt><dd className="text-right tabular-nums">{account.token_expires_at ? at(account.token_expires_at) : 'Facebook không ghi'}</dd></>
+              )}
             </dl>
             {account.permissions === null ? (
               <p className="flex items-center gap-1.5 text-support text-muted"><ShieldQuestion size={14} /> Chưa đọc được danh sách quyền của token.</p>
             ) : (
               <ul className="space-y-1.5 border-t pt-4" aria-label="Quyền truy cập">
-                {permissions.map(([name, use]) => {
-                  const ok = account.permissions!.includes(name)
+                {props.permissions.map(([value, name, use]) => {
+                  const ok = account.permissions!.includes(value)
                   return (
-                    <li key={name} className="flex items-center gap-2 text-support">
+                    <li key={value} className="flex items-center gap-2 text-support">
                       {ok ? <Check size={14} className="shrink-0 text-good" aria-label="Đã có" /> : <Minus size={14} className="shrink-0 text-warn" aria-label="Chưa có" />}
                       <span className="min-w-0 truncate" title={name}>{name}</span>
                       <span className="ml-auto whitespace-nowrap text-xs text-muted">{ok ? `để ${use}` : `cần để ${use}`}</span>
@@ -123,13 +157,14 @@ function AccountCard(props: { account: Account; required: string[]; purpose: Rec
             )}
           </>
         )}
-        {off && <p className="text-support text-muted">Token đã được xóa khỏi máy. Kết nối lại để đăng bài lên Page này.</p>}
+        {off && <p className="text-support text-muted">Quyền truy cập đã được xóa khỏi máy. Kết nối lại để đăng bài.</p>}
       </div>
       <div className="flex flex-wrap gap-1 border-t p-2">
         {off ? <Button size="sm" variant="ghost" icon={PlugZap} onClick={props.onConnect}>Kết nối lại</Button> : (
           <>
             <Button size="sm" variant="ghost" icon={RefreshCw} loading={props.testing} onClick={props.onTest}>Kiểm tra</Button>
             <Button size="sm" variant="ghost" icon={Settings2} onClick={props.onEdit}>Thiết lập</Button>
+            {youtube && <Button size="sm" variant="ghost" icon={PlugZap} onClick={props.onConnect}>Kết nối lại</Button>}
             <Button size="sm" variant="ghost" className="ml-auto text-bad hover:bg-bad/10 hover:text-bad" icon={Unplug} onClick={props.onDisconnect}>Ngắt kết nối</Button>
           </>
         )}
@@ -183,14 +218,14 @@ function AccountDialog({ account, onClose }: { account: Account; onClose: () => 
   const [hashtags, setHashtags] = useState(account.preferences.default_hashtags.join(' '))
   const [cta, setCta] = useState(account.preferences.default_cta)
   const [isDefault, setDefault] = useState(account.is_default)
-  const save = useAction(() => api.patch(`/accounts/facebook/${account.id}`, { page_context: context, preferences: { default_hashtags: splitList(hashtags, /[\s,]+/), default_cta: cta }, is_default: isDefault }), { success: 'Đã lưu.', refresh: ['accounts', 'render'], onDone: onClose })
+  const save = useAction(() => api.patch(`/accounts/${account.id}`, { page_context: context, preferences: { default_hashtags: splitList(hashtags, /[\s,]+/), default_cta: cta }, is_default: isDefault }), { success: 'Đã lưu.', refresh: ['accounts', 'render'], onDone: onClose })
   return (
     <Dialog open onClose={onClose} title={account.name} footer={<Button variant="primary" loading={save.isPending} onClick={() => save.mutate(undefined)}>Lưu</Button>}>
       <div className="space-y-4">
-        <Field label="Ngữ cảnh của Page" hint="Chủ đề, đối tượng, giọng điệu. Được đưa vào prompt khi chọn Page này."><Textarea rows={6} value={context} onChange={(e) => setContext(e.target.value)} /></Field>
+        <Field label={account.platform === 'youtube' ? 'Ngữ cảnh của kênh' : 'Ngữ cảnh của Page'} hint="Chủ đề, đối tượng, giọng điệu. Được đưa vào prompt khi chọn tài khoản này."><Textarea rows={6} value={context} onChange={(e) => setContext(e.target.value)} /></Field>
         <Field label="Hashtag thường dùng" hint="AI dùng làm gợi ý, không tự chèn vào bài"><Input value={hashtags} onChange={(e) => setHashtags(e.target.value)} /></Field>
         <Field label="Kêu gọi hành động thường dùng" hint="AI dùng làm gợi ý, không tự chèn vào bài"><Input value={cta} onChange={(e) => setCta(e.target.value)} /></Field>
-        <Checkbox label="Chọn sẵn Page này cho video mới" checked={isDefault} onChange={setDefault} />
+        <Checkbox label="Chọn sẵn tài khoản này cho video mới" checked={isDefault} onChange={setDefault} />
       </div>
     </Dialog>
   )

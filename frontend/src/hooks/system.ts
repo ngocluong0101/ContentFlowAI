@@ -1,6 +1,6 @@
 /** What the app needs to run, and what needs the user's attention. Everything here comes from the API. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { Captions, Cpu, Film, Globe, HardDrive, Sparkles, type LucideIcon } from 'lucide-react'
+import { Captions, Cpu, Film, Globe, HardDrive, MonitorPlay, Sparkles, type LucideIcon } from 'lucide-react'
 import { useDashboard, useHealth } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
@@ -23,7 +23,7 @@ export function useChecks(): { checks: Check[]; offline: boolean } {
   const { data: health, isError } = useHealth()
   const models = useModels().data
   if (!health) return { checks: [], offline: isError }
-  const { facebook, ffmpeg, worker, whisper, disk } = health
+  const { facebook, youtube, ffmpeg, worker, whisper, disk } = health
   const low = disk.free / disk.total < 0.05
   return {
     offline: isError,
@@ -35,6 +35,14 @@ export function useChecks(): { checks: Check[]; offline: boolean } {
         icon: Globe,
         state: facebook.ok ? 'ok' : facebook.connected ? 'problem' : 'off',
         text: !facebook.connected ? 'Chưa kết nối Page' : facebook.ok ? `${facebook.connected} Page, ${facebook.graph_api_version}` : `Cần kiểm tra: ${facebook.problems.join(', ')}`,
+        to: '/accounts',
+      },
+      {
+        id: 'youtube',
+        name: 'YouTube API',
+        icon: MonitorPlay,
+        state: youtube.quota.buckets.some((b) => b.state === 'exhausted') ? 'problem' : youtube.ok ? 'ok' : youtube.connected ? 'problem' : 'off',
+        text: !youtube.connected ? 'Chưa kết nối kênh' : !youtube.ok ? `Cần kiểm tra: ${youtube.problems.join(', ')}` : youtube.quota.buckets.some((b) => b.state === 'exhausted') ? 'Hết hạn mức hôm nay' : `${youtube.connected} kênh, đã dùng ${youtube.quota.buckets[0].used}/${youtube.quota.buckets[0].limit} lượt tải lên`,
         to: '/accounts',
       },
       { id: 'ffmpeg', name: 'FFmpeg', icon: Film, state: ffmpeg.ok ? 'ok' : 'problem', text: ffmpeg.ok ? `Sẵn sàng${ffmpeg.version && ffmpeg.version.length < 12 ? `, ${ffmpeg.version}` : ''}` : 'Chưa cài, không xử lý được video' },
@@ -75,7 +83,7 @@ export function useAttention() {
     ...checks.filter((c) => c.state === 'problem').map((c) => ({ id: c.id, title: c.name, text: c.text, to: c.to ?? '/logs', status: 'error' })),
     ...(jobs?.items ?? []).map((job) => ({ id: `job-${job.id}`, title: job.title || 'Bài chưa có tiêu đề', text: job.error || job.page_name, to: `/queue?status=all&job=${job.id}`, status: job.status })),
     ...(waiting ? [{ id: 'approve', title: `${waiting} video chờ duyệt`, text: 'Xem lại nội dung trước khi đăng', to: '/library?status=awaiting_approval', status: 'awaiting_approval' }] : []),
-    ...(manual?.length ? [{ id: 'manual', title: `${manual.length} bài cần làm tay`, text: 'Gắn sản phẩm hoặc nhãn hợp tác trên Facebook', to: '/affiliate?tab=manual', status: 'pending' }] : []),
+    ...(manual?.length ? [{ id: 'manual', title: `${manual.length} bài cần làm tay`, text: 'Gắn sản phẩm, link hoặc nhãn hợp tác', to: '/affiliate?tab=manual', status: 'pending' }] : []),
   ]
   const badges: Record<string, number> = {
     '/studio': waiting,

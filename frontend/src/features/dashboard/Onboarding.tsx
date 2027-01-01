@@ -24,9 +24,9 @@ export function Onboarding({ data, statuses }: { data: Dashboard; statuses: Reco
   const steps: Step[] = [
     { title: 'Kiểm tra FFmpeg', text: health.ffmpeg.ok ? 'Sẵn sàng xử lý video' : 'Cần có để nhập và xử lý video', done: health.ffmpeg.ok, action: { label: 'Xem nhật ký', to: '/logs' } },
     { title: 'Nhập video đầu tiên', text: 'Tệp gốc trên máy không bị thay đổi', done: data.videos > 0, action: { label: 'Nhập video', to: '/library?import=1' } },
-    { title: 'Kết nối Facebook Page', text: 'Dùng Page Access Token chính thức', done: health.facebook.connected > 0, action: { label: 'Kết nối', to: '/accounts?connect=1' } },
+    { title: 'Kết nối Facebook hoặc YouTube', text: 'Chỉ dùng API chính thức', done: health.facebook.connected + health.youtube.connected > 0, action: { label: 'Kết nối', to: '/accounts' } },
     { title: 'Duyệt nội dung', text: 'Chỉ nội dung đã duyệt mới được đăng', done: posts > 0 || (statuses.approved ?? 0) > 0, action: { label: 'Mở Studio', run: () => quick.openStudio('Duyệt nội dung', 'publish') } },
-    { title: 'Lên lịch video đầu tiên', text: 'Chọn Page và giờ đăng', done: posts > 0, action: { label: 'Lên lịch', run: () => quick.schedule() } },
+    { title: 'Lên lịch video đầu tiên', text: 'Chọn nơi đăng và giờ đăng', done: posts > 0, action: { label: 'Lên lịch', run: () => quick.schedule() } },
   ]
   const done = steps.filter((s) => s.done).length
   if (done === steps.length) return null

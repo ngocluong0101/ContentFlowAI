@@ -1,6 +1,7 @@
 /** Vietnamese labels, tone and icon for every state in the API. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import {
   Ban,
+  CalendarCheck2,
   CalendarClock,
   CircleCheck,
   CircleDashed,
@@ -13,6 +14,7 @@ import {
   Hourglass,
   Import,
   LoaderCircle,
+  Lock,
   PencilLine,
   ShieldCheck,
   TriangleAlert,
@@ -31,7 +33,9 @@ const statuses: Record<string, [string, Tone, LucideIcon]> = {
   paused: ['Tạm dừng bài này', 'warn', CirclePause],
   scheduled: ['Đã lên lịch', 'accent', CalendarClock],
   uploading: ['Đang tải lên', 'info', CloudUpload],
-  platform_processing: ['Facebook đang xử lý', 'info', Hourglass],
+  platform_processing: ['Nền tảng đang xử lý', 'info', Hourglass],
+  remote_scheduled: ['Đã hẹn trên YouTube', 'accent', CalendarCheck2],
+  uploaded_private: ['Đã tải lên, riêng tư', 'neutral', Lock],
   published: ['Đã đăng', 'good', CircleCheck],
   failed: ['Thất bại', 'bad', CircleX],
   needs_review: ['Cần kiểm tra', 'warn', TriangleAlert],
@@ -72,6 +76,8 @@ export const VIDEO_STATUSES = [
   'scheduled',
   'uploading',
   'platform_processing',
+  'remote_scheduled',
+  'uploaded_private',
   'published',
   'failed',
   'needs_review',
@@ -83,12 +89,21 @@ export const JOB_STATUSES = [
   'scheduled',
   'uploading',
   'platform_processing',
+  'remote_scheduled',
+  'uploaded_private',
   'published',
   'failed',
   'needs_review',
   'missed',
   'cancelled',
 ]
+
+export const PLATFORM_NAMES: Record<string, string> = { facebook: 'Facebook', youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' }
+export const PRIVACY: Record<string, { label: string; hint: string }> = {
+  private: { label: 'Riêng tư', hint: 'Chỉ bạn xem được. Nên dùng khi thử lần đầu.' },
+  unlisted: { label: 'Không công khai', hint: 'Ai có liên kết đều xem được, nhưng video không hiện trên kênh.' },
+  public: { label: 'Công khai', hint: 'Mọi người xem được ngay, hoặc đúng giờ nếu bạn đặt lịch trên YouTube.' },
+}
 
 export const CONTEXT_KINDS: Record<string, string> = {
   manual: 'Tự viết',

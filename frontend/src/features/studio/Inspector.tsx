@@ -33,11 +33,12 @@ import { AiWorkbench } from '@/features/ai/AiWorkbench'
 import { ContextManager } from '@/features/ai/ContextManager'
 import { VideoLinks } from '@/features/affiliate/TrackingLinks'
 import { PostPreviews, PublishNowDialog, ScheduleDialog } from '@/features/jobs/dialogs'
-import { useAccounts, useAction, useHotkey, useZone } from '@/hooks/data'
+import { Targets } from '@/features/publishing/Targets'
+import { useAction, useHotkey, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { formatVnd } from '@/lib/format'
 import { cn, downloadUrl, splitList } from '@/lib/utils'
-import type { Content, Job, Paged, Product, VideoDetail } from '@/types'
+import type { Content, Job, Paged, Product, VideoDetail, YouTubeOptions } from '@/types'
 
 const schema = z.object({
   version_id: z.number(),
@@ -59,7 +60,7 @@ const schema = z.object({
   rights_info: z.string().max(5000),
   is_ai_generated: z.boolean(),
   target_account_ids: z.array(z.number()),
-  page_overrides: z.record(z.string(), z.object({ title: z.string(), caption: z.string(), hashtags: z.string() })),
+  page_overrides: z.record(z.string(), z.object({ title: z.string(), caption: z.string(), hashtags: z.string(), version_id: z.number().nullish(), youtube: z.custom<YouTubeOptions | null>().optional() })),
   affiliate_placement: z.enum(['none', 'caption', 'comment', 'both']),
   disclosure_text: z.string().max(1000),
   needs_product_tag: z.boolean(),
@@ -81,7 +82,7 @@ const toBody = (v: Values) => ({
   keywords: splitList(v.keywords),
   page_overrides: Object.fromEntries(
     Object.entries(v.page_overrides)
-      .filter(([, o]) => o.title.trim() || o.caption.trim() || o.hashtags.trim())
+      .filter(([, o]) => o.title.trim() || o.caption.trim() || o.hashtags.trim() || o.version_id || o.youtube)
       .map(([id, o]) => [id, { ...o, hashtags: tags(o.hashtags) }]),
   ),
 })
@@ -245,13 +246,13 @@ function ContentFields({ form }: FormProps) {
         <summary className="cursor-pointer rounded-lg px-4 py-3 font-medium transition-colors hover:bg-raised/50">Mô tả, ghi chú, bản quyền</summary>
         <div className="space-y-4 border-t p-4">
           <Field label="Câu mở đầu"><Textarea rows={2} {...register('hook')} /></Field>
-          <Field label="Mô tả dài" hint="Dùng khi xuất tệp để đăng tay, không gửi lên Reels"><Textarea rows={4} {...register('description')} /></Field>
+          <Field label="Mô tả dài" hint="Dùng khi xuất tệp để đăng tay, không gửi khi đăng qua ứng dụng"><Textarea rows={4} {...register('description')} /></Field>
           <Field label="Nội dung khác"><Textarea {...register('extra_content')} /></Field>
           <Field label="Ghi chú riêng" hint="Không bao giờ được đăng"><Textarea {...register('notes')} /></Field>
           <Field label="Nguồn và quyền sử dụng"><Textarea {...register('rights_info')} /></Field>
         </div>
       </details>
-      <Controller control={form.control} name="is_ai_generated" render={({ field }) => <Checkbox label="Video có nội dung do AI tạo" hint="Gửi nhãn AI kèm bài khi đăng lên Facebook" checked={field.value} onChange={field.onChange} />} />
+      <Controller control={form.control} name="is_ai_generated" render={({ field }) => <Checkbox label="Video có nội dung do AI tạo" hint="Gửi nhãn AI kèm bài khi đăng lên Facebook và YouTube" checked={field.value} onChange={field.onChange} />} />
     </div>
   )
 }
@@ -287,6 +288,7 @@ function ProductFields({ form, videoId }: FormProps & { videoId: number }) {
           <Field label="Đặt Affiliate Link ở">
             <Select {...form.register('affiliate_placement')} options={[['none', 'Không chèn link'], ['caption', 'Caption'], ['comment', 'Bình luận đầu tiên'], ['both', 'Caption và bình luận']]} />
           </Field>
+          <p className="text-support text-muted">Lựa chọn trên áp dụng cho Facebook. Trên YouTube Shorts, link trong mô tả và bình luận không bấm được, nên ứng dụng nhắc bạn đặt link ở trang kênh sau khi đăng.</p>
           <Checkbox label="Nhắc tôi tự gắn thẻ sản phẩm" hint="API chính thức cho Reels không có tham số gắn sản phẩm. Sau khi đăng, bài xuất hiện trong Affiliate Manager để bạn gắn tay." checked={tagged} onChange={(on) => set('needs_product_tag', on)} />
           <Checkbox label="Nhắc tôi bật nhãn Hợp tác trả phí" hint="Bật khi thương hiệu trả tiền hoặc tặng sản phẩm cho bài này. Phải bật tay trên Facebook." checked={form.watch('needs_paid_partnership')} onChange={(on) => set('needs_paid_partnership', on)} />
           {(placement !== 'none' || tagged) && <Field label="Thông báo tiếp thị liên kết" hint="Bắt buộc, được đặt trước link. Bỏ trống thì dùng câu trong Cài đặt."><Textarea rows={2} {...form.register('disclosure_text')} /></Field>}
@@ -300,7 +302,6 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
   const { form, content, video, jobs, dirty } = props
   const { at } = useZone()
   const client = useQueryClient()
-  const accounts = useAccounts().data?.items.filter((a) => a.status !== 'disconnected') ?? []
   const targets = form.watch('target_account_ids')
   const overrides = form.watch('page_overrides')
   const done = (saved: Content) => client.setQueryData(['content', video.id], saved)
@@ -309,51 +310,30 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
   const pack = useAction(() => api.post<{ url: string }>(`/content/${content.id}/export`), { success: 'Đã tạo gói tệp.', onDone: ({ url }) => downloadUrl(url) })
   const approved = content.status === 'approved'
   const blocked = content.issues.some((i) => i.level === 'error')
-  const override = (id: number, change: Partial<Values['page_overrides'][string]>) =>
-    form.setValue('page_overrides', { ...overrides, [id]: { ...(overrides[id] ?? { title: '', caption: '', hashtags: '' }), ...change } }, { shouldDirty: true })
 
   return (
     <div className="space-y-5 p-5">
-      <Field label="Phiên bản dùng để đăng">
+      <Field label="Phiên bản dùng chung">
         <Select
           value={form.watch('version_id')}
           onChange={(e) => form.setValue('version_id', Number(e.target.value), { shouldDirty: true })}
           options={video.versions.map((v) => [v.id, `${v.label} (${v.width}×${v.height})`])}
         />
       </Field>
-      {accounts.length ? (
-        <fieldset className="space-y-3">
-          <legend className="mb-2 text-support font-medium text-muted">Đăng lên Page</legend>
-          {accounts.map((account) => (
-            <div key={account.id}>
-              <Checkbox
-                label={account.name}
-                hint={account.status === 'error' ? account.last_error : undefined}
-                checked={targets.includes(account.id)}
-                onChange={(on) => form.setValue('target_account_ids', on ? [...targets, account.id] : targets.filter((id) => id !== account.id), { shouldDirty: true })}
-              />
-              {targets.includes(account.id) && (
-                <details className="ml-6 mt-1.5" open={Boolean(overrides[account.id])}>
-                  <summary className="cursor-pointer text-xs text-muted">Nội dung riêng cho Page này</summary>
-                  <div className="mt-2 space-y-2">
-                    <Input aria-label="Tiêu đề riêng" placeholder="Tiêu đề, bỏ trống để dùng chung" maxLength={300} value={overrides[account.id]?.title ?? ''} onChange={(e) => override(account.id, { title: e.target.value })} />
-                    <Textarea aria-label="Caption riêng" placeholder="Caption, bỏ trống để dùng chung" value={overrides[account.id]?.caption ?? ''} onChange={(e) => override(account.id, { caption: e.target.value })} />
-                    <Input aria-label="Hashtag riêng" placeholder="Hashtag, bỏ trống để dùng chung" value={overrides[account.id]?.hashtags ?? ''} onChange={(e) => override(account.id, { hashtags: e.target.value })} />
-                  </div>
-                </details>
-              )}
-            </div>
-          ))}
-        </fieldset>
-      ) : (
-        <Notice title="Chưa kết nối Page nào">Bạn vẫn có thể xuất gói tệp để đăng tay. <Link to="/accounts" className="underline">Kết nối Page</Link></Notice>
-      )}
+      <Targets
+        video={video}
+        shared={{ title: form.watch('title'), caption: form.watch('caption') }}
+        targets={targets}
+        overrides={overrides}
+        onTargets={(ids) => form.setValue('target_account_ids', ids, { shouldDirty: true })}
+        onOverride={(id, value) => form.setValue('page_overrides', { ...form.getValues('page_overrides'), [id]: value as Values['page_overrides'][string] }, { shouldDirty: true })}
+      />
 
       <section className="space-y-3 border-t pt-5">
         <h3 className="font-semibold">Xem trước bài đăng</h3>
         {dirty && <Notice tone="warn">Bản xem trước là nội dung đã lưu gần nhất. Lưu để cập nhật.</Notice>}
         <PostPreviews content={content} />
-        {content.issues.map((issue) => <Notice key={issue.message} tone={issue.level === 'error' ? 'bad' : 'warn'}>{issue.message}</Notice>)}
+        {content.issues.filter((issue) => !content.previews.some((p) => p.issues.some((i) => issue.message.endsWith(i.message)))).map((issue) => <Notice key={issue.message} tone={issue.level === 'error' ? 'bad' : 'warn'}>{issue.message}</Notice>)}
       </section>
 
       <section className="space-y-3 border-t pt-5">
@@ -375,7 +355,7 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
           </div>
         )}
         {dirty && <p className="text-xs text-warn">Lưu thay đổi trước khi duyệt hoặc đăng.</p>}
-        {approved && blocked && <p className="text-xs text-bad">Phiên bản đang chọn chưa đạt yêu cầu của Facebook Reels.</p>}
+        {approved && blocked && <p className="text-xs text-bad">Có mục chưa đạt yêu cầu của nền tảng. Xem phần xem trước ở trên.</p>}
         <Button size="sm" icon={Download} disabled={dirty} loading={pack.isPending} onClick={() => pack.mutate(undefined)}>Xuất gói để đăng tay</Button>
       </section>
 
@@ -402,9 +382,9 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
 function ReadySteps({ content, dirty }: { content: Content; dirty: boolean }) {
   const steps: [string, boolean][] = [
     ['Đã lưu', !dirty],
-    ['Đã chọn Page', content.target_account_ids.length > 0],
+    ['Đã chọn nơi đăng', content.target_account_ids.length > 0],
     ['Không có lỗi', !content.issues.some((i) => i.level === 'error')],
-    ['Đã duyệt', content.status !== 'awaiting_approval' && content.snapshot !== null && ['approved', 'scheduled', 'uploading', 'platform_processing', 'published'].includes(content.status)],
+    ['Đã duyệt', content.status !== 'awaiting_approval' && content.snapshot !== null && ['approved', 'scheduled', 'uploading', 'platform_processing', 'remote_scheduled', 'uploaded_private', 'published'].includes(content.status)],
   ]
   return (
     <ol className="grid grid-cols-2 gap-2 rounded-lg border bg-canvas/50 p-3.5">

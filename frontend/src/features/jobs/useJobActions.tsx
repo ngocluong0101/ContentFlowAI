@@ -4,10 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { useConfirm, type MenuItem } from '@/components/ui/overlay'
 import { useAction } from '@/hooks/data'
 import { api } from '@/lib/api'
+import { PLATFORM_NAMES } from '@/lib/labels'
 import type { Job } from '@/types'
 
 export const RETRYABLE = ['failed', 'missed', 'needs_review']
-const CLOSED = ['published', 'cancelled', 'platform_processing']
+/** Nothing left to cancel here. A video already on YouTube is changed through its own actions. */
+export const CLOSED = ['published', 'cancelled', 'platform_processing', 'remote_scheduled', 'uploaded_private']
 
 export function useJobActions(onOpen: (id: number) => void) {
   const confirm = useConfirm()
@@ -26,7 +28,7 @@ export function useJobActions(onOpen: (id: number) => void) {
   const menu = (job: Job): (MenuItem | false)[] => [
     { label: 'Xem chi tiết, đổi giờ', icon: PanelRightOpen, onSelect: () => onOpen(job.id) },
     { label: 'Mở Studio', icon: Clapperboard, onSelect: () => void navigate(`/studio/${job.video_id}`) },
-    Boolean(job.permalink) && { label: 'Xem trên Facebook', icon: ExternalLink, onSelect: () => window.open(job.permalink, '_blank', 'noreferrer') },
+    Boolean(job.permalink) && { label: `Xem trên ${PLATFORM_NAMES[job.platform]}`, icon: ExternalLink, onSelect: () => window.open(job.permalink, '_blank', 'noreferrer') },
     job.status === 'draft' && { label: 'Kích hoạt lịch', icon: Play, disabled: !job.scheduled_at, onSelect: () => activate(job) },
     job.status === 'scheduled' && { label: job.paused ? 'Tiếp tục bài này' : 'Tạm dừng bài này', icon: job.paused ? Play : Pause, onSelect: () => hold(job) },
     RETRYABLE.includes(job.status) && { label: 'Thử lại', icon: RotateCw, onSelect: () => retry(job) },

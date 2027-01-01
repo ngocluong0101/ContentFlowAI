@@ -17,6 +17,7 @@ import { api, withQuery } from '@/lib/api'
 import { CURRENCY_DECIMALS, formatDuration, formatMoney, formatNumber, formatPercent } from '@/lib/format'
 import { addDays, toWall, wallToIso } from '@/lib/time'
 import { cn, downloadUrl } from '@/lib/utils'
+import { YouTubeAnalytics } from './YouTubeAnalytics'
 import type { AffiliateAnalytics, AnalyticsData, AnalyticsRow, Platform } from '@/types'
 
 const show = (metric: string, value: number) => (metric === 'engagement_rate' ? formatPercent(value) : metric.endsWith('_ms') ? formatDuration(value / 1000) : formatNumber(Math.round(value)))
@@ -34,10 +35,10 @@ interface SyncResult {
   next_id: number | null
 }
 /** Walks through every post in batches, so that no request runs for minutes. */
-async function syncAll(): Promise<SyncResult> {
+async function syncAll(platform: string): Promise<SyncResult> {
   const all: SyncResult = { updated: 0, total: 0, errors: [], next_id: null }
   do {
-    const batch = await api.post<SyncResult>(withQuery('/analytics/sync', { before_id: all.next_id }))
+    const batch = await api.post<SyncResult>(withQuery('/analytics/sync', { platform, before_id: all.next_id }))
     all.updated += batch.updated
     all.total += batch.total
     all.errors = [...new Set([...all.errors, ...batch.errors])].slice(0, 10)
@@ -48,7 +49,8 @@ async function syncAll(): Promise<SyncResult> {
 
 export default function AnalyticsPage() {
   const { zone, at } = useZone()
-  const connected = useAccounts().data?.items.some((a) => a.status !== 'disconnected')
+  const [platform, setPlatform] = useState('facebook')
+  const connected = useAccounts().data?.items.some((a) => a.platform === platform && a.status !== 'disconnected')
   const platforms = useQuery({ queryKey: ['platforms'], queryFn: () => api.get<Platform[]>('/platforms'), staleTime: Infinity }).data
   const [range, setRange] = useState<keyof typeof RANGES>('all')
   const [custom, setCustom] = useState({ since: '', until: '' })
@@ -61,7 +63,7 @@ export default function AnalyticsPage() {
   const since = range === 'custom' ? custom.since : range === 'all' ? '' : addDays(`${today}T00:00`, 1 - Number(range)).slice(0, 10)
   const until = range === 'custom' ? custom.until : ''
   const period = { since: since && wallToIso(`${since}T00:00`, zone), until: until && wallToIso(addDays(`${until}T00:00`, 1), zone) }
-  const filters = { account_id: account, ...period }
+  const filters = { platform, account_id: account, ...period }
   const { data, error, refetch } = useQuery({ queryKey: ['analytics', filters], queryFn: () => api.get<AnalyticsData>('/analytics', filters), placeholderData: (previous) => previous })
   const affiliate = useQuery({ queryKey: ['affiliate-analytics', period], queryFn: () => api.get<AffiliateAnalytics>('/affiliate/analytics', period) }).data
   const sync = useAction(syncAll, {
@@ -83,16 +85,16 @@ export default function AnalyticsPage() {
         title="Phân tích hiệu suất"
         actions={(connected || rows.length > 0) && (
           <>
-            <Button variant="ghost" icon={Sparkles} disabled={!any} onClick={() => setAssistant(true)}>Phân tích bằng AI</Button>
+            {platform === 'facebook' && <Button variant="ghost" icon={Sparkles} disabled={!any} onClick={() => setAssistant(true)}>Phân tích bằng AI</Button>}
             <Button variant="ghost" icon={Download} disabled={!rows.length} onClick={() => downloadUrl(withQuery('/api/analytics/export.csv', filters))}>Xuất CSV</Button>
-            <Button variant="primary" icon={RefreshCw} disabled={!connected} loading={sync.isPending} onClick={() => sync.mutate(undefined)}>Cập nhật số liệu</Button>
+            <Button variant="primary" icon={RefreshCw} disabled={!connected} loading={sync.isPending} onClick={() => sync.mutate(platform)}>Cập nhật số liệu</Button>
           </>
         )}
       />
       <div className="filter-bar" role="group" aria-label="Bộ lọc số liệu">
         <Segmented className="max-w-full overflow-x-auto" label="Video đăng trong" value={range} onChange={setRange} options={(Object.keys(RANGES) as (keyof typeof RANGES)[]).map((value) => ({ value, label: RANGES[value] }))} />
-        <Select aria-label="Nền tảng" className="w-48" value="facebook" onChange={() => undefined} options={(platforms ?? []).map((p) => [p.id, p.available ? p.name : `${p.name} (chưa hỗ trợ)`, !p.available])} />
-        <AccountFilter value={account} onChange={setAccount} />
+        <Select aria-label="Nền tảng" className="w-48" value={platform} onChange={(e) => (setPlatform(e.target.value), setAccount(''), setChosen([]), setProblems([]))} options={(platforms ?? []).map((p) => [p.id, p.available ? p.name : `${p.name} (chưa hỗ trợ)`, !p.available])} />
+        <AccountFilter platform={platform} value={account} onChange={setAccount} />
         {range === 'custom' && (
           <>
             <Field label="Từ ngày" className="flex items-center gap-2 space-y-0"><Input type="date" className="w-40" value={custom.since} max={custom.until || undefined} onChange={(e) => setCustom({ ...custom, since: e.target.value })} /></Field>
@@ -101,7 +103,7 @@ export default function AnalyticsPage() {
         )}
       </div>
       {problems.length > 0 && <div className="mb-5"><Notice tone="warn" title="Một số video chưa cập nhật được">{problems.map((p) => <p key={p}>{p}</p>)}</Notice></div>}
-      {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? <RowsSkeleton /> : (
+      {error ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? <RowsSkeleton /> : platform === 'youtube' ? <YouTubeAnalytics data={data} /> : (
         <div className="space-y-5">
           {!rows.length ? (
             <Panel>

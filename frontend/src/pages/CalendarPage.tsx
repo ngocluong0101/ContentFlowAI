@@ -16,11 +16,11 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { VideoThumb } from '@/components/VideoThumb'
-import { ErrorState, PageHeader, Panel, StatusBadge, tones } from '@/components/ui/display'
+import { ErrorState, Notice, PageHeader, Panel, StatusBadge, tones } from '@/components/ui/display'
 import { Select } from '@/components/ui/form'
-import { AccountFilter, JobDialog } from '@/features/jobs/dialogs'
+import { AccountFilter, JobDialog, PlatformFilter } from '@/features/jobs/dialogs'
 import { useQuick } from '@/features/quick/QuickActions'
-import { useAction, useZone } from '@/hooks/data'
+import { useAction, useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { JOB_STATUSES, statusInfo, type Tone } from '@/lib/labels'
 import { addMinutes, toWall, wallToIso } from '@/lib/time'
@@ -37,16 +37,32 @@ const TINT: Record<Tone, string> = {
   info: 'border-info bg-info/10',
 }
 
+/** Waiting posts that follow another one on the same account within the minimum gap. */
+function tooClose(jobs: Job[], gap: number): Job[] {
+  const last: Record<number, number> = {}
+  return jobs
+    .filter((j) => j.scheduled_at && ['draft', 'scheduled', 'remote_scheduled'].includes(j.status))
+    .sort((a, b) => a.scheduled_at!.localeCompare(b.scheduled_at!))
+    .filter((job) => {
+      const when = Date.parse(job.scheduled_at!)
+      const close = job.account_id in last && when - last[job.account_id] < gap * 60_000
+      last[job.account_id] = when
+      return close
+    })
+}
+
 export default function CalendarPage() {
   const { zone, at } = useZone()
   const [range, setRange] = useState<{ start: string; end: string } | null>(null)
   const [account, setAccount] = useState('')
+  const [platform, setPlatform] = useState('')
   const [status, setStatus] = useState('')
+  const settings = useSettings().data?.values
   const [jobId, setJobId] = useState<number | null>(null)
   const quick = useQuick()
   const query = useQuery({
-    queryKey: ['jobs', 'calendar', range, account, status, zone],
-    queryFn: () => api.get<Paged<Job>>('/jobs', { since: wallToIso(range!.start, zone), until: wallToIso(range!.end, zone), account_id: account, status: status || JOB_STATUSES.filter((s) => s !== 'cancelled').join(','), page_size: 500 }),
+    queryKey: ['jobs', 'calendar', range, account, platform, status, zone],
+    queryFn: () => api.get<Paged<Job>>('/jobs', { since: wallToIso(range!.start, zone), until: wallToIso(range!.end, zone), account_id: account, platform, status: status || JOB_STATUSES.filter((s) => s !== 'cancelled').join(','), page_size: 500 }),
     enabled: range !== null,
     placeholderData: keepPreviousData,
     refetchInterval: 15_000,
@@ -65,11 +81,15 @@ export default function CalendarPage() {
     else if (date.slice(0, 10) === now.slice(0, 10)) quick.schedule(addMinutes(now, 60))
   }
 
+  const gap = settings?.safety_min_gap_minutes ?? 0
+  const close = tooClose(query.data?.items ?? [], gap)
+
   return (
     <>
       <PageHeader title="Lịch đăng bài" note={`Múi giờ ${zone}. Chọn ô trống để hẹn giờ đăng. Kéo bài để đổi giờ.`} actions={<Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Lọc lịch">
-        <AccountFilter value={account} onChange={setAccount} />
+        <PlatformFilter value={platform} onChange={(v) => (setPlatform(v), setAccount(''))} />
+        <AccountFilter platform={platform} value={account} onChange={setAccount} />
         <Select
           aria-label="Trạng thái bài đăng"
           className="w-full sm:w-60"
@@ -81,6 +101,13 @@ export default function CalendarPage() {
           ]}
         />
       </div>
+      {close.length > 0 && (
+        <div className="mb-4">
+          <Notice tone="warn" title={`${close.length} bài quá sát bài trước trên cùng tài khoản`}>
+            <p>Khoảng cách tối thiểu đang đặt là {gap} phút. {close.slice(0, 3).map((job, i) => <span key={job.id}>{i > 0 && ', '}<button type="button" className="underline" onClick={() => setJobId(job.id)}>{job.title || 'Chưa có tiêu đề'} ({at(job.scheduled_at)})</button></span>)}</p>
+          </Notice>
+        </div>
+      )}
       {query.error && !query.data ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />
       ) : (
@@ -121,14 +148,15 @@ export default function CalendarPage() {
             eventContent={({ event, timeText, view }) => {
               const job = event.extendedProps.job as Job
               const { label, tone, icon: Icon } = statusInfo(job.status)
-              const title = `${timeText} ${event.title}, ${job.page_name}, ${label}`
+              const keeper = job.status === 'remote_scheduled' || job.mode === 'native' ? ', YouTube tự đăng' : ''
+              const title = `${timeText} ${event.title}, ${job.page_name}, ${label}${keeper}`
               if (view.type === 'listWeek')
                 return (
                   <span className="flex min-w-0 items-center gap-3" title={title}>
                     <VideoThumb id={job.video_id} fit="cover" className="h-10 w-7" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-medium">{event.title}</span>
-                      <span className="flex items-center gap-1.5 text-xs text-muted"><PlatformIcon platform={job.platform} /> {job.page_name}</span>
+                      <span className="flex items-center gap-1.5 text-xs text-muted"><PlatformIcon platform={job.platform} /> {job.page_name}{keeper}</span>
                     </span>
                     <StatusBadge status={job.status} className="hidden sm:inline-flex" />
                     <Icon size={16} className={cn('sm:hidden', tones[tone])} aria-label={label} />
@@ -136,10 +164,10 @@ export default function CalendarPage() {
                 )
               const month = view.type === 'dayGridMonth'
               return (
-                <span className={cn('flex h-full min-w-0 gap-1.5 overflow-hidden rounded-md border-l-[3px] px-1.5 py-1', TINT[tone], month && 'items-center')} title={title}>
-                  <VideoThumb id={job.video_id} fit="cover" className={cn('rounded', month ? 'h-6 w-[1.125rem]' : 'hidden h-9 w-[1.625rem] xl:flex')} />
+                <span className={cn('flex h-full min-w-0 gap-1.5 overflow-hidden rounded-md border-l-[3px] px-1.5 py-1 [container-type:inline-size]', TINT[tone], month && 'items-center')} title={title}>
+                  <VideoThumb id={job.video_id} fit="cover" className={cn('rounded', month ? 'h-6 w-[1.125rem]' : 'hidden h-9 w-[1.625rem] [@container_(min-width:7rem)]:flex')} />
                   <span className="min-w-0 flex-1">
-                    <span className="flex items-center gap-1 text-micro tabular-nums text-muted"><Icon size={11} className={cn('shrink-0', tones[tone])} aria-label={label} />{timeText}{!month && <PlatformIcon platform={job.platform} className="ml-auto h-3.5 w-3.5" />}</span>
+                    <span className="flex items-center gap-1 text-micro tabular-nums text-muted"><PlatformIcon platform={job.platform} className="h-3.5 w-3.5" /><Icon size={11} className={cn('shrink-0', tones[tone])} aria-label={label} /><span className="truncate">{timeText}</span></span>
                     <span className={cn('block font-medium leading-tight', month ? 'truncate' : 'line-clamp-2')}>{event.title}</span>
                   </span>
                 </span>

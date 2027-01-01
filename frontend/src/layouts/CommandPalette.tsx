@@ -60,6 +60,7 @@ function Body({ onClose, dark, onTheme, paused, onPause }: Parameters<typeof Com
       { id: 'schedule', label: 'Lên lịch đăng', icon: CalendarPlus, run: () => quick.schedule() },
       { id: 'product', label: 'Thêm sản phẩm Affiliate', icon: Package, run: go('/affiliate?new=1') },
       { id: 'connect', label: 'Kết nối Facebook Page', icon: PlugZap, run: go('/accounts?connect=1') },
+      { id: 'connect-youtube', label: 'Kết nối kênh YouTube', icon: PlugZap, run: go('/accounts?connect=youtube') },
       { id: 'pause', label: paused ? 'Tiếp tục đăng bài' : 'Tạm dừng toàn bộ hoạt động đăng', icon: paused ? Play : Pause, run: onPause },
       { id: 'theme', label: dark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối', icon: dark ? Sun : Moon, run: onTheme },
     ].map((a) => ({ ...a, group: 'Lệnh' }))

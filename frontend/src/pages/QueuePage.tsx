@@ -10,7 +10,7 @@ import { Button, IconButton } from '@/components/ui/button'
 import { EmptyState, ErrorState, Notice, PageHeader, Pager, Panel, Progress, RowsSkeleton, StatusBadge, tones } from '@/components/ui/display'
 import { Chip, Segmented } from '@/components/ui/form'
 import { ActionMenu } from '@/components/ui/overlay'
-import { AccountFilter, JobDialog } from '@/features/jobs/dialogs'
+import { AccountFilter, JobDialog, PlatformFilter } from '@/features/jobs/dialogs'
 import { RETRYABLE, useJobActions } from '@/features/jobs/useJobActions'
 import { useQuick } from '@/features/quick/QuickActions'
 import { useAction, useDashboard, useHealth, useSettings, useTasks, useZone } from '@/hooks/data'
@@ -23,7 +23,7 @@ import type { Job, Paged } from '@/types'
 const GROUPS: { status: string; label: string; icon: LucideIcon; tone: Tone }[] = [
   { status: 'draft,scheduled', label: 'Đang chờ', icon: Clock, tone: 'accent' },
   { status: 'uploading,platform_processing', label: 'Đang xử lý', icon: CloudUpload, tone: 'info' },
-  { status: 'published', label: 'Thành công', icon: CircleCheck, tone: 'good' },
+  { status: 'remote_scheduled,uploaded_private,published', label: 'Thành công', icon: CircleCheck, tone: 'good' },
   { status: 'failed', label: 'Thất bại', icon: CircleX, tone: 'bad' },
   { status: 'needs_review,missed', label: 'Cần xem xét', icon: TriangleAlert, tone: 'warn' },
 ]
@@ -38,14 +38,15 @@ export default function QueuePage() {
   const tasks = useTasks().data
   const status = params.get('status') ?? 'all'
   const account = params.get('account') ?? ''
+  const platform = params.get('platform') ?? ''
   const jobId = Number(params.get('job')) || null
   const set = (key: string, value: string) => {
     if (key !== 'job') setPage(1)
     setParams((p) => (value ? p.set(key, value) : p.delete(key), p), { replace: true })
   }
   const query = useQuery({
-    queryKey: ['jobs', status, account, page],
-    queryFn: () => api.get<Paged<Job>>('/jobs', { status: status === 'all' ? '' : status, account_id: account, page }),
+    queryKey: ['jobs', status, account, platform, page],
+    queryFn: () => api.get<Paged<Job>>('/jobs', { status: status === 'all' ? '' : status, account_id: account, platform, page }),
     placeholderData: keepPreviousData,
     refetchInterval: (q) => (q.state.data?.items.some((j) => ['uploading', 'platform_processing'].includes(j.status)) ? 2000 : 8000),
   })
@@ -98,7 +99,7 @@ export default function QueuePage() {
               <Chip on={status === 'all'} onClick={() => set('status', '')}>Tất cả</Chip>
               <Chip on={status === 'cancelled'} count={counts.cancelled ?? 0} onClick={() => set('status', 'cancelled')}>Đã hủy</Chip>
               {!known && <Chip on onClick={() => set('status', '')}>{status.split(',').map((s) => statusInfo(s).label).join(', ')}</Chip>}
-              <span className="ml-auto"><AccountFilter value={account} onChange={(v) => set('account', v)} /></span>
+              <span className="ml-auto flex flex-wrap gap-2"><PlatformFilter value={platform} onChange={(v) => set('platform', v)} /><AccountFilter platform={platform} value={account} onChange={(v) => set('account', v)} /></span>
             </div>
             {query.error ? (
               <ErrorState error={query.error} onRetry={() => void query.refetch()} />
@@ -152,11 +153,12 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: number) => void }) {
   )
 }
 
-const STEPS = ['Chờ tới giờ', 'Tải lên', 'Facebook xử lý', 'Đã đăng']
+const STEPS = ['Chờ tới giờ', 'Tải lên', 'Nền tảng xử lý', 'Đã đăng']
 /** How far the post got. A stopped post keeps the step it stopped at. */
 function Stages({ job }: { job: Job }) {
-  const at = ['draft', 'scheduled', 'missed'].includes(job.status) ? 0 : job.status === 'published' ? 3 : job.status === 'platform_processing' || ['finishing', 'finished'].includes(job.stage) ? 2 : 1
+  const at = ['draft', 'scheduled', 'missed'].includes(job.status) ? 0 : ['published', 'remote_scheduled', 'uploaded_private'].includes(job.status) ? 3 : job.status === 'platform_processing' || ['finishing', 'finished'].includes(job.stage) ? 2 : 1
   const stopped = RETRYABLE.includes(job.status)
+  const last = job.status === 'remote_scheduled' ? 'YouTube giữ lịch' : job.status === 'uploaded_private' ? 'Chỉ bạn xem được' : STEPS[at]
   return (
     <div>
       <div className="flex max-w-48 gap-1" role="img" aria-label={`Bước ${at + 1} trên ${STEPS.length}: ${STEPS[at]}`}>
@@ -164,7 +166,7 @@ function Stages({ job }: { job: Job }) {
           <span key={step} className={cn('h-1 flex-1 rounded-full bg-raised', index <= at && (stopped ? (job.status === 'failed' ? 'bg-bad' : 'bg-warn') : at === 3 ? 'bg-good' : 'bg-accent'))} />
         ))}
       </div>
-      <p className="mt-1 text-xs text-muted" aria-hidden>{stopped ? `Dừng ở bước: ${STEPS[at].toLowerCase()}` : STEPS[at]}</p>
+      <p className="mt-1 text-xs text-muted" aria-hidden>{stopped ? `Dừng ở bước: ${STEPS[at].toLowerCase()}` : last}</p>
     </div>
   )
 }

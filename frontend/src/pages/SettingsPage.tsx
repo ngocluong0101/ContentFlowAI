@@ -35,7 +35,7 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
   const confirm = useConfirm()
   const save = useAction((body: Partial<UserSettings>) => api.patch('/settings', body), { success: 'Đã lưu cài đặt.', refresh: ['settings', 'health', 'models'], onDone: () => setChanges({}) })
   const submit = async () => {
-    if (changes.safety_mode === false && !(await confirm({ title: 'Tắt Chế độ an toàn?', body: 'Ứng dụng sẽ không còn giữ khoảng cách giữa các bài và cho phép đăng lại cùng một video. Page có thể bị Facebook hạn chế nếu đăng dồn dập.', action: 'Tắt', danger: true }))) return
+    if (changes.safety_mode === false && !(await confirm({ title: 'Tắt Chế độ an toàn?', body: 'Ứng dụng sẽ không còn giữ khoảng cách giữa các bài và cho phép đăng lại cùng một video. Tài khoản có thể bị hạn chế nếu đăng dồn dập.', action: 'Tắt', danger: true }))) return
     save.mutate(changes)
   }
   const number = (key: keyof UserSettings, label: string, min: number, max: number, hint?: string) => (
@@ -68,8 +68,9 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
               <Field label="Phiên bản Graph API" hint="Chỉ đổi khi Meta ngừng phiên bản đang dùng"><Input value={values.graph_api_version} onChange={(e) => set('graph_api_version', e.target.value)} /></Field>
             </div>
             <Switch label="Chế độ an toàn" hint="Giữ khoảng cách giữa các bài, giới hạn số bài mỗi ngày và chặn đăng lại cùng một video" checked={values.safety_mode} onChange={(v) => set('safety_mode', v)} />
-            {values.safety_mode && <div className="grid gap-4 sm:grid-cols-2">{number('safety_min_gap_minutes', 'Khoảng cách tối thiểu mỗi Page (phút)', 0, 1440)}{number('safety_daily_cap', 'Tối đa mỗi Page trong 24 giờ', 1, 30)}</div>}
+            {values.safety_mode && <div className="grid gap-4 sm:grid-cols-2">{number('safety_min_gap_minutes', 'Khoảng cách tối thiểu mỗi tài khoản (phút)', 0, 1440)}{number('safety_daily_cap', 'Tối đa mỗi tài khoản trong 24 giờ', 1, 30)}</div>}
             <div className="grid gap-4 sm:grid-cols-2">{number('missed_grace_minutes', 'Trễ tối đa vẫn được đăng (phút)', 1, 720, 'Quá mức này, bài chuyển sang Lỡ lịch và chờ bạn quyết định')}{number('max_publish_attempts', 'Số lần gửi tối đa', 1, 10)}</div>
+            <div className="grid gap-4 sm:grid-cols-2">{number('youtube_upload_quota', 'Hạn mức tải lên YouTube mỗi ngày', 1, 100_000, 'Mặc định của Google là 100 lượt. Chỉ đổi khi Cloud Console ghi số khác')}{number('youtube_unit_quota', 'Hạn mức đơn vị API YouTube mỗi ngày', 1, 100_000_000, 'Mặc định của Google là 10.000 đơn vị')}</div>
           </div>
         </Panel>
         <SlotsPanel slots={values.posting_slots} onChange={(slots) => set('posting_slots', slots)} />

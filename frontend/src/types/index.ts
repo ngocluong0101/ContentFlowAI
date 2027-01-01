@@ -99,7 +99,23 @@ export interface PageOverride {
   title: string
   caption: string
   hashtags: string[]
+  version_id?: number | null
+  youtube?: YouTubeOptions | null
 }
+export interface YouTubeOptions {
+  tags: string[]
+  category_id: string
+  language: string
+  privacy: 'private' | 'unlisted' | 'public'
+  /** null until the user answers. */
+  made_for_kids: boolean | null
+  paid_promotion: boolean
+  synthetic_media: boolean
+  notify_subscribers: boolean
+  links_in_description: boolean
+}
+/** Same defaults as the server. */
+export const YOUTUBE_DEFAULTS: YouTubeOptions = { tags: [], category_id: '22', language: 'vi', privacy: 'private', made_for_kids: null, paid_promotion: false, synthetic_media: false, notify_subscribers: false, links_in_description: false }
 export type Placement = 'none' | 'caption' | 'comment' | 'both'
 export interface Content {
   id: number
@@ -133,7 +149,7 @@ export interface Content {
   needs_paid_partnership: boolean
   updated_at: string
   snapshot: { id: number; revision: number; created_at: string } | null
-  previews: { account_id: number | null; page_name: string; title: string; text: string }[]
+  previews: { account_id: number | null; platform: string; page_name: string; title: string; text: string; issues: { level: 'error' | 'warning'; message: string }[] }[]
   issues: { level: 'error' | 'warning'; message: string }[]
   product_ids: number[]
   comment_preview: string
@@ -209,6 +225,7 @@ export interface Account {
   platform: string
   external_id: string
   name: string
+  handle: string
   avatar_url: string
   status: 'connected' | 'error' | 'disconnected'
   token_hint: string
@@ -226,6 +243,25 @@ export interface AccountList {
   required_permissions: string[]
   insight_permission: string
   comment_permission: string
+  youtube: YouTubeSetup
+}
+export interface YouTubeSetup {
+  configured: boolean
+  client_hint: string
+  required_scopes: string[]
+  manage_scope: string
+}
+export interface ConnectFlow {
+  id: string
+  status: 'waiting' | 'choose' | 'error' | 'closed'
+  message: string
+  hint: string
+  channels: { id: string; name: string; handle: string; avatar_url: string }[]
+}
+export interface YouTubeQuota {
+  buckets: { id: string; label: string; used: number; limit: number; state: 'ok' | 'warning' | 'exhausted' }[]
+  resets_at: string
+  console_url: string
 }
 export interface Platform {
   id: string
@@ -233,6 +269,7 @@ export interface Platform {
   available: boolean
   note: string
   docs_url: string
+  capabilities: Record<string, 'yes' | 'no' | 'manual' | 'optional'>
 }
 
 export interface Job {
@@ -253,6 +290,8 @@ export interface Job {
   error: string
   published_at: string | null
   permalink: string
+  visibility: string
+  remote_video_id: string | null
   comment_status: string
   comment_error: string
   manual_status: string
@@ -276,6 +315,9 @@ export interface HistoryItem {
   id: number
   job_id: number | null
   video_id: number | null
+  platform: string
+  source: 'api' | 'manual'
+  visibility: string
   page_name: string
   title: string
   text: string
@@ -308,6 +350,8 @@ export interface UserSettings {
   safety_daily_cap: number
   missed_grace_minutes: number
   max_publish_attempts: number
+  youtube_upload_quota: number
+  youtube_unit_quota: number
   posting_slots: Slot[]
   max_concurrent_tasks: number
   max_upload_mb: number
@@ -349,6 +393,7 @@ export interface Health {
   ffmpeg: { ok: boolean; version: string | null; missing: string[] }
   worker: { ok: boolean; last_seen: string | null }
   facebook: { connected: number; ok: boolean; problems: string[]; last_checked: string | null; graph_api_version: string }
+  youtube: { connected: number; ok: boolean; problems: string[]; last_checked: string | null; quota: YouTubeQuota }
   whisper: {
     installed: boolean
     model: string
@@ -592,4 +637,5 @@ export interface Preflight {
   title: string
   text: string
   comment: string
+  platform: string
 }

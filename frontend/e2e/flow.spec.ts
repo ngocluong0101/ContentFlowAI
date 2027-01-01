@@ -3,11 +3,8 @@
  *
  * @author: Ngoc Luong <ngocluongg0101@gmail.com>
  */
-import { execFileSync } from 'node:child_process'
-import { existsSync, mkdtempSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
+import { call, importVideo, makeVideo } from './helpers'
 
 const PAGE_TOKEN = 'EAATestPageToken0123456789abcdWXYZ'
 const HEADER = 'Mã đơn hàng,Trạng thái,Thời gian đặt hàng,Hoa hồng,Sub ID'
@@ -22,34 +19,14 @@ test.beforeEach(({ page }) => {
 })
 test.afterEach(() => expect(errors.splice(0)).toEqual([]))
 
-function makeVideo(): string {
-  const bundled = join('..', 'tools', 'ffmpeg', 'bin', process.platform === 'win32' ? 'ffmpeg.exe' : 'ffmpeg')
-  const file = join(mkdtempSync(join(tmpdir(), 'contentflow-')), 'clip-a.mp4')
-  const inputs = ['-f', 'lavfi', '-i', 'testsrc2=size=540x960:rate=30:duration=4', '-f', 'lavfi', '-i', 'sine=frequency=440:duration=4']
-  execFileSync(existsSync(bundled) ? bundled : 'ffmpeg', ['-v', 'error', ...inputs, '-c:v', 'libx264', '-preset', 'ultrafast', '-pix_fmt', 'yuv420p', '-c:a', 'aac', file])
-  return file
-}
-
-async function call<T>(request: APIRequestContext, method: string, path: string, data?: unknown): Promise<T> {
-  const response = await request.fetch(`/api${path}`, { method, data: data as object })
-  expect(response.ok(), `${method} ${path}: ${await response.text()}`).toBe(true)
-  return (await response.json()) as T
-}
-
 /** Product, tracking link and an approved post, as the user would prepare them. */
 let content: { id: number; revision: number; video_id: number }
 
 test('import a video and prepare an approved post', async ({ page, request }) => {
-  await page.goto('/library')
-  await page.getByRole('main').getByRole('button', { name: 'Nhập video' }).first().click()
-  await page.locator('input[type=file]').first().setInputFiles(makeVideo())
-  await page.getByRole('dialog').getByRole('button', { name: /^Nhập/ }).click()
-  await expect.poll(async () => (await call<{ total: number }>(request, 'GET', '/videos')).total, { timeout: 20_000 }).toBe(1)
-
+  const id = await importVideo(page, request, makeVideo())
   const [account] = await call<{ id: number }[]>(request, 'POST', '/accounts/facebook/connect', { token: PAGE_TOKEN })
-  const video = (await call<{ items: { id: number }[] }>(request, 'GET', '/videos')).items[0]
   const product = await call<{ id: number }>(request, 'POST', '/affiliate/products', { name: 'Bình giữ nhiệt', affiliate_url: 'https://s.shopee.vn/chung' })
-  const draft = await call<{ id: number }>(request, 'POST', `/videos/${video.id}/content`)
+  const draft = await call<{ id: number }>(request, 'POST', `/videos/${id}/content`)
   content = await call(request, 'PATCH', `/content/${draft.id}`, { title: 'Bài thử', caption: 'Nội dung thử', target_account_ids: [account.id], product_ids: [product.id], affiliate_placement: 'both' })
 })
 
@@ -73,7 +50,7 @@ test('schedule after the dry run, pause one post, resume it', async ({ page }) =
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/đạt \d+ mục kiểm tra/)).toBeVisible()
   await expect(dialog.getByText('https://s.shopee.vn/rieng-a').first()).toBeVisible()
-  await dialog.getByRole('button', { name: /Lên lịch cho 1 Page/ }).click()
+  await dialog.getByRole('button', { name: /Lên lịch cho 1 nơi/ }).click()
   await expect(dialog).toBeHidden()
 
   await page.goto('/queue')
@@ -95,9 +72,9 @@ test('publish to the fake Page exactly once', async ({ page, request }) => {
   await page.getByRole('button', { name: /Đăng ngay/ }).last().click()
   const dialog = page.getByRole('dialog')
   await expect(dialog.getByText(/đạt \d+ mục kiểm tra/)).toBeVisible()
-  await dialog.getByRole('button', { name: /Đăng lên 1 Page/ }).click()
+  await dialog.getByRole('button', { name: /Đăng lên 1 nơi/ }).click()
   await expect(dialog).toBeHidden()
-  const posts = async () => (await call<{ total: number }>(request, 'GET', '/publishing/history')).total
+  const posts = async () => (await call<{ total: number }>(request, 'GET', '/publishing/history?platform=facebook')).total
   await expect.poll(posts, { timeout: 40_000, intervals: [1000] }).toBe(1)
   await page.goto('/history')
   await expect(page.getByText('Bài thử').first()).toBeVisible()

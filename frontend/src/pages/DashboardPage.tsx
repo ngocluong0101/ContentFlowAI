@@ -54,7 +54,7 @@ export default function DashboardPage() {
     ['Tổng video', data?.videos, '/library', Film, 'accent'],
     ['Đang xử lý', data?.processing, '/library?status=processing', LoaderCircle, data?.processing ? 'info' : 'neutral'],
     ['Chờ duyệt', data?.awaiting_approval, '/library?status=awaiting_approval', Eye, data?.awaiting_approval ? 'warn' : 'neutral'],
-    ['Đã lên lịch', data?.scheduled, '/queue?status=scheduled', CalendarClock, data?.scheduled ? 'accent' : 'neutral'],
+    ['Đã lên lịch', data?.scheduled, '/queue?status=scheduled,remote_scheduled', CalendarClock, data?.scheduled ? 'accent' : 'neutral'],
     ['Đã xuất bản', data?.published, '/history', CircleCheck, data?.published ? 'good' : 'neutral'],
     ['Thất bại', data?.failed, '/queue?status=failed', CircleX, data?.failed ? 'bad' : 'neutral'],
     ['Cần xử lý', data?.attention, '/queue?status=needs_review,missed', TriangleAlert, data?.attention ? 'warn' : 'neutral'],
