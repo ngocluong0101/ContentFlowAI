@@ -78,3 +78,9 @@ Dòng bị bỏ qua được liệt kê kèm lý do. Các loại tiền được
 ## Chiến dịch
 
 Thẻ **Chiến dịch** gom sản phẩm theo đợt quảng bá, có thời gian và ghi chú. Nhập cùng Sub ID bạn đã dùng khi tạo link, rồi bấm **Xem hiệu quả** để lọc báo cáo theo Sub ID đó. Chiến dịch được lưu trong cài đặt của ứng dụng và có trong bản sao lưu.
+
+Một chiến dịch có thể gồm nhiều Page, kênh và một loạt bài. Nút **Tổng hợp** cho thấy hoa hồng từ báo cáo, bài đã đăng, link, ý tưởng, và việc đặt link nào ứng dụng làm, việc nào bạn phải làm tay trên từng nền tảng. Doanh thu quảng cáo YouTube không được cộng vào đây.
+
+## Nghiên cứu sản phẩm
+
+Trong biểu mẫu sản phẩm, ghi **Ngày xem giá**, **Nguồn tỷ lệ hoa hồng**, **Điểm bán hàng** và **Thông tin đã kiểm chứng** kèm nguồn. AI chỉ được nhắc tới giá khi có ngày xem giá. Cuối biểu mẫu liệt kê video, chiến dịch và ý tưởng đang dùng sản phẩm.

@@ -36,7 +36,20 @@ Nếu JSON sai cú pháp, ứng dụng chỉ ra lỗi và không ghi gì cả.
 
 Chọn **AI trên máy**, chọn mô hình Ollama, bấm **Tạo nội dung**. Kết quả hiện dần; có thể dừng, tạo lại hoặc bỏ qua. Kết quả cũng qua bước xem trước như trên. Không có Ollama thì hai cách đầu vẫn dùng bình thường.
 
-Trang **AI Assistant** là chỗ trò chuyện nhiều lượt với mô hình trên máy. Nút **Ngữ cảnh** chọn dữ liệu video, Page hay ngữ cảnh đã lưu để gửi kèm. Mỗi câu hỏi và trả lời được lưu ở Lịch sử hỏi; cả cuộc trò chuyện đang mở chỉ được giữ trong thẻ trình duyệt đó.
+Trang **AI Assistant** là chỗ trò chuyện nhiều lượt với mô hình trên máy. Nút **Ngữ cảnh** chọn dữ liệu video, Page hay ngữ cảnh đã lưu để gửi kèm. Hội thoại được lưu trên máy: mở lại, xuất thành tệp Markdown hoặc xóa ở khung lịch sử. Thẻ **Từng câu** liệt kê riêng mỗi câu hỏi, gồm cả prompt dùng với AI bên ngoài.
+
+Trong **Cài đặt > AI trên máy**, bạn đặt được thời gian chờ và giới hạn ngữ cảnh. Ngữ cảnh lớn cần thêm RAM.
+
+## Tác vụ
+
+Thẻ **Tác vụ** của AI Assistant có 13 việc dựng sẵn: nghiên cứu ngách, ý tưởng, loạt bài, kịch bản, câu mở đầu, kêu gọi hành động, nội dung Facebook, nội dung YouTube, video dài, đánh giá và so sánh sản phẩm, dịch phụ đề, chuyển ngữ.
+
+1. Chọn việc, video, sản phẩm, ngách. Ứng dụng dựng prompt từ dữ liệu đó.
+2. **Sao chép prompt** cho ChatGPT, Claude, Gemini, hoặc **Chạy trên máy**.
+3. Dán câu trả lời, bấm **Kiểm tra**. Trường sai được báo riêng, các trường đúng vẫn dùng được.
+4. Bỏ chọn phần không muốn, rồi lưu. Trước bước này chưa có gì được ghi.
+
+Prompt yêu cầu AI không bịa giá, thông số, trải nghiệm hay đánh giá. AI vẫn có thể làm sai, nên hãy đọc lại. Các tác vụ này chưa được chạy thử với mô hình Ollama thật.
 
 ## Prompt Library
 

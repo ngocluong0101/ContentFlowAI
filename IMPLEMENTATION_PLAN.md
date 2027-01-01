@@ -37,6 +37,8 @@ Ký hiệu: ✅ đã kiểm chứng · 🟡 đã viết, chưa kiểm chứng b�
 ### 3. Nội dung và AI
 - ✅ Studio ba vùng, duyệt theo phiên bản, nội dung riêng từng Page, gói đăng tay
 - ✅ Ngữ cảnh, Prompt Library có phiên bản, Prompt Builder, AI bên ngoài
+- ✅ Ngách, tài liệu tham khảo, ý tưởng, kế hoạch 7, 14, 30 ngày, tác vụ AI, hội thoại lưu lại
+- ✅ Trung tâm Facebook, YouTube với nền tảng giả lập · 🟡 tài khoản thật
 - ✅ Ollama: liệt kê mô hình, hiện dần (đã chạy thật với `qwen3:4b-instruct-2507-q4_K_M`)
 
 ### 4. Đăng bài

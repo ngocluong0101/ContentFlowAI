@@ -46,6 +46,10 @@ Số liệu YouTube bị xóa khỏi bản dữ liệu cũ này, giống như tr
 
 Khi chắc chắn không cần nữa, tự xóa thư mục `before-restore-...`.
 
+## Quay lại trước khi có trung tâm nền tảng và kế hoạch
+
+Dùng mã của commit `25edac4` và khôi phục bản `.db` tạo trước khi nâng cấp, hoặc chạy `.venv/bin/alembic downgrade 0005` trong `backend` trước khi đổi mã. Bạn mất ngách, tài liệu tham khảo, ý tưởng, danh sách bài đọc từ nền tảng và các trường mới của sản phẩm. Video, nội dung và lịch đăng được giữ nguyên.
+
 ## Quay lại phiên bản 2.0
 
 Dùng mã của commit `1c81554` và khôi phục bản `.db` tạo trước khi nâng cấp. Hoặc, trước khi đổi mã, chạy `.venv/bin/alembic downgrade 0003` trong `backend`: bạn mất bộ đếm hạn mức, nhãn đăng tay và chế độ hiển thị. Ngắt kết nối YouTube và hủy các bài YouTube đang chờ trước, vì bản 2.0 không biết xử lý chúng. Lịch đã nằm trên YouTube vẫn chạy.

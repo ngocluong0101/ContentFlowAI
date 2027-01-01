@@ -10,10 +10,18 @@
 - Brand Kit cho từng Page hoặc kênh; cỡ video riêng; preset YouTube 16:9.
 - Nhập, xuất phụ đề VTT; hộp nền sau chữ; vùng an toàn ước lượng; lưu khung hình thành ảnh.
 - Tùy chọn mã hóa bằng card NVIDIA, tự quay về CPU khi lỗi.
+- Mục **Facebook**: thông tin và quyền của Page, bài đã đăng, bình luận, Insights.
+- Mục **YouTube**: kênh, video, SEO, Thumbnail Studio, playlist, phụ đề, bình luận, YouTube Analytics. Quyền thêm chỉ xin khi bạn chọn.
+- **Nghiên cứu nội dung** và **Ý tưởng và kế hoạch**: ngách, tài liệu tham khảo, bảng cột, xếp kế hoạch 7, 14, 30 ngày, hiện trên lịch.
+- 13 **Tác vụ** AI cho cả AI bên ngoài và Ollama; hội thoại được lưu, mở lại, xuất và xóa.
+- Sản phẩm có ngày xem giá, nguồn hoa hồng, thông tin đã kiểm chứng. Chiến dịch gồm Page, kênh, bài đăng, hoa hồng và việc đặt link từng nơi.
+
+### Sửa lỗi
+- Chiến dịch tạo trên giao diện không gắn được vào link theo dõi.
 
 ### Thay đổi khác
 - Rời Studio khi phụ đề hoặc clip chưa lưu giờ cũng được hỏi lại.
-- Migration `0005`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
+- Migration `0005`, `0006`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
 
 ## 2.1
 

@@ -10,7 +10,7 @@ Mỗi người dùng cần một OAuth client riêng của Google, miễn phí. 
 1. Mở [Google Cloud Console](https://console.cloud.google.com/), tạo một dự án mới.
 2. Vào **APIs & Services > Library**, tìm **YouTube Data API v3**, bấm **Enable**.
 
-Chưa cần bật YouTube Analytics API: ứng dụng chưa dùng tới.
+3. Nếu muốn xem thời lượng xem, nguồn lưu lượng hay doanh thu, bật thêm **YouTube Analytics API** theo cách tương tự.
 
 ## 2. Màn hình xin quyền (OAuth consent screen)
 
@@ -29,7 +29,7 @@ Chưa cần bật YouTube Analytics API: ứng dụng chưa dùng tới.
 ## 4. Kết nối trong ứng dụng
 
 1. **Tài khoản kết nối > Kết nối YouTube**, chọn tệp JSON vừa tải, bấm **Lưu và tiếp tục**.
-2. Nếu muốn đổi hoặc hủy lịch YouTube ngay trong ứng dụng, đánh dấu ô tương ứng. Google sẽ hỏi thêm quyền quản lý kênh.
+2. Ở **Quyền thêm**, chỉ đánh dấu cái bạn cần. Bỏ trống hết vẫn đăng và hẹn giờ được.
 3. Bấm **Mở trang cấp quyền của Google**, chọn tài khoản và kênh.
 4. Quay lại ứng dụng, xem đúng tên và mã kênh rồi bấm **Đúng kênh này**. Chưa xác nhận thì chưa có gì được lưu.
 
@@ -39,7 +39,12 @@ Có nhiều kênh thì làm lại từ bước 3 và chọn kênh khác.
 | --- | --- | --- |
 | `youtube.upload` | Tải video lên | Có |
 | `youtube.readonly` | Nhận diện kênh, xem trạng thái và số liệu | Có |
-| `youtube` | Đổi hoặc hủy lịch đã đặt trên YouTube | Không |
+| `youtube` | **Quản lý lịch và playlist** | Không |
+| `youtube.force-ssl` | **Bình luận và phụ đề** | Không |
+| `yt-analytics.readonly` | **Số liệu YouTube Analytics** | Không |
+| `yt-analytics-monetary.readonly` | **Doanh thu quảng cáo** | Không |
+
+Thêm quyền sau này: bấm **Kết nối lại** trên thẻ kênh và đánh dấu thêm ô.
 
 Quyền truy cập và OAuth client nằm trong kho bí mật của máy, không vào cơ sở dữ liệu, nhật ký hay bản sao lưu.
 
@@ -58,7 +63,8 @@ Quyền truy cập và OAuth client nằm trong kho bí mật của máy, không
 | Ứng dụng báo API chưa được bật | Làm lại bước 1, chờ vài phút rồi thử lại |
 | Phải kết nối lại mỗi tuần | Màn hình xin quyền còn ở **Testing** (mục 2) |
 | Kết nối nhầm kênh | Bấm **Chọn tài khoản khác** trước khi xác nhận. Nếu đã lưu, ngắt kết nối rồi làm lại |
-| Báo thiếu quyền khi đổi lịch | **Kết nối lại** và đánh dấu ô cho phép đổi lịch, hoặc đổi trong YouTube Studio rồi bấm **Kiểm tra lại** |
+| Báo thiếu quyền khi đổi lịch | **Kết nối lại** và đánh dấu **Quản lý lịch và playlist**, hoặc đổi trong YouTube Studio rồi bấm **Kiểm tra lại** |
+| Trang Analytics báo API chưa được bật | Bật YouTube Analytics API ở bước 1, chờ vài phút |
 | Tab cấp quyền không mở | Bấm **Mở lại** trong hộp thoại |
 | Kênh không có trong danh sách | Tài khoản chưa tạo kênh, hoặc bạn đã chọn nhầm tài khoản thương hiệu |
 

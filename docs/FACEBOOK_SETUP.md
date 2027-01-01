@@ -26,8 +26,9 @@ Theo tài liệu của Meta, ứng dụng chỉ phục vụ người có vai tr�
 | `pages_show_list` | Tìm Page bạn quản lý | Có |
 | `pages_read_engagement` | Đọc trạng thái Page | Có |
 | `pages_manage_posts` | Đăng Reels | Có |
-| `read_insights` | Xem số liệu | Không |
-| `pages_manage_engagement` | Bình luận kèm Affiliate Link | Không |
+| `read_insights` | Xem số liệu bài và Page | Không |
+| `pages_read_user_content` | Đọc bình luận của người xem | Không |
+| `pages_manage_engagement` | Bình luận kèm Affiliate Link, trả lời bình luận | Không |
 
 ## 3. Lấy token
 

@@ -21,6 +21,8 @@ ContentFlow AI giúp bạn đưa một video từ tệp thô thành bài Faceboo
 12. [Phân tích hiệu suất](#12-phân-tích-hiệu-suất)
 13. [Cài đặt, sao lưu, nhật ký](#13-cài-đặt-sao-lưu-nhật-ký)
 14. [Câu hỏi thường gặp](#14-câu-hỏi-thường-gặp)
+15. [Nghiên cứu, ý tưởng và kế hoạch](#15-nghiên-cứu-ý-tưởng-và-kế-hoạch)
+16. [Quản lý Page và kênh](#16-quản-lý-page-và-kênh)
 
 ## 1. Mở và tắt ứng dụng
 
@@ -55,6 +57,8 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 | Workspace | Tổng quan | Xem nhanh số lượng, bài sắp đăng, tình trạng hệ thống |
 | | Thư viện video | Nhập, tìm, sắp xếp video |
 | | Studio nội dung | Xử lý video, soạn, duyệt và đăng |
+| | Nghiên cứu nội dung | Ngách và tài liệu tham khảo |
+| | Ý tưởng và kế hoạch | Kho ý tưởng, kịch bản, ngày dự kiến |
 | | AI Assistant | Trò chuyện với AI trên máy, hoặc làm việc với AI bên ngoài |
 | | Prompt Library | Quản lý mẫu prompt |
 | | Affiliate Manager | Sản phẩm, chiến dịch, link theo dõi, báo cáo |
@@ -64,6 +68,8 @@ Trang Tổng quan có danh sách **Thiết lập ban đầu**, tự đánh dấu
 | | Tài khoản kết nối | Facebook Page, kênh YouTube, quyền và hạn mức |
 | | Lịch sử đăng bài | Bài nền tảng đã xác nhận và bài bạn tự ghi nhận |
 | | Phân tích hiệu suất | Lượt xem, tương tác |
+| Facebook | Page, Bài đăng, Bình luận, Insights | Quản lý từng Page |
+| YouTube | Kênh, Video, SEO, Thumbnail, Playlist, Phụ đề, Bình luận, Analytics | Quản lý từng kênh |
 | System | Nhật ký hệ thống | Các sự kiện và lỗi |
 | | Cài đặt | Giờ giấc, an toàn, AI, sao lưu |
 
@@ -159,7 +165,8 @@ Cần cài Ollama và tải sẵn một mô hình ([INSTALL.md](INSTALL.md)). M�
 
 - **Ngữ cảnh:** chọn dữ liệu gửi kèm câu hỏi.
 - **Dừng**, **Tạo lại**, **Sao chép**, **Ghi vào nội dung video:** nằm ngay ở câu trả lời.
-- **Hội thoại mới:** xóa khung trò chuyện. Từng câu hỏi vẫn còn ở **Lịch sử hỏi**.
+- **Hội thoại mới:** bắt đầu lại. Hội thoại cũ nằm ở khung lịch sử, mở lại hoặc xóa được. **Xuất** tải cuộc trò chuyện về máy.
+- **Tác vụ:** các việc dựng sẵn như ý tưởng, kịch bản, nội dung YouTube, dịch phụ đề. Dùng được với cả AI bên ngoài.
 
 Mô hình nhỏ có thể viết sai hoặc bịa. Hãy đọc lại trước khi dùng.
 
@@ -282,7 +289,7 @@ Bấm **Cập nhật số liệu** để lấy số mới từ Facebook (cần q
 
 - "—" hoặc "Không khả dụng" nghĩa là Facebook không trả về số đó, không phải bằng 0.
 - Biểu đồ theo thời gian chỉ có điểm ở những ngày bạn đã cập nhật.
-- Chọn **YouTube** ở ô Nền tảng để xem số gốc của từng video. Hai nền tảng đếm lượt xem khác nhau nên không cộng chung. Thời gian xem và người đăng ký hiện chỉ có trong YouTube Studio.
+- Chọn **YouTube** ở ô Nền tảng để xem số gốc của từng video. Hai nền tảng đếm lượt xem khác nhau nên không cộng chung. Thời lượng xem, nguồn lưu lượng và người đăng ký nằm ở **YouTube > Analytics**.
 - **Phân tích bằng AI** (chỉ Facebook) đưa bảng số liệu này vào prompt. Hãy kiểm tra lại nhận định của AI.
 
 ## 13. Cài đặt, sao lưu, nhật ký
@@ -292,7 +299,7 @@ Bấm **Cập nhật số liệu** để lấy số mới từ Facebook (cần q
 | Đăng bài | Múi giờ, Chế độ an toàn, mức trễ cho phép, số lần gửi tối đa, hạn mức YouTube |
 | Khung giờ dùng lại | Giờ đăng quen thuộc để chọn nhanh khi lên lịch |
 | Affiliate | Câu thông báo tiếp thị liên kết mặc định |
-| AI trên máy | Địa chỉ Ollama, mô hình mặc định, system prompt |
+| AI trên máy | Địa chỉ Ollama, mô hình mặc định, system prompt, thời gian chờ, giới hạn ngữ cảnh |
 | Nhận dạng giọng nói | Chọn và tải mô hình Whisper |
 | Xử lý và lưu trữ | Số video xử lý cùng lúc, mức ổ đĩa tối thiểu, mã hóa bằng CPU hoặc card NVIDIA |
 | Cỡ video của bạn | Cỡ khung hình riêng để chọn khi xử lý |
@@ -320,3 +327,34 @@ Khi có lỗi lạ, mở **Nhật ký hệ thống** và lọc mức **Lỗi**. 
 **Không sao chép được prompt?** Bấm vào trang rồi thử lại, hoặc chọn văn bản và nhấn `Ctrl+C`.
 
 **Dùng từ điện thoại hay máy khác được không?** Không. Ứng dụng không có đăng nhập nên chỉ mở được trên chính máy đang chạy. Đừng mở nó ra Internet.
+
+## 15. Nghiên cứu, ý tưởng và kế hoạch
+
+**Nghiên cứu nội dung**
+
+- **Ngách:** ghi người xem, nhu cầu, trụ cột nội dung một lần. AI dùng lại khi gợi ý.
+- **Tài liệu tham khảo:** lưu Page, kênh, video bạn học hỏi kèm điều rút ra. Ứng dụng không tự mở hay tải nội dung của họ.
+
+**Ý tưởng và kế hoạch**
+
+1. Bấm **Thêm ý tưởng**, hoặc **Thêm từ AI** rồi chọn những ý muốn giữ.
+2. Kéo thẻ sang giai đoạn tiếp theo. Mở thẻ để viết kịch bản; **Viết với AI** chèn kết quả vào cuối.
+3. **Xếp kế hoạch** chia các ý tưởng chưa có ngày vào 7, 14 hoặc 30 ngày. Sửa từng ngày rồi mới lưu.
+4. Khi đã có video, chọn video trong thẻ và bấm **Gắn video**. Tiêu đề, hook và sản phẩm được điền vào chỗ còn trống.
+
+Từ lúc gắn video, giai đoạn chạy theo trạng thái thật của video. Trên Lịch đăng bài, ý tưởng có viền nét đứt: đó chỉ là ngày dự kiến, chưa phải bài đã hẹn giờ.
+
+## 16. Quản lý Page và kênh
+
+Mở nhóm **Facebook** hoặc **YouTube** ở thanh bên, chọn Page hoặc kênh ở góc phải. Trang đầu có bảng cho biết chức năng nào dùng được và chức năng nào thiếu quyền.
+
+- **Bài đăng, Video:** bấm **Đọc từ Facebook** hoặc **Đọc từ YouTube** để lấy danh sách. Mỗi bài ghi rõ đăng bằng ứng dụng, đăng tay hay có sẵn. Meta không trả về Reels đăng ngoài ứng dụng.
+- **Bình luận:** lọc **Câu hỏi**, bấm **Soạn trả lời**, sửa lại gợi ý rồi gửi hoặc sao chép. Mỗi câu đều phải xác nhận.
+- **SEO** (YouTube): soạn tiêu đề, mô tả, thẻ, chương cho một video trong thư viện. Lưu xong, nội dung nằm trong bài YouTube của video đó và vẫn phải duyệt.
+- **Thumbnail** (YouTube): lấy khung hình, thêm chữ và logo, tải về hoặc đặt lên video.
+- **Playlist, Phụ đề** (YouTube): thêm video vào playlist, kiểm tra và tải phụ đề lên.
+- **Insights, Analytics:** số lấy trực tiếp từ nền tảng. Chỉ số không có thì ghi lý do.
+
+Nếu ứng dụng báo **Lần gửi trước chưa rõ kết quả**, hãy mở nền tảng xem thao tác đã có chưa rồi mới gửi lại, nếu không sẽ bị trùng.
+
+Thiếu quyền thì bấm **Cấp thêm quyền** (YouTube), hoặc tạo token mới có đủ quyền theo [FACEBOOK_SETUP.md](FACEBOOK_SETUP.md).

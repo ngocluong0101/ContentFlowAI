@@ -118,6 +118,14 @@ erDiagram
 
 Gợi ý đoạn dùng số đo của FFmpeg và phụ đề đã lưu. AI chỉ trả số dòng phụ đề kèm mã `ref`; máy chủ đổi số dòng thành thời gian và từ chối mã không khớp.
 
+## Trung tâm nền tảng, ý tưởng và báo cáo
+
+`integrations/channel.py` định nghĩa các thao tác ngoài việc đăng bài; `facebook/page.py` và `youtube/channel.py` hiện thực phần mà API có tài liệu. Mỗi lần ghi tạo một `PlatformAction` trước khi gọi API. Lỗi mất kết nối chuyển nó sang `unknown`, và lần gửi giống hệt bị chặn cho tới khi người dùng xác nhận đã kiểm tra.
+
+`services/reports.py` đọc YouTube Analytics và Page Insights trực tiếp, giữ trong bộ nhớ 15 phút và xóa khi ngắt kết nối. Mỗi báo cáo hỏng riêng, kèm lý do.
+
+`Idea` chỉ lưu giai đoạn làm tay. Khi đã gắn video, `services/research.py` suy ra giai đoạn từ nội dung, lịch và lịch sử đăng. `ai_engine/tasks.py` khai báo từng tác vụ AI cùng cấu trúc câu trả lời; một trường sai không làm mất các trường khác.
+
 ## Kiểm thử
 
 Test dùng DB tạm, video do FFmpeg tạo thật và máy chủ Meta và Google giả có trạng thái. Mọi kết nối mạng thật trong test đều bị chặn. `frontend/e2e` chạy API và worker thật trong Chrome với Meta giả, Google giả và dữ liệu tạm (`backend/tests/e2e_server.py`).

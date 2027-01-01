@@ -17,6 +17,9 @@
 8. **Token hết hạn.** Gỡ quyền của ứng dụng trong cài đặt Facebook, rồi để một bài tới giờ. Bài phải dừng ở Thất bại, báo token, và không có gì xuất hiện trên Page. Kết nối lại rồi Thử lại: chỉ có một bài.
 9. **Số liệu.** Sau vài giờ, bấm Cập nhật số liệu ở trang Phân tích hiệu suất. Chỉ số nào Meta không trả về phải ghi "Không khả dụng" kèm lý do.
 
+10. **Bình luận.** Dùng tài khoản khác bình luận vào bài thử. Mở Facebook > Bình luận: nội dung và giờ phải đúng. Trả lời một câu: trên Page chỉ có **một** câu trả lời. Đây là phần tài liệu Meta mô tả chưa đủ, nên cần kiểm tra kỹ.
+11. **Insights.** So số trong Facebook > Insights với Meta Business Suite cùng khoảng ngày.
+
 Xong thì xóa bài thử trực tiếp trên Facebook. Nếu một bước sai, mở chi tiết bài trong Hàng đợi, xem mục "Phản hồi từ Facebook" (token đã được che).
 
 ## YouTube
@@ -30,7 +33,8 @@ Làm phần này sau khi đã [kết nối kênh](YOUTUBE_SETUP.md). Dùng video
 5. **Đổi và hủy lịch** (nếu đã cấp quyền quản lý). Đổi giờ rồi hủy từ Hàng đợi, so lại với YouTube Studio sau mỗi lần.
 6. **Shorts.** Xem YouTube có xếp video vào thẻ Shorts của kênh không. Ứng dụng không quyết định được việc này.
 7. **Số liệu và hạn mức.** Cập nhật số liệu, rồi so thẻ hạn mức với Cloud Console.
-8. **Ngắt kết nối.** Ứng dụng phải biến mất khỏi trang quyền của tài khoản Google.
+8. **Trung tâm YouTube** (nếu đã cấp quyền thêm). Trên video riêng tư: thêm vào một playlist thử, tải một phụ đề, đặt thumbnail, trả lời một bình luận của chính bạn. Mỗi thao tác chỉ được xuất hiện một lần trong YouTube Studio. So trang Analytics với YouTube Studio.
+9. **Ngắt kết nối.** Ứng dụng phải biến mất khỏi trang quyền của tài khoản Google.
 
 Xong thì xóa video thử trong YouTube Studio.
 
