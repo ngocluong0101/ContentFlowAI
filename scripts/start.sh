@@ -32,4 +32,4 @@ echo "ContentFlow AI: $URL (Ctrl+C để dừng)"
 [ -n "${NO_BROWSER:-}" ] || { command -v xdg-open >/dev/null && xdg-open "$URL" >/dev/null 2>&1; } || true
 # If either process dies, stop the other one too.
 wait -n "$API" "$WORKER" || true
-echo "Một tiến trình đã dừng."
+echo "Ứng dụng dừng: bạn đã tắt, hoặc một tiến trình đã thoát."

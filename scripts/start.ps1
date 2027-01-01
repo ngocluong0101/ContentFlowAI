@@ -26,7 +26,7 @@ try {
     Write-Host "ContentFlow AI: $url (Ctrl+C to stop)"
     if (-not $env:NO_BROWSER) { Start-Process $url }
     while (-not ($api.HasExited -or $worker.HasExited)) { Start-Sleep -Seconds 1 }
-    Write-Host 'One of the processes stopped.'
+    Write-Host 'Stopping: you closed the app, or one of its processes ended.'
 } finally {
     # Ctrl+C already reaches both processes; give a running upload time to finish.
     foreach ($process in @($api, $worker)) {
