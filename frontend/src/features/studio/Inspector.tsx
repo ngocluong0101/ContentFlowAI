@@ -34,6 +34,7 @@ import { AiWorkbench } from '@/features/ai/AiWorkbench'
 import { ContextManager } from '@/features/ai/ContextManager'
 import { VideoLinks } from '@/features/affiliate/TrackingLinks'
 import { PostPreviews, PublishNowDialog, ScheduleDialog } from '@/features/jobs/dialogs'
+import { QualityCheck, useQuality } from '@/features/studio/QualityCheck'
 import { Targets } from '@/features/publishing/Targets'
 import { useAction, useHotkey, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
@@ -181,7 +182,7 @@ export function Inspector(props: InspectorProps) {
     { id: 'clips', label: 'Clip', icon: Film, content: props.clips },
     { id: 'subtitles', label: 'Phụ đề', icon: Captions, badge: props.subtitleCount, content: props.subtitles },
     { id: 'affiliate', label: 'Affiliate', icon: ShoppingBag, badge: form.watch('product_ids').length, content: <ProductFields form={form} videoId={video.id} /> },
-    { id: 'publish', label: 'Xuất bản', icon: Send, badge: jobs.filter((j) => j.status !== 'cancelled').length, content: <PublishFields form={form} content={content} video={video} jobs={jobs} dirty={dirty} onOpen={setDialog} /> },
+    { id: 'publish', label: 'Xuất bản', icon: Send, badge: jobs.filter((j) => j.status !== 'cancelled').length, content: <PublishFields form={form} content={content} video={video} jobs={jobs} dirty={dirty} onOpen={setDialog} onPanel={props.onPanel} /> },
   ]
   const current = tabs.find((t) => t.id === props.panel) ?? tabs[0]
   return (
@@ -303,7 +304,7 @@ function ProductFields({ form, videoId }: FormProps & { videoId: number }) {
   )
 }
 
-function PublishFields(props: FormProps & { content: Content; video: VideoDetail; jobs: Job[]; dirty: boolean; onOpen: (dialog: 'now' | 'schedule') => void }) {
+function PublishFields(props: FormProps & { content: Content; video: VideoDetail; jobs: Job[]; dirty: boolean; onOpen: (dialog: 'now' | 'schedule') => void; onPanel: (panel: string) => void }) {
   const { form, content, video, jobs, dirty } = props
   const { at } = useZone()
   const client = useQueryClient()
@@ -314,7 +315,13 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
   const approve = useAction(() => api.post<Content>(`/content/${content.id}/approve`, { revision: content.revision }), { success: 'Đã duyệt nội dung.', refresh: ['videos', 'dashboard', 'content'], onDone: done })
   const pack = useAction(() => api.post<{ url: string }>(`/content/${content.id}/export`), { success: 'Đã tạo gói tệp.', onDone: ({ url }) => downloadUrl(url) })
   const approved = content.status === 'approved'
-  const blocked = content.issues.some((i) => i.level === 'error')
+  const quality = useQuality(content)
+  const confirm = useConfirm()
+  const warnings = quality.data?.items.filter((i) => i.level === 'warning') ?? []
+  const blocked = content.issues.some((i) => i.level === 'error') || Boolean(quality.data?.counts.error)
+  const ask = async () => {
+    if (!warnings.length || (await confirm({ title: `Còn ${warnings.length} mục cần xem`, body: <ul className="list-disc space-y-1 pl-5">{warnings.map((w, i) => <li key={i}>{w.group}: {w.text}</li>)}</ul>, action: 'Đã xem, duyệt nội dung' }))) approve.mutate(undefined)
+  }
 
   return (
     <div className="space-y-5 p-5">
@@ -342,6 +349,11 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
       </section>
 
       <section className="space-y-3 border-t pt-5">
+        <h3 className="font-semibold">Kiểm tra trước khi đăng</h3>
+        <QualityCheck query={quality} onPanel={props.onPanel} />
+      </section>
+
+      <section className="space-y-3 border-t pt-5">
         <ReadySteps content={content} dirty={dirty} />
         {approved ? (
           <>
@@ -354,13 +366,13 @@ function PublishFields(props: FormProps & { content: Content; video: VideoDetail
           </>
         ) : (
           <div className="flex flex-wrap gap-2">
-            <Button variant="primary" icon={ShieldCheck} disabled={dirty} loading={approve.isPending} onClick={() => approve.mutate(undefined)}>Duyệt nội dung</Button>
+            <Button variant="primary" icon={ShieldCheck} disabled={dirty || quality.isPending} loading={approve.isPending} onClick={() => void ask()}>Duyệt nội dung</Button>
             {content.status !== 'awaiting_approval' && <Button disabled={dirty} loading={status.isPending} onClick={() => status.mutate('awaiting_approval')}>Chuyển chờ duyệt</Button>}
             {content.status !== 'draft' && <Button disabled={dirty} onClick={() => status.mutate('draft')}>Lưu làm nháp</Button>}
           </div>
         )}
         {dirty && <p className="text-xs text-warn">Lưu thay đổi trước khi duyệt hoặc đăng.</p>}
-        {approved && blocked && <p className="text-xs text-bad">Có mục chưa đạt yêu cầu của nền tảng. Xem phần xem trước ở trên.</p>}
+        {approved && blocked && <p className="text-xs text-bad">Còn lỗi chặn đăng. Xem phần kiểm tra ở trên.</p>}
         <Button size="sm" icon={Download} disabled={dirty} loading={pack.isPending} onClick={() => pack.mutate(undefined)}>Xuất gói để đăng tay</Button>
       </section>
 

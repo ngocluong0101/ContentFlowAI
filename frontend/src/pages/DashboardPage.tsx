@@ -23,7 +23,7 @@ import {
   Upload,
   type LucideIcon,
 } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { SystemHealth } from '@/components/SystemHealth'
 import { VideoThumb } from '@/components/VideoThumb'
@@ -33,8 +33,10 @@ import { ActionMenu } from '@/components/ui/overlay'
 import { Onboarding } from '@/features/dashboard/Onboarding'
 import { Pipeline } from '@/features/dashboard/Pipeline'
 import { useJobActions } from '@/features/jobs/useJobActions'
+import { WorkList } from '@/features/operations/WorkList'
 import { useQuick } from '@/features/quick/QuickActions'
 import { useDashboard, useZone } from '@/hooks/data'
+import { useWorkbench } from '@/hooks/system'
 import { api } from '@/lib/api'
 import { formatNumber } from '@/lib/format'
 import type { Tone } from '@/lib/labels'
@@ -89,6 +91,7 @@ export default function DashboardPage() {
       </div>
       <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
         <div className="min-w-0 space-y-5">
+          <Today />
           <Panel title="Quy trình xuất bản" flush>
             <Pipeline statuses={facets?.statuses} />
           </Panel>
@@ -123,6 +126,20 @@ const More = ({ to, children }: { to: string; children: ReactNode }) => (
     {children} <ArrowRight size={14} />
   </Link>
 )
+
+function Today() {
+  const { data, error, refetch } = useWorkbench()
+  const [all, setAll] = useState(false)
+  // Older work stays one click away, so the list says what matters today.
+  const first = data?.items.filter((i) => i.level !== 'info') ?? []
+  const shown = all ? data?.items ?? [] : first
+  const rest = (data?.items.length ?? 0) - first.length
+  return (
+    <Panel title="Việc cần làm hôm nay" flush className="overflow-hidden" actions={rest > 0 && <Button size="sm" variant="ghost" aria-expanded={all} onClick={() => setAll(!all)}>{all ? 'Thu gọn' : `Thêm ${rest} việc không gấp`}</Button>}>
+      {error && !data ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? <RowsSkeleton rows={3} /> : shown.length ? <WorkList items={shown} /> : <p className="flex items-center gap-2 px-5 py-4 text-muted"><CircleCheck size={17} className="text-good" /> Không có việc gấp nào.</p>}
+    </Panel>
+  )
+}
 
 function Upcoming({ data }: { data: Dashboard | undefined }) {
   const { at } = useZone()

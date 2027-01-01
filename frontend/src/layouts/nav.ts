@@ -1,6 +1,8 @@
 /** The menu groups, shared by the sidebar, breadcrumb and command palette. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import {
+  Activity,
   Banknote,
+  ClipboardList,
   Captions,
   CircleGauge,
   FileVideo,
@@ -24,6 +26,7 @@ import {
   ShoppingBag,
   TextQuote,
   UserRoundCog,
+  Workflow,
   type LucideIcon,
 } from 'lucide-react'
 
@@ -47,6 +50,7 @@ export const NAV: NavGroup[] = [
       { to: '/studio', label: 'Studio nội dung', icon: Clapperboard },
       { to: '/research', label: 'Nghiên cứu nội dung', icon: Microscope },
       { to: '/ideas', label: 'Ý tưởng và kế hoạch', icon: Lightbulb },
+      { to: '/automation', label: 'Quy trình tự động', icon: Workflow },
       { to: '/assistant', label: 'AI Assistant', icon: Bot },
       { to: '/prompts', label: 'Prompt Library', icon: TextQuote },
       { to: '/affiliate', label: 'Affiliate Manager', icon: ShoppingBag },
@@ -61,6 +65,7 @@ export const NAV: NavGroup[] = [
       { to: '/accounts', label: 'Tài khoản kết nối', icon: UserRoundCog },
       { to: '/history', label: 'Lịch sử đăng bài', icon: History },
       { to: '/analytics', label: 'Phân tích hiệu suất', icon: ChartNoAxesColumn },
+      { to: '/growth', label: 'Báo cáo và thử nghiệm', icon: ClipboardList },
     ],
   },
   {
@@ -90,6 +95,7 @@ export const NAV: NavGroup[] = [
   {
     group: 'Hệ thống',
     items: [
+      { to: '/system', label: 'Theo dõi hệ thống', icon: Activity },
       { to: '/logs', label: 'Nhật ký hệ thống', icon: ScrollText },
       { to: '/settings', label: 'Cài đặt', icon: Settings },
     ],

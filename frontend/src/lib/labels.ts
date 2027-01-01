@@ -43,6 +43,7 @@ const statuses: Record<string, [string, Tone, LucideIcon]> = {
   cancelled: ['Đã hủy', 'neutral', Ban],
   queued: ['Đang chờ', 'neutral', CircleDashed],
   running: ['Đang chạy', 'info', LoaderCircle],
+  waiting_user: ['Chờ bạn', 'warn', Eye],
   succeeded: ['Hoàn tất', 'good', CircleCheck],
   outdated: ['Cần dựng lại', 'warn', TriangleAlert],
   connected: ['Đã kết nối', 'good', CircleCheck],
@@ -137,6 +138,8 @@ export const TASK_KINDS: Record<string, string> = {
   whisper_download: 'Tải mô hình Whisper',
   render_clip: 'Dựng clip',
   analyse: 'Phân tích video',
+  ai_task: 'Viết bằng AI trên máy',
+  sync_metrics: 'Cập nhật số liệu',
   backup_full: 'Sao lưu đầy đủ',
   backup_verify: 'Kiểm tra bản sao lưu',
 }

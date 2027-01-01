@@ -5,6 +5,7 @@ import { useDashboard, useHealth } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
 import type { Job, ManualTask, ModelList, Paged } from '@/types'
+import type { Workbench } from '@/types/operations'
 
 export type CheckState = 'ok' | 'off' | 'problem'
 export interface Check {
@@ -18,6 +19,9 @@ export interface Check {
 
 export const useModels = () =>
   useQuery({ queryKey: ['models'], queryFn: () => api.get<ModelList>('/ai/models'), refetchInterval: 60_000 })
+
+export const useWorkbench = () =>
+  useQuery({ queryKey: ['workbench'], queryFn: () => api.get<Workbench>('/workbench'), refetchInterval: 30_000 })
 
 export function useChecks(): { checks: Check[]; offline: boolean } {
   const { data: health, isError } = useHealth()
@@ -78,6 +82,7 @@ export function useAttention() {
     refetchInterval: 15_000,
   }).data
   const manual = useQuery({ queryKey: ['manual-tasks', false], queryFn: () => api.get<ManualTask[]>('/affiliate/manual-tasks'), refetchInterval: 30_000 }).data
+  const work = useWorkbench().data
   const waiting = dashboard?.awaiting_approval ?? 0
   const items: Notice[] = [
     ...checks.filter((c) => c.state === 'problem').map((c) => ({ id: c.id, title: c.name, text: c.text, to: c.to ?? '/logs', status: 'error' })),
@@ -88,6 +93,7 @@ export function useAttention() {
   const badges: Record<string, number> = {
     '/studio': waiting,
     '/queue': (dashboard?.failed ?? 0) + (dashboard?.attention ?? 0),
+    '/automation': work?.items.find((i) => i.id === 'automation')?.count ?? 0,
     '/affiliate': manual?.length ?? 0,
   }
   return { items, badges, hidden: Math.max(0, (jobs?.total ?? 0) - (jobs?.items.length ?? 0)) }
