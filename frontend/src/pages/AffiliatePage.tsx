@@ -12,6 +12,7 @@ import { Performance, Reports } from '@/features/affiliate/Performance'
 import { Products } from '@/features/affiliate/Products'
 import { useSettings } from '@/hooks/data'
 import { api } from '@/lib/api'
+import { TrackingLinks } from '@/features/affiliate/TrackingLinks'
 import type { ImportTarget, ManualTask } from '@/types'
 
 export default function AffiliatePage() {
@@ -47,6 +48,7 @@ export default function AffiliatePage() {
           tabs={[
             { id: 'products', label: 'Sản phẩm', content: <Products onImport={() => setImporting('products')} /> },
             { id: 'campaigns', label: 'Chiến dịch', badge: settings?.affiliate_campaigns?.length, content: <Campaigns onImport={() => setImporting('orders')} /> },
+            { id: 'links', label: 'Link theo dõi', content: <TrackingLinks /> },
             { id: 'performance', label: 'Hiệu quả', content: <Performance onImport={() => go('reports')} /> },
             { id: 'reports', label: 'Báo cáo', content: <Reports onImport={setImporting} /> },
             { id: 'manual', label: 'Việc làm tay', badge: tasks?.length, content: <ManualTasks /> },

@@ -15,7 +15,7 @@ import { RETRYABLE, useJobActions } from '@/features/jobs/useJobActions'
 import { useQuick } from '@/features/quick/QuickActions'
 import { useAction, useDashboard, useHealth, useSettings, useTasks, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
-import { statusInfo, type Tone } from '@/lib/labels'
+import { shownStatus, statusInfo, type Tone } from '@/lib/labels'
 import { fromNow } from '@/lib/time'
 import { cn } from '@/lib/utils'
 import type { Job, Paged } from '@/types'
@@ -134,7 +134,7 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: number) => void }) {
         </div>
       </div>
       <div className="min-w-0 space-y-2">
-        <StatusBadge status={job.status} />
+        <StatusBadge status={shownStatus(job)} />
         {job.status !== 'cancelled' && <Stages job={job} />}
         {job.status === 'uploading' && <Progress value={job.progress} label="Tiến độ tải lên" />}
       </div>
@@ -144,6 +144,7 @@ function JobRow({ job, onOpen }: { job: Job; onOpen: (id: number) => void }) {
       </div>
       <div className="flex items-center justify-end gap-1 md:col-start-3 md:row-start-1 lg:col-start-auto lg:row-start-auto">
         {RETRYABLE.includes(job.status) && <Button size="sm" icon={RotateCw} loading={actions.pendingId === job.id} onClick={() => actions.retry(job)}>Thử lại</Button>}
+        {job.paused && job.status === 'scheduled' && <Button size="sm" icon={Play} loading={actions.pendingId === job.id} onClick={() => actions.hold(job)}>Tiếp tục</Button>}
         {job.status === 'draft' && <Button size="sm" icon={Play} disabled={!job.scheduled_at} loading={actions.pendingId === job.id} onClick={() => actions.activate(job)}>Kích hoạt</Button>}
         <ActionMenu trigger={<IconButton label={`Thao tác với ${job.title || 'bài này'}`} icon={MoreHorizontal} />} items={actions.menu(job)} />
       </div>

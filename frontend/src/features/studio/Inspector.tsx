@@ -31,6 +31,7 @@ import { Checkbox, Field, Input, SearchInput, Select, Textarea } from '@/compone
 import { useConfirm } from '@/components/ui/overlay'
 import { AiWorkbench } from '@/features/ai/AiWorkbench'
 import { ContextManager } from '@/features/ai/ContextManager'
+import { VideoLinks } from '@/features/affiliate/TrackingLinks'
 import { PostPreviews, PublishNowDialog, ScheduleDialog } from '@/features/jobs/dialogs'
 import { useAccounts, useAction, useHotkey, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
@@ -173,7 +174,7 @@ export function Inspector(props: InspectorProps) {
     { id: 'prompt', label: 'Prompt', icon: Sparkles, content: <div className="p-5"><AiWorkbench videoId={video.id} content={content} onApply={applyFields} /></div> },
     { id: 'video', label: 'Video', icon: Scissors, badge: props.activeTasks, content: props.tools },
     { id: 'subtitles', label: 'Phụ đề', icon: Captions, badge: props.subtitleCount, content: props.subtitles },
-    { id: 'affiliate', label: 'Affiliate', icon: ShoppingBag, badge: form.watch('product_ids').length, content: <ProductFields form={form} /> },
+    { id: 'affiliate', label: 'Affiliate', icon: ShoppingBag, badge: form.watch('product_ids').length, content: <ProductFields form={form} videoId={video.id} /> },
     { id: 'publish', label: 'Xuất bản', icon: Send, badge: jobs.filter((j) => j.status !== 'cancelled').length, content: <PublishFields form={form} content={content} video={video} jobs={jobs} dirty={dirty} onOpen={setDialog} /> },
   ]
   const current = tabs.find((t) => t.id === props.panel) ?? tabs[0]
@@ -255,7 +256,7 @@ function ContentFields({ form }: FormProps) {
   )
 }
 
-function ProductFields({ form }: FormProps) {
+function ProductFields({ form, videoId }: FormProps & { videoId: number }) {
   const [search, setSearch] = useState('')
   const products = useQuery({ queryKey: ['products', 'picker'], queryFn: () => api.get<Paged<Product>>('/affiliate/products', { active: true, page_size: 200 }) }).data?.items
   const chosen = form.watch('product_ids')
@@ -280,6 +281,7 @@ function ProductFields({ form }: FormProps) {
           </li>
         ))}
       </ul>
+      {chosen.length > 0 && <VideoLinks videoId={videoId} productIds={chosen} />}
       {chosen.length > 0 && (
         <div className="space-y-4 border-t pt-5">
           <Field label="Đặt Affiliate Link ở">

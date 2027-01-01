@@ -1,5 +1,6 @@
 /** The three menu groups, shared by the sidebar, breadcrumb and command palette. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import {
+  Banknote,
   Bot,
   CalendarDays,
   ChartNoAxesColumn,
@@ -31,6 +32,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
       { to: '/assistant', label: 'AI Assistant', icon: Bot },
       { to: '/prompts', label: 'Prompt Library', icon: TextQuote },
       { to: '/affiliate', label: 'Affiliate Manager', icon: ShoppingBag },
+      { to: '/revenue', label: 'Doanh thu', icon: Banknote },
     ],
   },
   {

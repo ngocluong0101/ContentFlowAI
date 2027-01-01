@@ -35,5 +35,11 @@ export function parseClock(text: string): number | null {
 const number = new Intl.NumberFormat('vi-VN')
 export const formatNumber = (value: number | null | undefined) => (value == null ? '—' : number.format(value))
 export const formatVnd = (value: number | null | undefined) => (value == null ? '—' : `${number.format(value)} ₫`)
+/** Amounts arrive in the currency's smallest unit. */
+export function formatMoney(value: number | null | undefined, currency: string, decimals: number): string {
+  if (value == null) return '—'
+  return currency === 'VND' ? formatVnd(value) : `${(value / 10 ** decimals).toLocaleString('vi-VN', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} ${currency}`
+}
+export const CURRENCY_DECIMALS: Record<string, number> = { VND: 0, USD: 2, EUR: 2, GBP: 2, SGD: 2, MYR: 2, THB: 2, PHP: 2, IDR: 0, JPY: 0 }
 export const formatPercent = (value: number | null | undefined) =>
   value == null ? '—' : `${(value * 100).toLocaleString('vi-VN', { maximumFractionDigits: 2 })}%`

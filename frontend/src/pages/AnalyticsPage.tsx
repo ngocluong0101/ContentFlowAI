@@ -14,7 +14,7 @@ import { AiWorkbench } from '@/features/ai/AiWorkbench'
 import { AccountFilter } from '@/features/jobs/dialogs'
 import { useAccounts, useAction, useZone } from '@/hooks/data'
 import { api, withQuery } from '@/lib/api'
-import { formatDuration, formatNumber, formatPercent, formatVnd } from '@/lib/format'
+import { CURRENCY_DECIMALS, formatDuration, formatMoney, formatNumber, formatPercent } from '@/lib/format'
 import { addDays, toWall, wallToIso } from '@/lib/time'
 import { cn, downloadUrl } from '@/lib/utils'
 import type { AffiliateAnalytics, AnalyticsData, AnalyticsRow, Platform } from '@/types'
@@ -26,6 +26,25 @@ const ICONS: Record<string, LucideIcon> = { views: Eye, reach: Users, impression
 const RANGES = { '7': '7 ngày', '30': '30 ngày', '90': '90 ngày', all: 'Tất cả', custom: 'Tùy chọn' }
 const COMPARE_LIMIT = 4
 const shortDate = (date: string) => date.slice(5, 10).split('-').reverse().join('/')
+
+interface SyncResult {
+  updated: number
+  total: number
+  errors: string[]
+  next_id: number | null
+}
+/** Walks through every post in batches, so that no request runs for minutes. */
+async function syncAll(): Promise<SyncResult> {
+  const all: SyncResult = { updated: 0, total: 0, errors: [], next_id: null }
+  do {
+    const batch = await api.post<SyncResult>(withQuery('/analytics/sync', { before_id: all.next_id }))
+    all.updated += batch.updated
+    all.total += batch.total
+    all.errors = [...new Set([...all.errors, ...batch.errors])].slice(0, 10)
+    all.next_id = batch.next_id
+  } while (all.next_id !== null)
+  return all
+}
 
 export default function AnalyticsPage() {
   const { zone, at } = useZone()
@@ -45,7 +64,7 @@ export default function AnalyticsPage() {
   const filters = { account_id: account, ...period }
   const { data, error, refetch } = useQuery({ queryKey: ['analytics', filters], queryFn: () => api.get<AnalyticsData>('/analytics', filters), placeholderData: (previous) => previous })
   const affiliate = useQuery({ queryKey: ['affiliate-analytics', period], queryFn: () => api.get<AffiliateAnalytics>('/affiliate/analytics', period) }).data
-  const sync = useAction(() => api.post<{ updated: number; total: number; errors: string[] }>('/analytics/sync'), {
+  const sync = useAction(syncAll, {
     success: (r) => (r.updated ? `Đã cập nhật số liệu của ${r.updated}/${r.total} video.` : undefined),
     refresh: ['analytics'],
     onDone: (r) => setProblems(r.errors),
@@ -147,7 +166,7 @@ export default function AnalyticsPage() {
                   ['Lượt nhấp', formatNumber(affiliate.clicks)],
                   ['Đơn hàng', formatNumber(affiliate.orders)],
                   ['Tỷ lệ chuyển đổi', formatPercent(affiliate.conversion_rate)],
-                  ['Hoa hồng hoàn tất', formatVnd(affiliate.by_status.completed?.commission)],
+                  ['Hoa hồng đã xác nhận', formatMoney(affiliate.by_status.completed?.commission, affiliate.currency, CURRENCY_DECIMALS[affiliate.currency] ?? 0)],
                 ].map(([name, value]) => <div key={name}><dt className="text-support text-muted">{name}</dt><dd className="mt-1 text-section font-semibold tabular-nums">{value}</dd></div>)}
               </dl>
             ) : (
@@ -188,6 +207,8 @@ function Value({ row, metric }: { row: AnalyticsRow; metric: string }) {
   )
 }
 
+const AGES = [['24h', '24 giờ'], ['72h', '72 giờ'], ['7d', '7 ngày']] as const
+
 function Comparison({ rows, metrics, onRemove, onClear }: { rows: AnalyticsRow[]; metrics: Record<string, string>; onRemove: (id: number) => void; onClear: () => void }) {
   return (
     <Panel title="So sánh nội dung" note={rows.length === 1 ? 'Chọn thêm video trong bảng bên dưới' : 'Số cao nhất mỗi hàng được in đậm'} actions={<Button size="sm" variant="ghost" onClick={onClear}>Bỏ chọn hết</Button>} flush>
@@ -207,6 +228,12 @@ function Comparison({ rows, metrics, onRemove, onClear }: { rows: AnalyticsRow[]
           </>
         }
       >
+        {AGES.filter(([age]) => rows.some((r) => r.at_age[age]?.views != null)).map(([age, label]) => (
+          <tr key={age}>
+            <Td className="whitespace-nowrap text-muted">Lượt xem sau {label}</Td>
+            {rows.map((r) => <Td key={r.history_id} right>{r.at_age[age]?.views != null ? show('views', r.at_age[age].views) : <Tip text="Không có lần lấy số liệu nào đúng mốc này."><span tabIndex={0} className="text-xs text-muted underline decoration-dotted underline-offset-4">Không khả dụng</span></Tip>}</Td>)}
+          </tr>
+        ))}
         {Object.entries(metrics).map(([key, name]) => {
           const best = Math.max(...rows.map((r) => r.metrics[key] ?? -Infinity))
           return (

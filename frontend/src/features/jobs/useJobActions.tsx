@@ -1,5 +1,5 @@
 /** Queue actions shared by the dashboard and the queue. The server decides what is allowed. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
-import { Ban, Clapperboard, ExternalLink, PanelRightOpen, Play, RotateCw } from 'lucide-react'
+import { Ban, Clapperboard, ExternalLink, PanelRightOpen, Pause, Play, RotateCw } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { useConfirm, type MenuItem } from '@/components/ui/overlay'
 import { useAction } from '@/hooks/data'
@@ -22,13 +22,15 @@ export function useJobActions(onOpen: (id: number) => void) {
   }
   const retry = (job: Job) => act.mutate({ id: job.id, path: 'retry' })
   const activate = (job: Job) => act.mutate({ id: job.id, path: 'activate' })
+  const hold = (job: Job) => act.mutate({ id: job.id, path: job.paused ? 'resume' : 'pause' })
   const menu = (job: Job): (MenuItem | false)[] => [
     { label: 'Xem chi tiết, đổi giờ', icon: PanelRightOpen, onSelect: () => onOpen(job.id) },
     { label: 'Mở Studio', icon: Clapperboard, onSelect: () => void navigate(`/studio/${job.video_id}`) },
     Boolean(job.permalink) && { label: 'Xem trên Facebook', icon: ExternalLink, onSelect: () => window.open(job.permalink, '_blank', 'noreferrer') },
     job.status === 'draft' && { label: 'Kích hoạt lịch', icon: Play, disabled: !job.scheduled_at, onSelect: () => activate(job) },
+    job.status === 'scheduled' && { label: job.paused ? 'Tiếp tục bài này' : 'Tạm dừng bài này', icon: job.paused ? Play : Pause, onSelect: () => hold(job) },
     RETRYABLE.includes(job.status) && { label: 'Thử lại', icon: RotateCw, onSelect: () => retry(job) },
     !CLOSED.includes(job.status) && { label: 'Hủy bài', icon: Ban, danger: true, disabled: job.cancel_requested, onSelect: () => void cancel(job) },
   ]
-  return { menu, retry, activate, cancel, pendingId: act.isPending ? act.variables?.id : undefined }
+  return { menu, hold, retry, activate, cancel, pendingId: act.isPending ? act.variables?.id : undefined }
 }

@@ -4,6 +4,7 @@ import {
   CalendarClock,
   CircleCheck,
   CircleDashed,
+  CirclePause,
   CircleX,
   Clock,
   CloudUpload,
@@ -27,6 +28,7 @@ const statuses: Record<string, [string, Tone, LucideIcon]> = {
   draft: ['Bản nháp', 'neutral', FileText],
   awaiting_approval: ['Chờ duyệt', 'warn', Eye],
   approved: ['Đã duyệt', 'accent', ShieldCheck],
+  paused: ['Tạm dừng bài này', 'warn', CirclePause],
   scheduled: ['Đã lên lịch', 'accent', CalendarClock],
   uploading: ['Đang tải lên', 'info', CloudUpload],
   platform_processing: ['Facebook đang xử lý', 'info', Hourglass],
@@ -56,6 +58,9 @@ export function statusInfo(status: string): { label: string; tone: Tone; icon: L
   const [label, tone, icon] = statuses[status] ?? [status, 'neutral', CircleDashed]
   return { label, tone, icon }
 }
+
+/** A held post is still `scheduled` for the server; people need to see that it will not go out. */
+export const shownStatus = (job: { status: string; paused: boolean }) => (job.paused && job.status === 'scheduled' ? 'paused' : job.status)
 
 export const VIDEO_STATUSES = [
   'imported',
@@ -114,6 +119,8 @@ export const TASK_KINDS: Record<string, string> = {
   process: 'Xử lý video',
   transcribe: 'Nhận dạng giọng nói',
   whisper_download: 'Tải mô hình Whisper',
+  backup_full: 'Sao lưu đầy đủ',
+  backup_verify: 'Kiểm tra bản sao lưu',
 }
 
 export const WEEKDAYS = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN']

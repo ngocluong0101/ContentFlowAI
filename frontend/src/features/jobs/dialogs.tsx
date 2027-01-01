@@ -1,6 +1,6 @@
 /** Publish now, schedule, bulk schedule and job details. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
-import { useQuery } from '@tanstack/react-query'
-import { ArrowRight, Ban, CalendarClock, Clapperboard, Copy, ExternalLink, Play, RotateCw, Send } from 'lucide-react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
+import { ArrowRight, Ban, CalendarClock, CircleCheck, CircleX, Clapperboard, Copy, ExternalLink, Pause, Play, RotateCw, Send } from 'lucide-react'
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { VideoThumb } from '@/components/VideoThumb'
@@ -10,8 +10,9 @@ import { Checkbox, Field, Input, Select } from '@/components/ui/form'
 import { Dialog, Drawer, useConfirm } from '@/components/ui/overlay'
 import { useAccounts, useAction, useHealth, useSettings, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
+import { shownStatus } from '@/lib/labels'
 import { addMinutes, formatDateTime, nextSlots, toWall, wallToIso } from '@/lib/time'
-import type { Attempt, Content, ContentRow, Job, Paged } from '@/types'
+import type { Attempt, Content, ContentRow, Job, Paged, Preflight } from '@/types'
 
 const REFRESH = ['jobs', 'job', 'content', 'video', 'videos', 'dashboard', 'manual-tasks']
 
@@ -93,9 +94,40 @@ export function PublishNowDialog({ content, onClose }: { content: Content; onClo
         <RuntimeWarnings />
         <PageChoice content={content} chosen={chosen} onChange={setChosen} />
         {!safety && <Checkbox label="Cho phép đăng lại" hint="Chỉ chọn khi bạn muốn video này xuất hiện thêm lần nữa trên cùng Page" checked={repost} onChange={setRepost} />}
+        <DryRun content={content} accountIds={chosen} repost={repost} />
         <PostPreviews content={content} accountIds={chosen} />
       </div>
     </Dialog>
+  )
+}
+
+/** Every check of a real post, without queueing anything or contacting Facebook. */
+function DryRun({ content, accountIds, repost, when }: { content: Content; accountIds: number[]; repost: boolean; when?: string }) {
+  const run = useQuery({
+    queryKey: ['preflight', content.id, content.revision, accountIds, when, repost],
+    queryFn: () => Promise.all(accountIds.map((account_id) => api.post<Preflight>('/jobs/preflight', { content_id: content.id, account_id, scheduled_at: when ?? null, allow_repost: repost }))),
+    enabled: accountIds.length > 0 && when !== '',
+    placeholderData: keepPreviousData,
+    staleTime: 0,
+  })
+  if (!accountIds.length || when === '') return null
+  if (run.error) return <Notice tone="bad">{run.error.message}</Notice>
+  if (!run.data) return <RowsSkeleton rows={1} />
+  return (
+    <section aria-label="Kiểm tra trước khi đăng" className="space-y-3 rounded-xl border p-4">
+      {run.data.map((page) => {
+        const failed = page.checks.filter((c) => !c.ok)
+        return (
+          <div key={page.page_id}>
+            <p className="flex items-start gap-2 font-medium">
+              {page.ok ? <CircleCheck size={17} className="mt-0.5 shrink-0 text-good" /> : <CircleX size={17} className="mt-0.5 shrink-0 text-bad" />}
+              <span className="min-w-0">{page.page_name} <span className="font-normal text-muted">(ID {page.page_id})</span>: {page.ok ? `đạt ${page.checks.length} mục kiểm tra` : `chưa đạt ${failed.length} mục`}</span>
+            </p>
+            {failed.length > 0 && <ul className="mt-2 space-y-2 pl-6 text-support">{failed.map((c) => <li key={c.id}><span className="font-medium">{c.label}.</span> {c.message} <span className="text-muted">{c.hint}</span></li>)}</ul>}
+          </div>
+        )
+      })}
+    </section>
   )
 }
 
@@ -157,6 +189,7 @@ export function ScheduleDialog({ content, onClose }: { content: Content; onClose
         <Checkbox label="Chỉ lưu lịch nháp" hint="Bài nháp nằm trên lịch nhưng không được đăng cho tới khi bạn kích hoạt" checked={draft} onChange={setDraft} />
         {!safety && <Checkbox label="Cho phép đăng lại" checked={repost} onChange={setRepost} />}
         <Notice>Máy tính phải bật và ứng dụng phải đang chạy vào giờ đăng.</Notice>
+        <DryRun content={content} accountIds={chosen} repost={repost} when={wall && wallToIso(wall, zone)} />
         <PostPreviews content={content} accountIds={chosen} />
       </div>
     </Dialog>
@@ -276,7 +309,7 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
       <div className="space-y-5">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <VideoThumb id={job.video_id} fit="cover" className="h-16 w-12 rounded-lg" />
-          <StatusBadge status={job.status} />
+          <StatusBadge status={shownStatus(job)} />
           <span>{job.published_at ? `Đăng lúc ${at(job.published_at)}` : job.scheduled_at ? `Hẹn ${at(job.scheduled_at)}` : 'Chưa có giờ'}</span>
           {job.next_attempt_at && job.status === 'scheduled' && job.attempts > 0 && <span className="text-muted">Thử lại lúc {at(job.next_attempt_at)}</span>}
         </div>
@@ -287,6 +320,7 @@ export function JobDialog({ jobId, onClose }: { jobId: number; onClose: () => vo
           <Button asChild><Link to={`/studio/${job.video_id}`}><Clapperboard size={15} /> Mở Studio</Link></Button>
           {job.status === 'draft' && <Button variant="primary" icon={Play} disabled={!job.scheduled_at} onClick={() => act.mutate({ path: 'activate' })}>Kích hoạt lịch</Button>}
           {['failed', 'missed', 'needs_review'].includes(job.status) && <Button variant="primary" icon={RotateCw} loading={act.isPending} onClick={() => act.mutate({ path: 'retry' })}>Thử lại</Button>}
+          {job.status === 'scheduled' && <Button icon={job.paused ? Play : Pause} loading={act.isPending} onClick={() => act.mutate({ path: job.paused ? 'resume' : 'pause' })}>{job.paused ? 'Tiếp tục bài này' : 'Tạm dừng bài này'}</Button>}
           {movable && <Button icon={CalendarClock} onClick={() => setWall(job.scheduled_at ? toWall(job.scheduled_at, zone) : addMinutes(toWall(new Date(), zone), 60))}>Đổi giờ</Button>}
           <Button icon={Copy} onClick={() => act.mutate({ path: 'duplicate', body: { scheduled_at: null } })}>Nhân bản thành nháp</Button>
           {!['published', 'cancelled', 'platform_processing'].includes(job.status) && <Button variant="danger" icon={Ban} disabled={job.cancel_requested} onClick={() => void cancel()}>Hủy bài</Button>}

@@ -50,6 +50,7 @@ const router = createBrowserRouter([
           { path: '/studio/:videoId?', element: page(() => import('@/pages/StudioPage')) },
           { path: '/assistant', element: page(() => import('@/pages/AssistantPage')) },
           { path: '/prompts', element: page(() => import('@/pages/PromptsPage')) },
+          { path: '/revenue', element: page(() => import('@/pages/RevenuePage')) },
           { path: '/affiliate', element: page(() => import('@/pages/AffiliatePage')) },
           { path: '/calendar', element: page(() => import('@/pages/CalendarPage')) },
           { path: '/queue', element: page(() => import('@/pages/QueuePage')) },

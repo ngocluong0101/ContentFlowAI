@@ -248,6 +248,7 @@ export interface Job {
   attempts: number
   progress: number
   cancel_requested: boolean
+  paused: boolean
   error_code: string
   error: string
   published_at: string | null
@@ -320,6 +321,7 @@ export interface UserSettings {
   whisper_model: string
   auto_backup: boolean
   backup_keep: number
+  backup_full_keep: number
   log_retention_days: number
 }
 export interface Campaign {
@@ -382,6 +384,8 @@ export interface AnalyticsRow {
   fetched_at: string | null
   metrics: Record<string, number>
   unavailable: Record<string, string>
+  /** Numbers taken when the post was 24h, 72h or 7d old. */
+  at_age: Record<string, Record<string, number>>
 }
 
 export interface Run {
@@ -436,7 +440,15 @@ export interface ImportPreview {
   sample: Record<string, string>[]
   total: number
   mapping: Record<string, string>
+  statuses: StatusWording[]
+  already_imported: { id: number; created_at: string } | null
 }
+export interface StatusWording {
+  text: string
+  count: number
+  status: RecordStatus
+}
+export type RecordStatus = 'pending' | 'completed' | 'paid' | 'cancelled' | 'unknown'
 export interface ManualTask {
   job: Job
   products: { product_id: number; name: string; url: string }[]
@@ -450,10 +462,13 @@ export interface AffiliateBreakdown {
   orders: number | null
   commission_completed: number | null
   commission_pending: number | null
+  commission_paid: number | null
   conversion_rate: number | null
 }
 export interface AffiliateAnalytics {
   has_data: boolean
+  currency: string
+  currencies: string[]
   clicks: number | null
   orders: number | null
   by_status: Record<
@@ -475,5 +490,106 @@ export interface AffiliateReport {
   filename: string
   row_count: number
   skipped: number
+  rejected: { row: number; reason: string }[]
+  currency: string
+  current_rows: number
+  reverted_at: string | null
   created_at: string
+}
+export interface TrackingLink {
+  id: number
+  network: string
+  label: string
+  url: string
+  sub_id: string
+  product_id: number | null
+  video_id: number | null
+  account_id: number | null
+  campaign_id: string
+  status: 'active' | 'archived'
+  starts_at: string | null
+  ends_at: string | null
+  created_at: string
+  product_name: string
+  video_name: string
+  page_name: string
+  published: number
+  warnings: string[]
+}
+export interface RevenueBlock {
+  id: number | string
+  name: string
+  orders: number | null
+  clicks: number | null
+  commission: number | null
+  commission_pending: number | null
+  commission_completed: number | null
+  commission_paid: number | null
+  conversion_rate: number | null
+  epc: number | null
+  views?: number | null
+  per_1000_views?: number | null
+}
+export interface RevenueMetric {
+  value: number | null
+  note: string
+}
+export interface Revenue {
+  has_data: boolean
+  currency: string
+  currencies: string[]
+  decimals: number
+  statuses: Record<RecordStatus, { label: string; orders: number | null; commission: number | null }>
+  orders: number | null
+  clicks: number | null
+  order_value: number | null
+  metrics: Record<'conversion_rate' | 'epc' | 'per_1000_views' | 'ctr', RevenueMetric>
+  attribution: Record<Attribution, { label: string; orders: number; commission: number | null }>
+  by_video: RevenueBlock[]
+  by_product: RevenueBlock[]
+  by_campaign: RevenueBlock[]
+  by_page: RevenueBlock[]
+  by_network: RevenueBlock[]
+  by_day: RevenueBlock[]
+  undated_orders: number
+  last_import: string | null
+}
+export type Attribution = 'matched' | 'manual' | 'ambiguous' | 'unmatched' | 'no_sub_id'
+export interface RevenueRow {
+  id: number
+  row_key: string
+  row_number: number
+  report_id: number
+  report_name: string
+  network: string
+  occurred_at: string | null
+  order_id: string
+  item_name: string
+  product_name: string
+  sub_id: string
+  status_text: string
+  status: RecordStatus
+  currency: string
+  order_value: number | null
+  commission: number | null
+  state: Attribution
+  state_label: string
+  link_id: number | null
+  candidates: number[]
+  video_id: number | null
+  video_name: string
+  campaign_name: string
+}
+export interface RowHistory {
+  versions: { report_id: number; filename: string; imported_at: string; reverted: boolean; row_number: number; status: RecordStatus; status_text: string; commission: number | null; currency: string; is_current: boolean }[]
+  decisions: { link_id: number | null; note: string; created_at: string }[]
+}
+export interface Preflight {
+  ok: boolean
+  checks: { id: string; label: string; ok: boolean; message: string; hint: string }[]
+  page_name: string
+  page_id: string
+  title: string
+  text: string
+  comment: string
 }

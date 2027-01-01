@@ -1,18 +1,18 @@
 /** @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
-import { Archive, Brush, Captions, Clock, Download, HardDrive, Plus, Save, Send, Server, ShoppingBag, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
+import { Archive, Brush, Captions, Clock, Database, Download, HardDrive, Plus, Save, Send, Server, ShoppingBag, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
-import { ErrorState, Notice, PageHeader, Panel, RowsSkeleton } from '@/components/ui/display'
+import { ErrorState, Notice, PageHeader, Panel, Progress, RowsSkeleton } from '@/components/ui/display'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
 import { useConfirm } from '@/components/ui/overlay'
-import { useAction, useHealth, useSettings } from '@/hooks/data'
+import { useAction, useHealth, useSettings, useTasks } from '@/hooks/data'
 import { api } from '@/lib/api'
 import { formatBytes } from '@/lib/format'
-import { WEEKDAYS } from '@/lib/labels'
+import { TASK_KINDS, WEEKDAYS } from '@/lib/labels'
 import { cn } from '@/lib/utils'
-import type { ModelList, SettingsResponse, UserSettings } from '@/types'
+import type { ModelList, SettingsResponse, Task, UserSettings } from '@/types'
 
 export default function SettingsPage() {
   const { data, error, refetch } = useSettings()
@@ -190,20 +190,50 @@ function WhisperPanel({ model, onModel, dirty }: { model: string; onModel: (mode
   )
 }
 
+interface BackupFile {
+  name: string
+  size: number
+  kind: 'full' | 'database'
+}
+
 function MaintenancePanel({ values, set }: { values: UserSettings; set: <K extends keyof UserSettings>(key: K, value: UserSettings[K]) => void }) {
-  const backups = useQuery({ queryKey: ['backups'], queryFn: () => api.get<{ name: string; size: number }[]>('/backups') }).data
+  const tasks = useTasks().data?.filter((t) => t.kind.startsWith('backup_'))
+  const last = tasks?.[0]
+  const busy = last && ['queued', 'running'].includes(last.status)
+  const files = useQuery({ queryKey: ['backups', last?.status], queryFn: () => api.get<BackupFile[]>('/backups') }).data
   const backup = useAction(() => api.post<{ name: string }>('/backups'), { success: (b) => `Đã tạo ${b.name}.`, refresh: ['backups'] })
+  const full = useAction(() => api.post<Task>('/backups/full'), { success: 'Đang sao lưu. Bạn có thể tiếp tục làm việc.', refresh: ['tasks'] })
+  const verify = useAction((name: string) => api.post<Task>(`/backups/${name}/verify`), { success: 'Đang kiểm tra bản sao lưu.', refresh: ['tasks'] })
   const cleanup = useAction(() => api.post<{ files_removed: number; bytes_freed: number }>('/cleanup'), { success: (r) => `Đã xóa ${r.files_removed} tệp tạm, giải phóng ${formatBytes(r.bytes_freed)}.`, refresh: ['health'] })
   return (
     <Panel id="backup" title="Sao lưu và dọn dẹp">
-      <div className="space-y-4">
-        <Switch label="Tự sao lưu hằng ngày" hint="Chỉ gồm cơ sở dữ liệu. Video và token không nằm trong bản sao lưu." checked={values.auto_backup} onChange={(v) => set('auto_backup', v)} />
-        <Field label="Số bản sao lưu giữ lại" className="w-48"><Input type="number" min={1} max={60} value={values.backup_keep} onChange={(e) => set('backup_keep', Number(e.target.value))} /></Field>
+      <div className="space-y-5">
+        <p className="text-muted">Bản đầy đủ gồm cơ sở dữ liệu và mọi video, khôi phục được trên máy khác. Token không nằm trong bản nào, nên sau khi khôi phục bạn cần kết nối lại Page.</p>
         <div className="flex flex-wrap gap-2">
-          <Button icon={Archive} loading={backup.isPending} onClick={() => backup.mutate(undefined)}>Sao lưu ngay</Button>
-          <Button icon={Brush} loading={cleanup.isPending} onClick={() => cleanup.mutate(undefined)}>Dọn tệp tạm</Button>
+          <Button icon={Archive} loading={full.isPending || Boolean(busy)} onClick={() => full.mutate(undefined)}>Sao lưu đầy đủ</Button>
+          <Button icon={Database} loading={backup.isPending} onClick={() => backup.mutate(undefined)}>Chỉ cơ sở dữ liệu</Button>
+          <Button variant="ghost" icon={Brush} loading={cleanup.isPending} onClick={() => cleanup.mutate(undefined)}>Dọn tệp tạm</Button>
         </div>
-        {Boolean(backups?.length) && <ul className="divide-y text-support text-muted">{backups!.slice(0, 7).map((b) => <li key={b.name} className="flex justify-between py-1.5"><span>{b.name}</span><span className="tabular-nums">{formatBytes(b.size)}</span></li>)}</ul>}
+        {last && busy && <div><p className="mb-1.5 text-support text-muted">{TASK_KINDS[last.kind]}{last.status === 'queued' && ', đang chờ worker'}</p><Progress value={last.progress} label={TASK_KINDS[last.kind]} /></div>}
+        {last?.status === 'failed' && <Notice tone="bad" title={`${TASK_KINDS[last.kind]} không thành công`}>{last.error}</Notice>}
+        {last?.status === 'succeeded' && last.kind === 'backup_verify' && <Notice>{String(last.result.name)} còn nguyên vẹn, gồm {String(last.result.files)} tệp.</Notice>}
+        {Boolean(files?.length) && (
+          <ul className="divide-y rounded-lg border text-support">
+            {files!.slice(0, 10).map((b) => (
+              <li key={b.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 px-3.5 py-2">
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{b.name}</span>
+                <span className="tabular-nums text-muted">{formatBytes(b.size)}</span>
+                {b.kind === 'full' ? <Button size="sm" variant="ghost" disabled={busy} onClick={() => verify.mutate(b.name)}>Kiểm tra</Button> : <span className="px-2.5 text-muted">Chỉ dữ liệu</span>}
+              </li>
+            ))}
+          </ul>
+        )}
+        <Switch label="Tự sao lưu cơ sở dữ liệu hằng ngày" hint="Không gồm video." checked={values.auto_backup} onChange={(v) => set('auto_backup', v)} />
+        <div className="flex flex-wrap gap-4">
+          <Field label="Số bản dữ liệu giữ lại" className="w-48"><Input type="number" min={1} max={60} value={values.backup_keep} onChange={(e) => set('backup_keep', Number(e.target.value))} /></Field>
+          <Field label="Số bản đầy đủ giữ lại" className="w-48"><Input type="number" min={1} max={30} value={values.backup_full_keep} onChange={(e) => set('backup_full_keep', Number(e.target.value))} /></Field>
+        </div>
+        <p className="text-support text-muted">Khôi phục được thực hiện bằng dòng lệnh khi ứng dụng đã tắt. Xem docs/BACKUP_RESTORE.md.</p>
       </div>
     </Panel>
   )
