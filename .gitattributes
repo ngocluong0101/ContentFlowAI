@@ -1,0 +1,3 @@
+# @author: Ngoc Luong <ngocluongg0101@gmail.com>
+# Shell scripts must keep LF even when Git for Windows converts line endings.
+*.sh text eol=lf
