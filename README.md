@@ -82,7 +82,7 @@ Bạn chịu trách nhiệm về quyền sử dụng video và việc tuân th�
 cd backend && .venv/bin/pip install -r requirements-dev.txt
 .venv/bin/pytest && .venv/bin/ruff check . && .venv/bin/mypy app
 cd ../frontend && npm run typecheck && npm run lint && npm test && npm run build
-npm run test:e2e        # cần Google Chrome; chạy với Meta giả lập và dữ liệu tạm
+npm run test:e2e        # chạy `npm run build` trước; cần Google Chrome; chạy với Meta giả lập và dữ liệu tạm
 ```
 
 Test không gọi mạng thật. Test video cần FFmpeg. Đổi schema: thêm migration mới trong `backend/alembic/versions`, không sửa migration cũ.

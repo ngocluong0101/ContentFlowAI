@@ -11,7 +11,15 @@
 - Theo dõi hạn mức YouTube API; ghi nhận bài đăng tay; lọc theo nền tảng; cảnh báo hai bài quá sát nhau trên lịch.
 - Số liệu gốc của từng video YouTube, tách khỏi Facebook.
 
+### Sửa lỗi
+- Test trình duyệt trên CI tìm giao diện sai thư mục nên hỏng toàn bộ. Máy chủ thử giờ dừng ngay và in đường dẫn bị thiếu.
+- Kết nối im lặng của trình duyệt có thể chặn bước trả quyền từ Google.
+- Địa chỉ phiên tải YouTube còn sót lại sau khi ngắt kết nối, xóa video hoặc bỏ dở bài.
+- Số liệu YouTube không được xác nhận lại trong 30 ngày giờ bị xóa; trước đó ứng dụng lấy lại từ ngày thứ 25.
+- Khôi phục dữ liệu không còn để lại số liệu YouTube trong bản dữ liệu cũ.
+
 ### Thay đổi khác
+- CI chạy trên cả Linux và Windows, và lưu ảnh, trace, ngữ cảnh lỗi khi test trình duyệt hỏng.
 - `GET /api/accounts` trả về mọi nền tảng. `GET /api/accounts/facebook` chỉ còn Facebook.
 - Migration `0004`. Cơ sở dữ liệu được sao lưu tự động trước khi nâng cấp.
 

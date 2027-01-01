@@ -25,6 +25,43 @@ Bản 2.0 (`1c81554`): 224 test backend, 8 test frontend đạt; Ruff, MyPy, Typ
 | 11. Bảo mật | ✅ | Xem [ARCHITECTURE.md](ARCHITECTURE.md#bảo-mật) |
 | 12. Kiểm thử | ✅ | Cho phần đã làm |
 
+## Kiểm toán sau khi CI báo lỗi (01/01/2027)
+
+[Lượt chạy 53091373045](https://github.com/ngocluong0101/ContentFlowAI/actions/runs/53091373045): 6 test trình duyệt hỏng, 9 test không chạy.
+
+**Nguyên nhân:** `playwright.config.ts` truyền `../frontend/dist`, tính từ `backend/`. `Settings` lại tính đường dẫn tương đối từ thư mục dự án, nên tìm giao diện bên ngoài repo. API vẫn báo khỏe nên Playwright chạy tiếp và mọi trang trả về 404. Lỗi bị bỏ sót vì trên máy phát triển test luôn được chạy với `E2E_DIST` là đường dẫn tuyệt đối.
+
+**Cách sửa:** Playwright truyền đường dẫn tuyệt đối. Máy chủ thử kiểm tra `index.html` và các tệp `assets` mà nó dùng, thiếu thì dừng trước khi chạy test. Quy tắc của `Settings` giữ nguyên.
+
+### Kết quả chạy lại trên Linux
+
+| Kiểm tra | Kết quả |
+| --- | --- |
+| Lệnh CI cũ, trước khi sửa | 6 hỏng, 9 không chạy, giống GitHub |
+| Test trình duyệt, lệnh giống CI | 15/15 đạt, trong dự án và trong một bản sao sạch |
+| Test backend | 310 đạt (trước là 292) |
+| Test frontend | 8 đạt |
+| Ruff, MyPy, ESLint, TypeScript, build | Sạch |
+| Artifact | Một test cố tình hỏng tạo đủ ảnh, `trace.zip` và `error-context.md`; việc tải lên GitHub chưa chạy thử |
+
+### Rà soát YouTube
+
+| Vấn đề | Cách sửa |
+| --- | --- |
+| Kết nối im lặng chặn cổng nhận quyền | Bỏ qua sau 3 giây |
+| Windows có thể cho chương trình khác dùng chung cổng đó | Giữ cổng độc quyền |
+| Quyền chưa xác nhận nằm mãi trong bộ nhớ | Xóa sau 10 phút |
+| Địa chỉ phiên tải còn sót khi ngắt kết nối, xóa video, bỏ dở bài, hoặc ứng dụng dừng đột ngột | Xóa cùng lúc; bài bỏ dở giữ tối đa 7 ngày |
+| Chưa xác nhận lại video mỗi 30 ngày như chính sách yêu cầu | Lấy lại từ ngày 25; không xác nhận được thì xóa số liệu |
+| Câu trả lời gốc của YouTube được lưu không thời hạn | Không lưu nữa |
+| Dữ liệu cũ sau khi khôi phục vẫn còn số liệu YouTube | Xóa khỏi bản cũ |
+
+Đã có sẵn và đúng: PKCE, `state` dùng một lần, danh sách máy chủ tải lên được phép, không theo chuyển hướng, che bí mật trong nhật ký.
+
+### Windows
+
+CI giờ chạy cả `windows-latest`. Đã rà mã và sửa việc đọc thông báo của FFmpeg, thêm `.gitattributes` cho tệp `.sh`. **Chưa chạy lần nào trên Windows**, nên lượt đầu có thể lộ lỗi mới.
+
 ## Phần đã thay đổi
 
 | Phần | Tệp chính |

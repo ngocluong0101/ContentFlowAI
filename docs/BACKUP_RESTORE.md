@@ -42,6 +42,8 @@ Dữ liệu cũ được chuyển vào `backups/before-restore-<thời điểm>/
 - `database/contentflow.db` (và tệp `-wal`, `-shm` nếu có) về `backend/data/`, sau khi xóa các tệp cùng tên ở đó;
 - các thư mục trong `storage/` về `storage/` của dự án.
 
+Số liệu YouTube bị xóa khỏi bản dữ liệu cũ này, giống như trong mọi bản sao lưu. Khi kênh còn kết nối, ứng dụng lấy lại được.
+
 Khi chắc chắn không cần nữa, tự xóa thư mục `before-restore-...`.
 
 ## Quay lại phiên bản 2.0

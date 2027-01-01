@@ -105,7 +105,8 @@ erDiagram
 - Token nằm trong kho bí mật của hệ điều hành hoặc tệp Fernet, không nằm trong DB, không trả về giao diện, và được che trong nhật ký.
 - Chỉ tải video tới `https://rupload.facebook.com` và địa chỉ tải lên của `https://www.googleapis.com`; không theo chuyển hướng.
 - OAuth của Google dùng PKCE, `state` một lần và cổng ngẫu nhiên trên 127.0.0.1. Kênh chỉ được lưu sau khi bạn xác nhận.
-- Địa chỉ phiên tải của YouTube được coi là bí mật: nằm trong kho bí mật và bị xóa khi dùng xong.
+- Địa chỉ phiên tải của YouTube được coi là bí mật: nằm trong kho bí mật và bị xóa khi dùng xong, khi ngắt kết nối kênh, khi xóa video, hoặc sau 7 ngày nếu bài dừng lại mà không ai xử lý.
+- Cổng nhận kết quả OAuth chỉ mở trên `127.0.0.1`, không chia sẻ với chương trình khác và bỏ qua kết nối im lặng sau 3 giây. Quyền đã nhận nhưng chưa được bạn xác nhận kênh bị xóa khỏi bộ nhớ sau 10 phút.
 - Số liệu YouTube không nằm trong bản sao lưu, và bị xóa khi ngắt kết nối hoặc khi không xác nhận lại được quyền.
 - Tệp tải lên được đặt tên ngẫu nhiên và kiểm tra bằng ffprobe. FFmpeg được gọi bằng danh sách tham số, không qua shell.
 - Tệp bảng có giới hạn kích thước; CSV xuất ra được vô hiệu hóa công thức.
