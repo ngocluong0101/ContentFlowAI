@@ -5,7 +5,8 @@
 
 import json
 import time
-from pathlib import Path
+from dataclasses import replace
+from pathlib import Path, PurePosixPath, PureWindowsPath
 
 import pytest
 from pydantic import ValidationError
@@ -131,8 +132,18 @@ class TestCommand:
     def args(self, spec: ProcessSpec, segment: Segment | None = None, **extra: object) -> list[str]:
         return build_args(self.SOURCE, spec, segment, Path("/o/out.mp4"), **extra)  # type: ignore[arg-type]
 
-    def test_filename_stays_one_argument(self) -> None:
-        assert "file:/v/in put;rm -rf.mp4" in self.args(ProcessSpec())
+    # Both kinds of path are checked on every system, against the exact text FFmpeg must receive.
+    @pytest.mark.parametrize(
+        ("path", "argument"),
+        [
+            (PurePosixPath("/v/in put;rm -rf.mp4"), "file:/v/in put;rm -rf.mp4"),
+            (PureWindowsPath("C:/v/in put;rm -rf.mp4"), r"file:C:\v\in put;rm -rf.mp4"),
+        ],
+    )
+    def test_filename_stays_one_argument(self, path: Path, argument: str) -> None:
+        args = build_args(replace(self.SOURCE, path=path), ProcessSpec(), None, Path("out.mp4"))
+        assert args[args.index("-i") + 1] == argument
+        assert sum("in put" in a or "-rf" in a for a in args) == 1
 
     def test_trim_and_bounds(self) -> None:
         args = self.args(ProcessSpec(), Segment(start=2, end=50))
