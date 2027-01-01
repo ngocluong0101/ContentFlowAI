@@ -19,7 +19,7 @@ node -e 'process.exit(Number(process.versions.node.split(".")[0]) < 18 ? 1 : 0)'
 
 echo "==> Backend ($("$PYTHON" --version))"
 [ -x backend/.venv/bin/python ] || "$PYTHON" -m venv backend/.venv
-backend/.venv/bin/python -m pip install --quiet --disable-pip-version-check -r backend/requirements.txt
+backend/.venv/bin/python -m pip install --quiet --disable-pip-version-check -r backend/requirements.txt -c backend/constraints.txt
 if [ "${1:-}" = "--whisper" ]; then
   echo "==> Faster Whisper"
   backend/.venv/bin/python -m pip install --quiet --disable-pip-version-check -r backend/requirements-whisper.txt

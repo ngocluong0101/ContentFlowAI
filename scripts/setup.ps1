@@ -27,7 +27,7 @@ $venv = 'backend\.venv\Scripts\python.exe'
 if (-not (Test-Path $venv)) {
     Invoke-Checked $python[0] (@($python | Select-Object -Skip 1) + @('-m', 'venv', 'backend\.venv'))
 }
-Invoke-Checked $venv @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '-r', 'backend\requirements.txt')
+Invoke-Checked $venv @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '-r', 'backend\requirements.txt', '-c', 'backend\constraints.txt')
 if ($Whisper) {
     Write-Host '==> Faster Whisper'
     Invoke-Checked $venv @('-m', 'pip', 'install', '--quiet', '--disable-pip-version-check', '-r', 'backend\requirements-whisper.txt')

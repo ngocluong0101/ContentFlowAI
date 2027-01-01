@@ -1,0 +1,66 @@
+"""The real API and worker with a fake Meta and a throwaway data folder, for browser tests.
+
+Run from `backend/`: `python -m tests.e2e_server`. It refuses every other network host, so it can never
+reach a real Page, and it never touches the user's data.
+
+@author: Ngoc Luong <ngocluongg0101@gmail.com>
+"""
+
+import os
+import shutil
+import tempfile
+import threading
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+ROOT = Path(tempfile.mkdtemp(prefix="contentflow-e2e-"))
+PORT = os.environ.get("E2E_PORT", "8795")
+os.environ.update(
+    CONTENTFLOW_PORT=PORT,
+    CONTENTFLOW_DATA_DIR=str(ROOT / "data"),
+    CONTENTFLOW_STORAGE_DIR=str(ROOT / "storage"),
+    CONTENTFLOW_BACKUP_DIR=str(ROOT / "backups"),
+    CONTENTFLOW_SECRET_BACKEND="file",
+    CONTENTFLOW_FACEBOOK_APP_ID="",
+)
+
+
+def main() -> None:
+    from app.cli import migrate, serve
+    from app.core.db import session_scope
+    from app.integrations import registry
+    from app.integrations.facebook.client import GraphClient
+    from app.services import accounts
+    from app.services.settings import save_settings
+    from app.worker import Worker
+    from tests.conftest import FakeMeta
+
+    fake = FakeMeta()
+
+    def offline(*_: Any, **__: Any) -> None:
+        raise httpx.ConnectError("The test server has no network")
+
+    httpx.HTTPTransport.handle_request = offline  # type: ignore[method-assign, assignment]
+    httpx.AsyncHTTPTransport.handle_async_request = offline  # type: ignore[method-assign, assignment]
+
+    def make_client(version: str) -> GraphClient:
+        return GraphClient(version, transport=httpx.MockTransport(fake))
+
+    registry.make_graph_client = make_client  # type: ignore[assignment]
+    accounts.make_graph_client = make_client  # type: ignore[assignment]
+    migrate()
+    with session_scope() as session:
+        save_settings(session, {"safety_min_gap_minutes": 0})
+    worker = Worker()
+    threading.Thread(target=worker.run, daemon=True).start()
+    try:
+        serve()
+    finally:
+        worker.stop.set()
+        shutil.rmtree(ROOT, ignore_errors=True)
+
+
+if __name__ == "__main__":
+    main()
