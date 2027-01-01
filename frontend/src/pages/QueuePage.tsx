@@ -78,17 +78,17 @@ export default function QueuePage() {
         <Panel flush><TaskList tasks={tasks} /></Panel>
       ) : (
         <>
-          <div role="group" aria-label="Lọc theo tình trạng" className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-5">
+          <div role="group" aria-label="Lọc theo tình trạng" className="mb-4 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-line sm:grid-cols-6 xl:grid-cols-5">
             {GROUPS.map(({ status: value, label, icon: Icon, tone }) => (
               <button
                 key={value}
                 type="button"
                 aria-pressed={status === value}
                 onClick={() => set('status', status === value ? '' : value)}
-                className={cn('flex items-center gap-3 rounded-xl border bg-panel px-4 py-3 text-left shadow-card transition-colors hover:border-line-strong hover:bg-raised/60', status === value && 'border-accent bg-accent/10 hover:border-accent hover:bg-accent/10')}
+                className={cn('flex items-center gap-2 bg-panel px-3 py-3 text-left transition-colors hover:bg-raised focus-visible:ring-inset max-sm:last:col-span-2 sm:col-span-2 sm:[&:nth-child(n+4)]:col-span-3 xl:col-span-1 xl:[&:nth-child(n+4)]:col-span-1', status === value && 'bg-raised text-accent-soft shadow-[inset_0_-2px_rgb(var(--accent))]')}
               >
                 <Icon size={18} className={tones[tone]} />
-                <span className="min-w-0 flex-1 truncate text-support font-medium">{label}</span>
+                <span className="min-w-0 flex-1 text-support font-medium">{label}</span>
                 <span className="text-section font-semibold tabular-nums">{count(value)}</span>
               </button>
             ))}

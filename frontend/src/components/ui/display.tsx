@@ -11,19 +11,19 @@ import { cn } from '@/lib/utils'
 
 export function PageHeader({ title, note, actions }: { title: string; note?: ReactNode; actions?: ReactNode }) {
   return (
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+    <header className="page-heading mb-6 flex flex-wrap items-center justify-between gap-x-6 gap-y-4">
       <div className="min-w-0 flex-1 basis-72">
-        <h1 className="text-title font-semibold">{title}</h1>
-        {note && <p className="mt-1.5 max-w-2xl text-sm leading-relaxed text-muted">{note}</p>}
+        <h1 className="text-title font-semibold tracking-[-0.03em]">{title}</h1>
+        {note && <p className="mt-1 max-w-2xl text-sm leading-relaxed text-muted [overflow-wrap:anywhere]">{note}</p>}
       </div>
-      {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
+      {actions && <div className="flex max-w-full flex-wrap items-center gap-2">{actions}</div>}
     </header>
   )
 }
 
 export function Panel(props: { id?: string; title?: string; note?: ReactNode; actions?: ReactNode; className?: string; flush?: boolean; children: ReactNode }) {
   return (
-    <section id={props.id} className={cn('scroll-mt-6 rounded-xl border bg-panel shadow-card', props.className)}>
+    <section id={props.id} className={cn('scroll-mt-6 min-w-0 rounded-xl border bg-panel shadow-card', props.className)}>
       {props.title && (
         <div className="flex min-h-14 flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b px-5 py-2.5">
           <div className="min-w-0">
@@ -81,13 +81,13 @@ export function Metric(props: { label: string; value: ReactNode; icon: LucideIco
   const { icon: Icon, tone = 'neutral' } = props
   const body = (
     <>
-      <span className="flex items-center gap-2.5">
-        <span className={cn('flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', tints[tone])}>
+      <span className="metric-label flex items-center gap-2.5">
+        <span className={cn('metric-icon flex h-7 w-7 shrink-0 items-center justify-center rounded-lg', tints[tone])}>
           <Icon size={15} />
         </span>
-        <span className="min-w-0 truncate text-support font-medium text-muted">{props.label}</span>
+        <span className="min-w-0 text-support font-medium text-muted">{props.label}</span>
       </span>
-      <span className="mt-3 block truncate text-metric font-semibold tabular-nums">{props.loading ? <Skeleton className="h-9 w-14" /> : props.value}</span>
+      <span className="metric-value mt-3 block min-w-0 break-words text-metric font-semibold tabular-nums">{props.loading ? <Skeleton className="h-9 w-14" /> : props.value}</span>
       {props.note && <span className="mt-1 block text-xs leading-relaxed text-muted">{props.note}</span>}
     </>
   )
@@ -131,12 +131,12 @@ export function Notice({ tone = 'info', title, children }: { tone?: 'info' | 'wa
 
 export function EmptyState(props: { icon: LucideIcon; title: string; children?: ReactNode; action?: ReactNode }) {
   return (
-    <div className="flex flex-col items-center gap-2 px-6 py-12 text-center">
-      <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl border bg-raised/60 text-muted">
+    <div className="flex flex-col items-center gap-2 px-4 py-9 text-center sm:py-12">
+      <span className="mb-2 flex h-12 w-12 items-center justify-center rounded-xl bg-accent/10 text-accent-soft">
         <props.icon size={22} strokeWidth={1.6} />
       </span>
-      <p className="text-base font-medium">{props.title}</p>
-      {props.children && <div className="max-w-md text-sm leading-relaxed text-muted">{props.children}</div>}
+      <p className="text-base font-semibold">{props.title}</p>
+      {props.children && <div className="max-w-sm text-balance text-sm leading-relaxed text-muted">{props.children}</div>}
       {props.action && <div className="mt-3 flex flex-wrap justify-center gap-2">{props.action}</div>}
     </div>
   )
@@ -199,7 +199,7 @@ export function Tabs(props: {
           <RTabs.Trigger
             key={tab.id}
             value={tab.id}
-            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-3 text-sm text-muted transition-colors hover:text-ink data-[state=active]:border-accent data-[state=active]:font-medium data-[state=active]:text-ink"
+            className="-mb-px flex items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-2.5 py-3 text-sm text-muted transition-colors hover:text-ink data-[state=active]:border-accent focus-visible:ring-inset data-[state=active]:font-semibold data-[state=active]:text-accent-soft"
           >
             {tab.label}
             {tab.badge != null && tab.badge !== 0 && (
@@ -243,10 +243,10 @@ export const Td = ({ children, right, className }: { children?: ReactNode; right
 export const Table = ({ head, children }: { head: ReactNode; children: ReactNode }) => (
   <div className="overflow-x-auto">
     <table className="w-full text-sm">
-      <thead className="border-b bg-canvas/50">
+      <thead className="border-b bg-raised/60">
         <tr>{head}</tr>
       </thead>
-      <tbody className="divide-y">{children}</tbody>
+      <tbody className="divide-y [&>tr:hover]:bg-raised/50">{children}</tbody>
     </table>
   </div>
 )

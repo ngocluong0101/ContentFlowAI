@@ -30,7 +30,7 @@ export function CommandPalette(props: { open: boolean; onClose: () => void; dark
     <D.Root open={props.open} onOpenChange={(open) => !open && props.onClose()}>
       <D.Portal>
         <D.Overlay className="fixed inset-0 z-50 bg-black/55 data-[state=closed]:animate-fade-out data-[state=open]:animate-fade-in" />
-        <D.Content aria-describedby={undefined} className="fixed left-1/2 top-[12vh] z-50 flex max-h-[70vh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border bg-panel shadow-pop focus:outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in">
+        <D.Content aria-describedby={undefined} className="fixed left-1/2 top-[5dvh] z-50 flex max-h-[85dvh] sm:top-[12dvh] sm:max-h-[70dvh] w-[calc(100vw-2rem)] max-w-xl -translate-x-1/2 flex-col overflow-hidden rounded-xl border bg-panel shadow-pop focus:outline-none data-[state=closed]:animate-pop-out data-[state=open]:animate-pop-in">
           <D.Title className="sr-only">Tìm kiếm và lệnh nhanh</D.Title>
           <Body {...props} />
         </D.Content>

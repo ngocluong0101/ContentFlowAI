@@ -83,32 +83,38 @@ export default function PromptsPage() {
     <>
       <PageHeader
         title="Prompt Library"
-        note="Mẫu dùng lại được cho AI bên ngoài và AI trên máy. Biến trong mẫu được điền từ dữ liệu thật của video, Page và sản phẩm."
+        note="Tự điền mẫu từ dữ liệu video, Page và sản phẩm."
         actions={
           <>
-            <Button variant="ghost" icon={FileUp} loading={importFile.isPending} onClick={() => file.current?.click()}>Nhập</Button>
-            <Button variant="ghost" icon={Download} onClick={() => exportAll.mutate(undefined)}>Xuất tất cả</Button>
+            <Button variant="ghost" className="max-sm:[&_svg]:hidden" icon={FileUp} loading={importFile.isPending} onClick={() => file.current?.click()}>Nhập</Button>
+            <Button variant="ghost" className="max-sm:[&_svg]:hidden" loading={exportAll.isPending} icon={Download} onClick={() => exportAll.mutate(undefined)}>Xuất tất cả</Button>
             <Button variant="primary" icon={Plus} onClick={() => setDraft(BLANK)}>Tạo prompt</Button>
           </>
         }
       />
       <input ref={file} type="file" hidden accept=".json" onChange={(e) => (e.target.files?.[0] && importFile.mutate(e.target.files[0]), (e.target.value = ''))} />
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
         <Segmented label="Chế độ" value={mode} onChange={setMode} options={[{ value: 'library', label: 'Thư viện' }, { value: 'builder', label: 'Prompt Builder' }]} />
         {mode === 'library' && (
           <>
-            <SearchInput label="Tìm prompt" className="w-full sm:w-64" value={search} onChange={setSearch} />
+            <SearchInput label="Tìm prompt" className="order-last w-full sm:order-none sm:flex-1 sm:max-w-sm" value={search} onChange={setSearch} />
             <Segmented className="ml-auto" label="Kiểu hiển thị" value={view} onChange={setView} options={[{ value: 'grid', label: 'Dạng thẻ', icon: LayoutGrid, iconOnly: true }, { value: 'list', label: 'Dạng danh sách', icon: Rows3, iconOnly: true }]} />
           </>
         )}
       </div>
       {mode === 'library' && (
-        <div className="mb-5 flex flex-wrap gap-2" role="group" aria-label="Lọc prompt">
-          <Chip on={!category} count={matching?.length} onClick={() => setCategory('')}>Tất cả</Chip>
+        <div className="mb-5 flex items-center gap-2" role="group" aria-label="Lọc prompt">
+          <Select
+            aria-label="Danh mục prompt"
+            className="max-w-64 flex-1"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
+            options={[
+              ['', matching ? `Tất cả danh mục (${matching.length})` : 'Tất cả danh mục'],
+              ...categories.map(([id, label]): [string, string] => [id, `${label} (${matching?.filter(p => p.category === id).length ?? 0})`]),
+            ]}
+          />
           <Chip on={favorite} icon={Star} onClick={() => setFavorite(!favorite)}>Yêu thích</Chip>
-          {categories.map(([id, label]) => (
-            <Chip key={id} on={category === id} count={matching?.filter((p) => p.category === id).length} onClick={() => setCategory(category === id ? '' : id)}>{label}</Chip>
-          ))}
         </div>
       )}
       <div className={cn(mode !== 'builder' && 'hidden')}>

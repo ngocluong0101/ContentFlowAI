@@ -3,6 +3,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { ScrollText } from 'lucide-react'
 import { useState } from 'react'
 import { EmptyState, ErrorState, PageHeader, Pager, Panel, RowsSkeleton, StatusBadge } from '@/components/ui/display'
+import { Button } from '@/components/ui/button'
 import { Chip, SearchInput } from '@/components/ui/form'
 import { useDebounced, useZone } from '@/hooks/data'
 import { api } from '@/lib/api'
@@ -23,7 +24,7 @@ export default function LogsPage() {
   return (
     <>
       <PageHeader title="Nhật ký hệ thống" note="Token và khóa bí mật luôn được che trước khi ghi." />
-      <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Lọc nhật ký">
+      <div className="filter-bar" role="group" aria-label="Lọc nhật ký">
         <SearchInput label="Tìm trong nhật ký" value={search} onChange={(v) => (setSearch(v), setPage(1))} className="w-full sm:w-72" />
         {[
           ['', 'Mọi mức độ'],
@@ -42,10 +43,10 @@ export default function LogsPage() {
         ) : query.data.items.length ? (
           <ul className="divide-y">
             {query.data.items.map((log) => (
-              <li key={log.id} className="grid items-start gap-x-4 gap-y-1 px-5 py-3 sm:grid-cols-[7rem_8.5rem_1fr]">
+              <li key={log.id} className="grid grid-cols-[auto_1fr] items-start gap-x-4 gap-y-2 px-4 py-3 sm:grid-cols-[7rem_9rem_minmax(0,1fr)] sm:px-5">
                 <StatusBadge status={log.level} className="justify-self-start" />
                 <span className="text-support tabular-nums text-muted">{at(log.created_at)}</span>
-                <div className="min-w-0">
+                <div className="col-span-full min-w-0 sm:col-auto">
                   <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{log.message}</p>
                   {Object.keys(log.details).length > 0 && (
                     <details className="mt-1 text-xs text-muted">
@@ -58,7 +59,8 @@ export default function LogsPage() {
             ))}
           </ul>
         ) : (
-          <EmptyState icon={ScrollText} title="Không có dòng nhật ký nào" />
+          <EmptyState icon={ScrollText} title={term || level ? 'Không có nhật ký phù hợp' : 'Chưa có nhật ký'}
+            action={(term || level) && <Button onClick={() => { setSearch(''); setLevel(''); setPage(1) }}>Xóa bộ lọc</Button>} />
         )}
         {query.data && <Pager page={page} pageSize={query.data.page_size} total={query.data.total} onChange={setPage} />}
       </Panel>

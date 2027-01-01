@@ -33,7 +33,7 @@ export default function AccountsPage() {
   const purpose: Record<string, string> = data ? { [data.insight_permission]: 'xem số liệu', [data.comment_permission]: 'bình luận Affiliate' } : {}
   return (
     <>
-      <PageHeader title="Tài khoản kết nối" note="Ứng dụng chỉ dùng Graph API chính thức. Không dùng mật khẩu hay cookie." actions={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>} />
+      <PageHeader title="Tài khoản kết nối" note="Ứng dụng chỉ dùng Graph API chính thức. Không dùng mật khẩu hay cookie." actions={data?.items.length ? <Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button> : undefined} />
       <section aria-label="Facebook Page">
         {error ? (
           <Panel><ErrorState error={error} onRetry={() => void refetch()} /></Panel>
@@ -56,7 +56,7 @@ export default function AccountsPage() {
             ))}
           </ul>
         ) : (
-          <Panel><EmptyState icon={KeyRound} title="Chưa kết nối Page nào" action={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>}>Bạn cần một ứng dụng trên Meta for Developers và Page Access Token. Các bước có trong docs/FACEBOOK_SETUP.md.</EmptyState></Panel>
+          <Panel><EmptyState icon={KeyRound} title="Chưa kết nối Page nào" action={<Button variant="primary" icon={PlugZap} onClick={() => setConnecting(true)}>Kết nối Page</Button>}>Tạo ứng dụng trên Meta for Developers và chuẩn bị Page Access Token để kết nối. Xem hướng dẫn trong <code className="font-sans font-medium text-ink">docs/FACEBOOK_SETUP.md</code>.</EmptyState></Panel>
         )}
       </section>
       <section className="mt-8">

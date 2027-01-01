@@ -1,7 +1,9 @@
 /** Breadcrumb, search, live status, notifications, theme and creation menu. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { useQuery } from '@tanstack/react-query'
 import { Bell, CalendarPlus, ChevronRight, CircleCheck, FilePenLine, Menu, Moon, Package, Pause, Play, Plus, Search, Sun, TriangleAlert, Unplug, Upload } from 'lucide-react'
+import type { ReactNode } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { Wordmark } from '@/components/Brand'
 import { SystemHealth } from '@/components/SystemHealth'
 import { Button, IconButton } from '@/components/ui/button'
 import { Kbd, StatusBadge } from '@/components/ui/display'
@@ -19,35 +21,44 @@ export function Topbar(props: { onMenu: () => void; onSearch: () => void; dark: 
   const navigate = useNavigate()
   const { paused } = props
   return (
-    <header className="relative z-20 flex h-14 shrink-0 items-center gap-2 border-b bg-sidebar px-3 sm:px-5">
-      <IconButton label="Mở menu" icon={Menu} className="lg:hidden" onClick={props.onMenu} />
+    <header className="app-bar relative z-20 flex h-14 shrink-0 items-center gap-1 border-b bg-sidebar px-2 sm:h-16 sm:gap-2 sm:px-5">
+      <IconButton id="open-nav" label="Mở menu" icon={Menu} className="lg:hidden" onClick={props.onMenu} />
       <Breadcrumb />
       <button
         type="button"
         onClick={props.onSearch}
         aria-label="Tìm kiếm và lệnh nhanh, Ctrl K"
-        className="ml-auto hidden h-9 w-44 shrink-0 items-center gap-2 rounded-lg border bg-canvas px-3 text-support text-muted transition-colors hover:border-line-strong lg:flex xl:w-72"
+        className="ml-auto hidden h-9 w-48 shrink-0 items-center gap-2 rounded-lg border bg-canvas px-3 text-support text-muted transition-colors hover:border-line-strong lg:flex xl:w-60"
       >
         <Search size={15} className="text-faint" />
         <span className="flex-1 truncate text-left">Tìm kiếm</span>
         <Kbd>Ctrl K</Kbd>
       </button>
       <IconButton label="Tìm kiếm" icon={Search} className="ml-auto lg:hidden" onClick={props.onSearch} />
-      <Status />
+      <Status paused={paused}>
+        <div className="grid gap-2 border-t p-3 sm:hidden">
+          <Button icon={paused ? Play : Pause} disabled={paused === undefined} loading={props.pausing} onClick={props.onPause}>
+            {paused ? 'Tiếp tục đăng bài' : 'Tạm dừng toàn bộ hoạt động đăng'}
+          </Button>
+          <Button icon={props.dark ? Sun : Moon} onClick={props.onTheme}>
+            {props.dark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối'}
+          </Button>
+        </div>
+      </Status>
       {paused ? (
         <Tip text="Đang tạm dừng toàn bộ hoạt động đăng. Bài đến giờ sẽ được giữ lại.">
-          <Button size="sm" icon={Play} loading={props.pausing} className="border-warn/50 bg-warn/10 text-warn hover:border-warn hover:bg-warn/20" onClick={props.onPause} aria-label="Tiếp tục đăng bài">
+          <Button size="sm" icon={Play} loading={props.pausing} className="hidden sm:inline-flex border-warn/50 bg-warn/10 text-warn hover:border-warn hover:bg-warn/20" onClick={props.onPause} aria-label="Tiếp tục đăng bài">
             <span className="hidden sm:inline">Tiếp tục đăng bài</span>
           </Button>
         </Tip>
       ) : (
-        <IconButton label="Tạm dừng toàn bộ hoạt động đăng" icon={Pause} loading={props.pausing} disabled={paused === undefined} onClick={props.onPause} />
+        <IconButton label="Tạm dừng toàn bộ hoạt động đăng" icon={Pause} className="hidden sm:inline-flex" loading={props.pausing} disabled={paused === undefined} onClick={props.onPause} />
       )}
       <Notifications />
       <IconButton label={props.dark ? 'Chuyển giao diện sáng' : 'Chuyển giao diện tối'} icon={props.dark ? Sun : Moon} className="hidden sm:inline-flex" onClick={props.onTheme} />
       <ActionMenu
         trigger={
-          <Button size="sm" variant="primary" icon={Plus} aria-label="Tạo mới">
+          <Button variant="primary" icon={Plus} className="max-sm:w-10 max-sm:px-0" aria-label="Tạo mới">
             <span className="hidden sm:inline">Tạo mới</span>
           </Button>
         }
@@ -73,9 +84,10 @@ function Breadcrumb() {
   const last = 'min-w-0 truncate font-medium text-ink'
   return (
     <nav aria-label="Vị trí hiện tại" className="min-w-0 flex-1 overflow-hidden">
-      <ol className="flex min-w-0 items-center gap-1.5 text-support text-muted">
-        <li className="hidden sm:block">{section.group}</li>
-        <ChevronRight size={13} className="hidden shrink-0 text-faint sm:block" aria-hidden />
+      {!video && <Link to="/" aria-label="ContentFlow AI, về Tổng quan" className="inline-block align-middle sm:hidden"><Wordmark className="text-[15px]" /></Link>}
+      <ol className={cn("min-w-0 items-center gap-1.5 text-support text-muted", video ? "flex" : "hidden sm:flex")}>
+        <li className="hidden xl:block">{section.group}</li>
+        <ChevronRight size={13} className="hidden shrink-0 text-faint xl:block" aria-hidden />
         {video ? (
           <>
             <li className="hidden shrink-0 sm:block"><Link to={page.to} className="rounded transition-colors hover:text-ink">{t(page.label)}</Link></li>
@@ -92,7 +104,7 @@ function Breadcrumb() {
 
 const DOT: Record<CheckState, string> = { ok: 'bg-good', off: 'border border-muted', problem: 'bg-warn' }
 
-function Status() {
+function Status({ children, paused }: { children: ReactNode; paused?: boolean }) {
   const { checks, offline } = useChecks()
   const problems = checks.filter((c) => c.state === 'problem').length
   const shown = checks.filter((c) => c.id === 'worker' || c.id === 'facebook')
@@ -101,20 +113,21 @@ function Status() {
       label="Trạng thái hệ thống"
       className="p-0"
       trigger={
-        <button type="button" className="flex h-8 shrink-0 items-center gap-3 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink" aria-label={offline ? 'Mất kết nối tới backend' : problems ? `Hệ thống có ${problems} mục cần chú ý` : 'Trạng thái hệ thống'}>
+        <button type="button" className="flex h-8 shrink-0 items-center justify-center gap-3 rounded-lg px-2 text-xs font-medium text-muted transition-colors hover:bg-raised hover:text-ink" aria-label={paused ? 'Hệ thống, đã tạm dừng đăng bài' : offline ? 'Mất kết nối tới backend' : problems ? `Hệ thống có ${problems} mục cần chú ý` : 'Trạng thái hệ thống'}>
           {offline ? (
             <span className="flex items-center gap-1.5 text-bad"><Unplug size={14} /> <span className="hidden sm:inline">Mất kết nối</span></span>
           ) : (
             <>
               {shown.map((c) => (
-                <span key={c.id} className="hidden items-center gap-1.5 xl:flex">
+                <span key={c.id} className="hidden items-center gap-1.5 2xl:flex">
                   <span className={cn('h-2 w-2 rounded-full', DOT[c.state])} />
                   {c.id === 'worker' ? 'Worker' : 'Facebook'}
                 </span>
               ))}
               <span className={cn('flex items-center gap-1.5', problems > 0 && 'text-warn')}>
-                {problems ? <TriangleAlert size={14} /> : <CircleCheck size={14} className={checks.length ? 'text-good' : ''} />}
-                <span className="hidden xl:inline">{problems ? `${problems} cần chú ý` : 'Hệ thống'}</span>
+                {paused && <Pause size={15} className="text-warn sm:hidden" />}
+                <span className={cn(paused && "hidden sm:inline-flex")}>{problems ? <TriangleAlert size={14} /> : <CircleCheck size={14} className={checks.length ? 'text-good' : ''} />}</span>
+                <span className="hidden lg:inline">{problems ? `${problems} cần chú ý` : 'Hệ thống'}</span>
               </span>
             </>
           )}
@@ -124,6 +137,7 @@ function Status() {
       <p className="border-b px-5 py-3 font-semibold">Trạng thái hệ thống</p>
       {offline && <p className="border-b px-5 py-3 text-support text-bad">Không kết nối được tới backend. Hãy chạy lại script khởi động.</p>}
       <SystemHealth />
+      {children}
     </Popover>
   )
 }

@@ -33,7 +33,7 @@ const ORIENTATIONS: [string, string][] = [
   ['horizontal', 'Ngang'],
   ['square', 'Vuông'],
 ]
-const GRID = 'grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4 2xl:grid-cols-6'
+const GRID = 'grid grid-cols-[repeat(auto-fill,minmax(min(100%,9.5rem),1fr))] gap-4'
 
 export default function LibraryPage() {
   const [params, setParams] = useSearchParams()
@@ -173,7 +173,7 @@ export default function LibraryPage() {
         </aside>
       )}
       <div className="min-w-0">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      <div className="filter-bar max-sm:[&>select]:w-[calc(50%-0.25rem)]">
         <SearchInput label="Tìm theo tên" value={search} onChange={(v) => (setSearch(v), set('page', ''))} className="w-full sm:w-64" />
         <Select aria-label="Trạng thái" className="w-44" value={filters.status} onChange={(e) => set('status', e.target.value)} options={statusOptions} />
         <Select aria-label="Khung hình" className="w-40" value={filters.orientation} onChange={(e) => set('orientation', e.target.value)} options={ORIENTATIONS} />
@@ -189,7 +189,7 @@ export default function LibraryPage() {
         {Boolean(facets?.tags.length) && (
           <Select aria-label="Thẻ" className="w-36 xl:hidden" value={filters.tag} onChange={(e) => set('tag', e.target.value)} options={[['', 'Mọi thẻ'], ...facets!.tags.map((tag) => [tag, tag] as [string, string])]} />
         )}
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 max-sm:w-full max-sm:justify-between">
           <Select aria-label="Sắp xếp" className="w-44" value={`${sort}:${order}`} onChange={(e) => set('sort', e.target.value)} options={SORTS} />
           <Segmented label="Kiểu xem" value={view} onChange={switchView} options={[{ value: 'grid', label: 'Dạng lưới', icon: Grid2x2, iconOnly: true }, { value: 'list', label: 'Dạng danh sách', icon: List, iconOnly: true }]} />
         </div>
@@ -225,10 +225,10 @@ export default function LibraryPage() {
         filtered ? (
           <Panel><EmptyState icon={VideoIcon} title="Không có video nào khớp bộ lọc" action={<Button onClick={() => (setSearch(''), setParams({}))}>Xóa bộ lọc</Button>} /></Panel>
         ) : (
-          <button type="button" onClick={() => set('import', '1')} className="flex w-full flex-col items-center gap-2 rounded-xl border-2 border-dashed border-line-strong bg-panel px-6 py-20 text-center transition-colors hover:border-accent hover:bg-accent/5">
-            <UploadCloud size={34} strokeWidth={1.5} className="mb-2 text-accent-soft" />
+          <button type="button" onClick={() => set('import', '1')} className="group flex w-full flex-col items-center gap-2 rounded-xl border border-dashed border-line-strong bg-panel px-6 py-20 text-center transition-colors hover:border-accent hover:bg-accent/5">
+            <UploadCloud size={34} strokeWidth={1.5} className="mb-2 text-accent-soft transition-transform group-hover:-translate-y-1" />
             <span className="text-section font-semibold">Nhập video đầu tiên</span>
-            <span className="max-w-md text-muted">Kéo tệp vào đây hoặc bấm để chọn. Dùng được video quay từ điện thoại, dựng bằng CapCut hoặc tạo bằng công cụ AI.</span>
+            <span className="max-w-md text-muted">Kéo video vào đây hoặc chọn tệp trên máy. Tệp gốc được giữ nguyên.</span>
           </button>
         )
       ) : view === 'grid' ? (

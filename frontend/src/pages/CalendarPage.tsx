@@ -17,7 +17,7 @@ import { Button } from '@/components/ui/button'
 import { PlatformIcon } from '@/components/PlatformIcon'
 import { VideoThumb } from '@/components/VideoThumb'
 import { ErrorState, PageHeader, Panel, StatusBadge, tones } from '@/components/ui/display'
-import { Chip } from '@/components/ui/form'
+import { Select } from '@/components/ui/form'
 import { AccountFilter, JobDialog } from '@/features/jobs/dialogs'
 import { useQuick } from '@/features/quick/QuickActions'
 import { useAction, useZone } from '@/hooks/data'
@@ -67,14 +67,19 @@ export default function CalendarPage() {
 
   return (
     <>
-      <PageHeader title="Lịch đăng bài" note={`Theo múi giờ ${zone}. Kéo bài sang ô khác để đổi giờ, bấm vào ô trống để lên lịch.`} actions={<Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>} />
+      <PageHeader title="Lịch đăng bài" note={`Múi giờ ${zone}. Chọn ô trống để hẹn giờ đăng. Kéo bài để đổi giờ.`} actions={<Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2" role="group" aria-label="Lọc lịch">
         <AccountFilter value={account} onChange={setAccount} />
-        <Chip on={!status} onClick={() => setStatus('')}>Mọi trạng thái</Chip>
-        {JOB_STATUSES.map((s) => {
-          const { label, tone, icon: Icon } = statusInfo(s)
-          return <Chip key={s} on={status === s} onClick={() => setStatus(status === s ? '' : s)}><Icon size={13} className={tones[tone]} />{label}</Chip>
-        })}
+        <Select
+          aria-label="Trạng thái bài đăng"
+          className="w-full sm:w-60"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+          options={[
+            ['', 'Tất cả trừ bài đã hủy'],
+            ...JOB_STATUSES.map((s): [string, string] => [s, statusInfo(s).label]),
+          ]}
+        />
       </div>
       {query.error && !query.data ? (
         <ErrorState error={query.error} onRetry={() => void query.refetch()} />

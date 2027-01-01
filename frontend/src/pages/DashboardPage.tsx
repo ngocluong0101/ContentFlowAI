@@ -64,8 +64,8 @@ export default function DashboardPage() {
     ['Viết caption', FilePenLine, () => quick.openStudio('Viết caption', 'prompt')],
     ['Tạo phụ đề', Captions, () => quick.openStudio('Tạo phụ đề', 'subtitles')],
     ['Tạo lịch đăng', CalendarPlus, () => quick.schedule()],
-    ['Thêm sản phẩm Affiliate', Package, '/affiliate?new=1'],
-    ['Kết nối Facebook Page', PlugZap, '/accounts?connect=1'],
+    ['Thêm sản phẩm', Package, '/affiliate?new=1'],
+    ['Kết nối Page', PlugZap, '/accounts?connect=1'],
   ]
   const today = new Intl.DateTimeFormat('vi-VN', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(new Date())
   return (
@@ -73,30 +73,30 @@ export default function DashboardPage() {
       <PageHeader
         title="Tổng quan"
         note={<span className="inline-block first-letter:uppercase">{today}</span>}
-        actions={
+        actions={data?.videos ? (
           <>
             <Button asChild><Link to="/library?import=1"><Upload size={15} /> Nhập video</Link></Button>
             <Button icon={FilePenLine} onClick={() => quick.openStudio('Tạo nội dung', 'content')}>Tạo nội dung</Button>
             <Button variant="primary" icon={CalendarPlus} onClick={() => quick.schedule()}>Lên lịch đăng</Button>
           </>
-        }
+        ) : undefined}
       />
       {data && facets && <Onboarding data={data} statuses={facets.statuses} />}
-      <div className="mb-6 grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-12 2xl:grid-cols-7">
+      <div className="metrics mb-5 grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-line shadow-card md:grid-cols-12 xl:grid-cols-7">
         {stats.map(([label, value, to, icon, tone], index) => (
-          <Metric key={label} label={label} value={formatNumber(value)} loading={value === undefined} to={to} icon={icon} tone={tone} className={cn('last:col-span-2 2xl:col-span-1 2xl:last:col-span-1', index < 4 ? 'md:col-span-3' : 'md:col-span-4 md:last:col-span-4')} />
+          <Metric key={label} label={label} value={formatNumber(value)} loading={value === undefined} to={to} icon={icon} tone={tone} className={cn('last:col-span-2 xl:col-span-1 xl:last:col-span-1', index < 4 ? 'md:col-span-3' : 'md:col-span-4 md:last:col-span-4')} />
         ))}
       </div>
-      <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1.7fr)_minmax(0,1fr)]">
-        <div className="min-w-0 space-y-6">
-          <Panel title="Quy trình xuất bản" note="Bấm vào từng bước để xem video" flush>
+      <div className="grid items-start gap-5 xl:grid-cols-[minmax(0,1.85fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <Panel title="Quy trình xuất bản" flush>
             <Pipeline statuses={facets?.statuses} />
           </Panel>
           <Upcoming data={data} />
           <TopVideos />
           <Activity items={data?.activity} />
         </div>
-        <div className="min-w-0 space-y-6">
+        <div className="min-w-0 space-y-5">
         <Panel title="Tác vụ nhanh" flush>
           <ul className="grid grid-cols-2 gap-px overflow-hidden rounded-b-xl bg-line sm:grid-cols-3 xl:grid-cols-2">
             {actions.map(([label, Icon, target]) => {
@@ -106,7 +106,7 @@ export default function DashboardPage() {
                   <span className="min-w-0 flex-1 text-support font-medium leading-snug">{label}</span>
                 </>
               )
-              const style = 'flex h-full min-h-14 w-full items-center gap-3 bg-panel px-4 py-3 text-left transition-colors hover:bg-raised'
+              const style = 'flex h-full min-h-14 w-full items-center gap-2 bg-panel px-4 py-3 text-left transition-colors hover:bg-raised hover:text-accent-soft focus-visible:ring-inset'
               return <li key={label}>{typeof target === 'string' ? <Link to={target} className={style}>{body}</Link> : <button type="button" onClick={target} className={style}>{body}</button>}</li>
             })}
           </ul>
@@ -119,7 +119,7 @@ export default function DashboardPage() {
 }
 
 const More = ({ to, children }: { to: string; children: ReactNode }) => (
-  <Link to={to} className="flex items-center gap-1 rounded text-support font-medium text-muted transition-colors hover:text-ink">
+  <Link to={to} className="flex min-h-8 items-center gap-1 rounded text-support font-medium text-accent-soft hover:underline">
     {children} <ArrowRight size={14} />
   </Link>
 )
@@ -136,14 +136,14 @@ function Upcoming({ data }: { data: Dashboard | undefined }) {
       ) : data.upcoming.length ? (
         <ul className="divide-y">
           {data.upcoming.map((job) => (
-            <li key={job.id} className="flex items-center gap-3.5 py-3 pl-5 pr-3">
+            <li key={job.id} className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 py-3 pl-4 pr-3 sm:flex max-sm:[&>button]:col-start-3 max-sm:[&>button]:row-start-1">
               <VideoThumb id={job.video_id} fit="cover" className="h-14 w-10" />
               <div className="min-w-0 flex-1">
                 <Link to={`/queue?status=all&job=${job.id}`} className="block truncate font-medium hover:underline">{job.title || 'Chưa có tiêu đề'}</Link>
                 <p className="mt-0.5 truncate text-support text-muted">{job.page_name}</p>
               </div>
               <StatusBadge status={job.status} className="hidden md:inline-flex" />
-              <div className="w-32 shrink-0 text-right">
+              <div className="col-span-2 col-start-2 flex gap-2 sm:block sm:w-32 sm:shrink-0 sm:text-right">
                 <p className="text-support font-medium tabular-nums">{at(job.scheduled_at)}</p>
                 <p className="text-xs text-muted">{job.scheduled_at && fromNow(job.scheduled_at)}</p>
               </div>
@@ -161,12 +161,12 @@ function Upcoming({ data }: { data: Dashboard | undefined }) {
 }
 
 function TopVideos() {
-  const { data } = useQuery({ queryKey: ['analytics', 'dashboard'], queryFn: () => api.get<AnalyticsData>('/analytics') })
+  const { data, error, refetch } = useQuery({ queryKey: ['analytics', 'dashboard'], queryFn: () => api.get<AnalyticsData>('/analytics') })
   const rows = (data?.items ?? []).filter((r) => r.metrics.views != null).sort((a, b) => b.metrics.views - a.metrics.views).slice(0, 5)
   const top = rows[0]?.metrics.views || 1
   return (
     <Panel title="Video nhiều lượt xem nhất" flush actions={<More to="/analytics">Phân tích</More>}>
-      {!data ? (
+      {error && !data ? <ErrorState error={error} onRetry={() => void refetch()} /> : !data ? (
         <RowsSkeleton rows={3} />
       ) : rows.length ? (
         <ol className="divide-y">

@@ -1,4 +1,6 @@
 /** Application frame and global shortcuts. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+import * as Drawer from '@radix-ui/react-dialog'
+import { X } from 'lucide-react'
 import { motion, MotionConfig } from 'motion/react'
 import { Suspense, useEffect, useState } from 'react'
 import { Outlet, useLocation } from 'react-router-dom'
@@ -43,6 +45,12 @@ export default function AppLayout() {
     localStorage.setItem('theme', dark ? 'dark' : 'light')
   }, [dark])
   useEffect(() => setDrawer(false), [location.pathname])
+  useEffect(() => {
+    const desktop = matchMedia('(min-width: 1024px)')
+    const closeDrawer = () => setDrawer(false)
+    desktop.addEventListener('change', closeDrawer)
+    return () => desktop.removeEventListener('change', closeDrawer)
+  }, [])
   useHotkey('[', () => setCollapsed((value) => !value))
   useHotkey('?', () => setHelp(true))
   useHotkey('k', () => setSearch((value) => !value), { ctrl: true })
@@ -54,9 +62,23 @@ export default function AppLayout() {
     <MotionConfig reducedMotion="user">
       <QuickActions>
         <a href="#main" className="fixed left-3 top-3 z-[70] -translate-y-20 rounded-lg bg-accent px-4 py-2 font-medium text-accent-ink focus:translate-y-0">Tới nội dung chính</a>
-        <div className="flex h-screen overflow-hidden">
-          {drawer && <div className="fixed inset-0 z-30 animate-fade-in bg-black/60 lg:hidden" onClick={() => setDrawer(false)} />}
-          <Sidebar collapsed={collapsed} open={drawer} onToggle={() => setCollapsed(!collapsed)} />
+        <div className="flex h-dvh overflow-hidden">
+          <Sidebar collapsed={collapsed} open={false} onToggle={() => setCollapsed(!collapsed)} />
+          <Drawer.Root open={drawer} onOpenChange={setDrawer}>
+            <Drawer.Portal>
+              <Drawer.Overlay className="fixed inset-0 z-30 animate-fade-in bg-black/50" />
+              <Drawer.Content aria-describedby={undefined} className="fixed inset-y-0 left-0 z-40 w-60" onCloseAutoFocus={(event) => {
+                event.preventDefault()
+                document.getElementById('open-nav')?.focus()
+              }}>
+                <Drawer.Title className="sr-only">Điều hướng</Drawer.Title>
+                <Drawer.Close aria-label="Đóng menu" className="absolute right-1 top-4 z-50 grid h-10 w-10 place-items-center rounded-lg text-muted hover:bg-raised"><X size={18} /></Drawer.Close>
+                <div onClick={(event) => { if ((event.target as Element).closest('a')) setDrawer(false) }}>
+                  <Sidebar collapsed={false} open onToggle={() => setDrawer(false)} />
+                </div>
+              </Drawer.Content>
+            </Drawer.Portal>
+          </Drawer.Root>
           <div className="flex min-w-0 flex-1 flex-col">
             <Topbar onMenu={() => setDrawer(true)} onSearch={() => setSearch(true)} dark={dark} onTheme={toggleTheme} paused={paused} pausing={pause.isPending} onPause={togglePause} />
             <main className="relative min-h-0 flex-1 overflow-y-auto focus:outline-none focus-visible:ring-0" id="main" tabIndex={-1}>

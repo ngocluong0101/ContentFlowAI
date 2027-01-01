@@ -32,12 +32,16 @@ export default function StudioPage() {
   const [rail, setRail] = useStored<boolean>('studio-media', true)
   const [width, setWidth] = useStored<number>('studio-media-width', 232)
   const term = useDebounced(search)
-  const list = useQuery({
+  const videoQuery = useQuery({
     queryKey: ['videos', 'studio', term],
     queryFn: () => api.get<Paged<Video>>('/videos', { search: term, page_size: 60 }),
     placeholderData: keepPreviousData,
     refetchInterval: 15_000,
-  }).data?.items
+  })
+  const list = videoQuery.data?.items
+  if (!videoId && videoQuery.error && !list) {
+    return <ErrorState error={videoQuery.error} onRetry={() => void videoQuery.refetch()} />
+  }
   if (!videoId) return <Chooser videos={list} search={search} onSearch={setSearch} />
   return (
     <div className="flex min-h-0 flex-col gap-3 xl:h-full xl:flex-row xl:gap-0">
@@ -82,9 +86,11 @@ export default function StudioPage() {
 }
 
 function Chooser({ videos, search, onSearch }: { videos: Video[] | undefined; search: string; onSearch: (text: string) => void }) {
+  const empty = videos?.length === 0 && !search
+  const importAction = <Button asChild variant="primary"><Link to="/library?import=1"><Upload size={15} /> Nhập video</Link></Button>
   return (
     <>
-      <PageHeader title="Studio nội dung" note="Chọn một video để xem trước, xử lý và soạn nội dung." actions={<Button asChild variant="primary"><Link to="/library?import=1"><Upload size={15} /> Nhập video</Link></Button>} />
+      <PageHeader title="Studio nội dung" note="Chọn một video để xem trước, xử lý và soạn nội dung." actions={!empty && importAction} />
       <SearchInput label="Tìm video" value={search} onChange={onSearch} className="mb-5 max-w-sm" />
       {!videos ? (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-24 rounded-xl" />)}</div>
@@ -105,7 +111,9 @@ function Chooser({ videos, search, onSearch }: { videos: Video[] | undefined; se
         </ul>
       ) : (
         <Panel>
-          <EmptyState icon={Clapperboard} title={search ? 'Không có video nào khớp' : 'Chưa có video để làm việc'} action={!search && <Button asChild variant="primary"><Link to="/library?import=1">Nhập video</Link></Button>} />
+          <EmptyState icon={Clapperboard} title={search ? 'Không có video nào khớp' : 'Chưa có video để làm việc'} action={search ? <Button onClick={() => onSearch('')}>Xóa tìm kiếm</Button> : importAction}>
+            {!search && 'Nhập video từ máy để cắt, tạo phụ đề và viết nội dung. Tệp gốc vẫn được giữ nguyên.'}
+          </EmptyState>
         </Panel>
       )}
     </>

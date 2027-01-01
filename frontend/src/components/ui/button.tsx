@@ -12,7 +12,7 @@ export const buttonStyles = cva(
     variants: {
       variant: {
         primary: 'bg-accent text-accent-ink hover:bg-accent-hover',
-        secondary: 'border border-line-strong/70 bg-raised/60 text-ink hover:border-line-strong hover:bg-raised',
+        secondary: 'border border-line-strong/70 bg-panel shadow-card text-ink hover:border-line-strong hover:bg-raised',
         ghost: 'text-muted hover:bg-raised hover:text-ink',
         danger: 'border border-bad/40 text-bad hover:border-bad/60 hover:bg-bad/10',
       },
@@ -38,7 +38,7 @@ export const Button = forwardRef<HTMLButtonElement, Props>(
         </Slot>
       )
     return (
-      <button ref={ref} type="button" className={classes} disabled={disabled || loading} {...props}>
+      <button ref={ref} type="button" aria-busy={loading} className={classes} disabled={disabled || loading} {...props}>
         {loading ? <LoaderCircle size={15} className="animate-spin" /> : Icon && <Icon size={15} />}
         {children}
       </button>

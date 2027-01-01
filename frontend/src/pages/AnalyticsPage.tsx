@@ -62,15 +62,15 @@ export default function AnalyticsPage() {
     <>
       <PageHeader
         title="Phân tích hiệu suất"
-        actions={
+        actions={(connected || rows.length > 0) && (
           <>
             <Button variant="ghost" icon={Sparkles} disabled={!any} onClick={() => setAssistant(true)}>Phân tích bằng AI</Button>
             <Button variant="ghost" icon={Download} disabled={!rows.length} onClick={() => downloadUrl(withQuery('/api/analytics/export.csv', filters))}>Xuất CSV</Button>
             <Button variant="primary" icon={RefreshCw} disabled={!connected} loading={sync.isPending} onClick={() => sync.mutate(undefined)}>Cập nhật số liệu</Button>
           </>
-        }
+        )}
       />
-      <div className="mb-5 flex flex-wrap items-center gap-2" role="group" aria-label="Bộ lọc số liệu">
+      <div className="filter-bar" role="group" aria-label="Bộ lọc số liệu">
         <Segmented className="max-w-full overflow-x-auto" label="Video đăng trong" value={range} onChange={setRange} options={(Object.keys(RANGES) as (keyof typeof RANGES)[]).map((value) => ({ value, label: RANGES[value] }))} />
         <Select aria-label="Nền tảng" className="w-48" value="facebook" onChange={() => undefined} options={(platforms ?? []).map((p) => [p.id, p.available ? p.name : `${p.name} (chưa hỗ trợ)`, !p.available])} />
         <AccountFilter value={account} onChange={setAccount} />

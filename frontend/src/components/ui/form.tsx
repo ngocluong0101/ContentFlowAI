@@ -1,10 +1,11 @@
 /** Form controls. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import * as C from '@radix-ui/react-checkbox'
 import * as S from '@radix-ui/react-switch'
-import { Check, Minus, Search, type LucideIcon } from 'lucide-react'
+import { Check, Minus, Search, X, type LucideIcon } from 'lucide-react'
 import {
   forwardRef,
   useId,
+  useRef,
   type InputHTMLAttributes,
   type ReactElement,
   type ReactNode,
@@ -121,10 +122,12 @@ export function Switch(props: { checked: boolean; onChange: (v: boolean) => void
 }
 
 export function SearchInput(props: { value: string; onChange: (value: string) => void; label: string; className?: string }) {
+  const input = useRef<HTMLInputElement>(null)
   return (
-    <div className={cn('relative', props.className)}>
+    <div className={cn('relative min-w-0', props.className)}>
       <Search size={15} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-faint" />
       <input
+        ref={input}
         type="search"
         data-search
         aria-label={props.label}
@@ -132,8 +135,14 @@ export function SearchInput(props: { value: string; onChange: (value: string) =>
         onKeyDown={(event) => event.key === 'Escape' && props.value && (event.stopPropagation(), props.onChange(''))}
         value={props.value}
         onChange={(event) => props.onChange(event.target.value)}
-        className="field h-9 pl-8 [&::-webkit-search-cancel-button]:hidden"
+        className="field h-9 pl-8 pr-9 [&::-webkit-search-cancel-button]:hidden"
       />
+      {props.value && (
+        <button type="button" aria-label="Xóa tìm kiếm" className="absolute inset-y-0 right-0 grid w-9 place-items-center rounded-lg text-muted hover:bg-raised hover:text-ink"
+          onClick={() => { props.onChange(''); input.current?.focus() }}>
+          <X size={15} />
+        </button>
+      )}
     </div>
   )
 }
@@ -145,7 +154,7 @@ export function Chip({ on, count, icon: Icon, onClick, children }: { on: boolean
       type="button"
       aria-pressed={on}
       onClick={onClick}
-      className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg border bg-panel px-2.5 text-support text-muted transition-colors hover:border-line-strong hover:text-ink', on && 'border-accent bg-accent/15 font-medium text-accent-soft hover:border-accent hover:text-accent-soft')}
+      className={cn('inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border bg-panel px-2.5 text-support text-muted transition-colors hover:border-line-strong hover:text-ink', on && 'border-accent bg-accent/15 font-medium text-accent-soft hover:border-accent hover:text-accent-soft')}
     >
       {Icon && <Icon size={14} />}
       {children}
@@ -164,7 +173,7 @@ export interface SegmentOption<T extends string> {
 /** A small set of views where every choice stays visible. */
 export function Segmented<T extends string>(props: { value: T; onChange: (value: T) => void; options: SegmentOption<T>[]; label: string; className?: string }) {
   return (
-    <div role="group" aria-label={props.label} className={cn('inline-flex h-9 shrink-0 items-center rounded-lg border bg-canvas p-0.5', props.className)}>
+    <div role="group" aria-label={props.label} className={cn('inline-flex h-11 max-w-full shrink-0 overflow-x-auto sm:h-9 items-center rounded-lg border bg-canvas p-0.5', props.className)}>
       {props.options.map(({ value, label, icon: Icon, iconOnly }) => {
         const on = value === props.value
         const button = (

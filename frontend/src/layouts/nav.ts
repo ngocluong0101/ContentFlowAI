@@ -23,7 +23,7 @@ export interface NavItem {
 }
 export const NAV: { group: string; items: NavItem[] }[] = [
   {
-    group: 'Workspace',
+    group: 'Không gian làm việc',
     items: [
       { to: '/', label: 'Tổng quan', icon: LayoutDashboard },
       { to: '/library', label: 'Thư viện video', icon: Library },
@@ -34,7 +34,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: 'Publishing',
+    group: 'Xuất bản',
     items: [
       { to: '/calendar', label: 'Lịch đăng bài', icon: CalendarDays },
       { to: '/queue', label: 'Hàng đợi xuất bản', icon: ListVideo },
@@ -44,7 +44,7 @@ export const NAV: { group: string; items: NavItem[] }[] = [
     ],
   },
   {
-    group: 'System',
+    group: 'Hệ thống',
     items: [
       { to: '/logs', label: 'Nhật ký hệ thống', icon: ScrollText },
       { to: '/settings', label: 'Cài đặt', icon: Settings },

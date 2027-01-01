@@ -26,19 +26,19 @@ export function Sidebar({ collapsed, open, onToggle }: { collapsed: boolean; ope
   return (
     <aside
       className={cn(
-        'fixed inset-y-0 left-0 z-40 flex w-64 flex-col border-r bg-sidebar transition-[width,transform,visibility] duration-200 ease-out lg:visible lg:static lg:translate-x-0',
+        'fixed inset-y-0 left-0 z-40 flex w-60 flex-col border-r bg-sidebar transition-[width,transform,visibility] duration-200 ease-out lg:visible lg:static lg:translate-x-0',
         collapsed && 'lg:w-[68px]',
         open ? 'translate-x-0' : 'invisible -translate-x-full',
       )}
     >
-      <Link to="/" className="mx-3 mt-3 flex h-11 shrink-0 items-center gap-3 overflow-hidden rounded-lg px-1.5" aria-label="ContentFlow AI, về Tổng quan">
+      <Link to="/" className="mx-3 mt-2 flex h-12 shrink-0 items-center gap-2 overflow-hidden rounded-lg px-1.5" aria-label="ContentFlow AI, về Tổng quan">
         <LogoMark />
         <Wordmark className={cn(collapsed && 'lg:hidden')} />
       </Link>
       <nav className="relative min-h-0 flex-1 overflow-y-auto overflow-x-hidden px-3 pb-4 pt-2 [scrollbar-width:none]" aria-label="Điều hướng chính" onKeyDown={moveFocus}>
         {NAV.map(({ group, items }) => (
           <section key={group} aria-label={group}>
-            <p className={cn('px-2.5 pb-1.5 pt-4 text-xs font-medium text-muted', collapsed && 'lg:mx-1 lg:my-3 lg:h-px lg:bg-line lg:p-0 lg:text-[0px]')}>{group}</p>
+            <p className={cn('px-2.5 pb-1.5 pt-4 text-[11px] font-semibold uppercase tracking-[0.065em] text-faint', collapsed && 'lg:mx-1 lg:my-3 lg:h-px lg:bg-line lg:p-0 lg:text-[0px]')}>{group}</p>
             <ul className="space-y-0.5">
               {items.map((item) => (
                 <li key={item.to}>
@@ -66,7 +66,7 @@ function Item({ item, collapsed, count }: { item: NavItem; collapsed: boolean; c
         end={item.to === '/'}
         aria-label={count ? `${label}, ${count} mục cần xử lý` : label}
         className={({ isActive }) =>
-          cn('group relative flex h-9 items-center gap-3 rounded-lg px-[13px] text-sm text-muted transition-colors hover:bg-raised/70 hover:text-ink', isActive && 'bg-raised font-medium text-ink hover:bg-raised')
+          cn('group relative flex h-11 items-center gap-3 rounded-lg px-[13px] text-sm text-muted lg:h-9 [@media(min-width:1024px)_and_(min-height:840px)]:h-10 transition-colors hover:bg-raised/70 hover:text-ink', isActive && 'bg-accent/10 font-semibold text-accent-soft hover:bg-accent/15')
         }
       >
         {({ isActive }) => (

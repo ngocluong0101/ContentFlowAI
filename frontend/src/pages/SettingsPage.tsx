@@ -2,7 +2,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { Archive, Brush, Captions, Clock, Download, HardDrive, Plus, Save, Send, Server, ShoppingBag, Sparkles, Trash2, type LucideIcon } from 'lucide-react'
 import { useEffect, useState } from 'react'
-import { Link, useLocation } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
 import { ErrorState, Notice, PageHeader, Panel, RowsSkeleton } from '@/components/ui/display'
 import { Field, Input, Select, Switch, Textarea } from '@/components/ui/form'
@@ -22,6 +22,7 @@ export default function SettingsPage() {
 }
 
 function SettingsForm({ data }: { data: SettingsResponse }) {
+  const navigate = useNavigate()
   const [changes, setChanges] = useState<Partial<UserSettings>>({})
   const values = { ...data.values, ...changes }
   const set = <K extends keyof UserSettings>(key: K, value: UserSettings[K]) =>
@@ -43,12 +44,23 @@ function SettingsForm({ data }: { data: SettingsResponse }) {
   const zones = Intl.supportedValuesOf('timeZone')
   return (
     <>
-      <PageHeader title="Cài đặt" actions={<><span className="text-support text-muted" role="status">{dirty ? 'Có thay đổi chưa lưu' : ''}</span><Button variant="primary" icon={Save} disabled={!dirty} loading={save.isPending} onClick={() => void submit()}>Lưu thay đổi</Button></>} />
+      <div className="sticky top-0 z-20 bg-canvas py-2 [&>header]:mb-0 [&>header]:gap-2 [&>header>div:first-child]:basis-auto"><PageHeader title="Cài đặt" actions={<><span className="sr-only text-support text-muted sm:not-sr-only" role="status">{dirty ? 'Có thay đổi chưa lưu' : ''}</span><Button variant="primary" icon={Save} disabled={!dirty} loading={save.isPending} onClick={() => void submit()}>{dirty ? 'Lưu thay đổi' : 'Đã lưu'}</Button></>} /></div>
       <div className="grid items-start gap-6 lg:grid-cols-[13rem_minmax(0,52rem)]">
-      <nav aria-label="Mục cài đặt" className="sticky top-0 z-10 -mx-1 flex gap-1 overflow-x-auto bg-canvas px-1 py-1 [scrollbar-width:none] lg:flex-col">
+      <nav aria-label="Mục cài đặt" className="sticky top-14 z-10 flex flex-col gap-1 bg-canvas py-1 lg:top-16">
+        <Select
+          aria-label="Chuyển đến mục cài đặt"
+          className="lg:hidden"
+          value=""
+          options={[['', 'Chuyển đến mục…', true], ...SECTIONS.map(([id, label]): [string, string] => [id, label])]}
+          onChange={(event) => {
+            const id = event.target.value
+            void navigate(`#${id}`, { replace: true })
+            jump(id)
+          }}
+        />
         {SECTIONS.map(([id, label, icon]) => <SectionLink key={id} id={id} label={label} icon={icon} />)}
       </nav>
-      <div className="min-w-0 space-y-5">
+      <div className="min-w-0 space-y-5 [&>section]:scroll-mt-32 lg:[&>section]:scroll-mt-20">
         <Panel id="publishing" title="Đăng bài">
           <div className="space-y-5">
             <div className="grid gap-4 sm:grid-cols-2">
@@ -114,7 +126,7 @@ function SectionLink({ id, label, icon: Icon }: { id: string; label: string; ico
     if (here) jump(id)
   }, [here, id])
   return (
-    <Link to={`#${id}`} replace onClick={() => jump(id)} aria-current={here ? 'location' : undefined} className={cn('flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-support text-muted transition-colors hover:bg-raised/70 hover:text-ink', here && 'bg-raised font-medium text-ink')}>
+    <Link to={`#${id}`} replace onClick={() => jump(id)} aria-current={here ? 'location' : undefined} className={cn('hidden lg:flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-lg px-3 py-2 text-support text-muted transition-colors hover:bg-raised/70 hover:text-ink', here && 'bg-raised font-medium text-ink')}>
       <Icon size={15} /> {label}
     </Link>
   )

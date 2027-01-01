@@ -17,7 +17,7 @@ export function LogoMark({ className }: { className?: string }) {
 }
 
 export const Wordmark = ({ className }: { className?: string }) => (
-  <span className={cn('whitespace-nowrap text-base font-semibold tracking-[-0.02em]', className)}>
+  <span className={cn('whitespace-nowrap text-lg font-bold tracking-[-0.02em]', className)}>
     ContentFlow <span className="font-medium text-accent-soft">AI</span>
   </span>
 )

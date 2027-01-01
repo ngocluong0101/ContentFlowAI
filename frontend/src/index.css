@@ -10,42 +10,42 @@
 @layer base {
   :root {
     color-scheme: light;
-    --canvas: 244 245 249;
-    --sidebar: 251 251 253;
+    --canvas: 245 247 246;
+    --sidebar: 255 255 255;
     --panel: 255 255 255;
-    --raised: 236 238 245;
-    --line: 223 226 236;
-    --line-strong: 196 201 216;
-    --ink: 19 23 34;
-    --muted: 81 90 110;
-    --faint: 107 116 136;
-    --accent: 86 82 219;
-    --accent-hover: 71 67 199;
+    --raised: 233 240 238;
+    --line: 219 227 224;
+    --line-strong: 171 189 184;
+    --ink: 20 36 35;
+    --muted: 74 94 92;
+    --faint: 90 110 108;
+    --accent: 0 112 94;
+    --accent-hover: 0 89 77;
     --accent-ink: 255 255 255;
-    --accent-soft: 74 70 201;
+    --accent-soft: 0 102 86;
     --good: 4 115 82;
     --warn: 143 82 0;
     --bad: 190 36 56;
     --info: 3 105 161;
-    --shadow-card: 0 1px 2px rgb(19 23 34 / 0.05);
-    --shadow-pop: 0 16px 40px -12px rgb(19 23 34 / 0.22), 0 2px 6px rgb(19 23 34 / 0.06);
+    --shadow-card: 0 1px 2px rgb(20 36 35 / 0.05);
+    --shadow-pop: 0 16px 40px -12px rgb(20 36 35 / 0.22), 0 2px 6px rgb(20 36 35 / 0.06);
   }
   .dark {
     color-scheme: dark;
-    --canvas: 11 13 18;
-    --sidebar: 16 19 26;
-    --panel: 19 23 34;
-    --raised: 26 31 45;
-    --line: 37 43 56;
-    --line-strong: 58 66 85;
+    --canvas: 12 22 23;
+    --sidebar: 16 30 30;
+    --panel: 20 36 35;
+    --raised: 31 50 49;
+    --line: 43 64 63;
+    --line-strong: 73 97 96;
     --ink: 241 243 249;
     --muted: 160 168 186;
-    --faint: 104 116 135;
-    --accent: 119 117 245;
-    --accent-hover: 141 139 255;
-    /* White on the primary colour is only 3.7:1; the dark ink reaches 5.2:1. */
-    --accent-ink: 11 13 18;
-    --accent-soft: 165 163 255;
+    --faint: 149 171 168;
+    --accent: 94 222 190;
+    --accent-hover: 128 235 209;
+
+    --accent-ink: 12 22 23;
+    --accent-soft: 112 226 200;
     --good: 34 201 151;
     --warn: 245 185 66;
     --bad: 248 113 113;
@@ -85,7 +85,7 @@
 
 @layer components {
   .field {
-    @apply w-full rounded-lg border bg-canvas px-3 py-2 text-sm text-ink transition-colors placeholder:text-faint hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60;
+    @apply min-w-0 w-full rounded-lg border border-line-strong bg-panel px-3 py-2 text-sm text-ink transition-colors placeholder:text-faint hover:border-line-strong focus:border-accent focus:outline-none focus:ring-2 focus:ring-accent/25 disabled:cursor-not-allowed disabled:opacity-60;
   }
   select.field {
     @apply appearance-none truncate pr-8;
@@ -247,4 +247,40 @@
 }
 .fc .fc-popover-header {
   @apply rounded-t-lg bg-raised px-3 py-2 text-xs;
+}
+
+/* Keep the seven linked counters in a single, scannable surface. */
+.metrics > a {
+  @apply rounded-none border-0 px-3 py-4 shadow-none hover:bg-raised focus-visible:ring-inset;
+}
+.metrics .metric-label { @apply gap-1.5; }
+.metrics .metric-icon { @apply h-5 w-5 bg-transparent; }
+.metrics .metric-value { @apply mt-1.5 pl-0.5 text-2xl; }
+@media (max-width: 639px) {
+  .app-bar > button { @apply h-10 min-w-10; }
+  .page-heading { @apply mb-4 gap-y-3; }
+  .page-heading > div:first-child:last-child { @apply basis-full; }
+  .page-heading > div > [role="group"] { @apply w-full; }
+  .page-heading > div > button { @apply px-2.5; }
+  .fc .fc-toolbar.fc-header-toolbar { @apply justify-center gap-3; }
+  .fc .fc-toolbar-title { @apply text-base; }
+  .fc .fc-button-primary { @apply h-10 px-2.5; }
+  .fc .fc-toolbar-chunk:has(.fc-toolbar-title) { @apply order-first w-full text-center; }
+  .fc .fc-toolbar-chunk:last-child .fc-button-group { @apply flex flex-wrap; }
+  .filter-bar[aria-label="Lọc nhật ký"] { @apply gap-1; }
+  .filter-bar[aria-label="Lọc nhật ký"] button[aria-pressed] { @apply h-10 flex-1 px-1 text-xs; }
+  .page-heading h1 { @apply text-2xl; }
+  .page-heading > div { @apply max-w-full; }
+  .page-heading > div > :is(button, a), .field, [role="tab"] { min-height: 2.625rem; }
+  .metrics > a { @apply flex flex-wrap items-center justify-between gap-1 px-2.5 py-3; }
+  .metrics .metric-value { @apply mt-0 text-lg; }
+  .metrics .metric-label { @apply gap-1; }
+}
+
+@layer components {
+  .filter-bar {
+    @apply mb-4 flex min-w-0 flex-wrap items-center gap-2 rounded-xl border bg-panel p-3 shadow-card;
+  }
+  .filter-bar > * { @apply max-w-full; }
+  .filter-bar > select:only-of-type { @apply max-sm:flex-1; }
 }

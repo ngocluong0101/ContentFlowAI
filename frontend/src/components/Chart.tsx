@@ -28,7 +28,7 @@ export function Chart(props: { items: Point[]; format: (value: number) => string
         const point = active ? (payload?.[0]?.payload as Point | undefined) : undefined
         if (!point) return null
         return (
-          <div className="max-w-xs rounded-lg border border-line-strong bg-raised px-3 py-2 text-xs shadow-pop">
+          <div className="max-w-[min(16rem,55vw)] break-words rounded-lg border border-line-strong bg-panel px-3 py-2 text-xs shadow-pop">
             <p className="font-medium">{point.label}</p>
             <p className="mt-0.5 text-sm font-semibold tabular-nums">{format(point.value)}</p>
             {point.detail && <p className="text-muted">{point.detail}</p>}
@@ -43,8 +43,8 @@ export function Chart(props: { items: Point[]; format: (value: number) => string
         <ResponsiveContainer>
           <AreaChart data={items} margin={{ top: 12, right: 16, bottom: 16, left: 8 }}>
             <CartesianGrid vertical={false} stroke="rgb(var(--line))" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 11 }} minTickGap={32} label={props.axis ? { value: props.axis, position: 'insideBottom', offset: -10, fill: muted, fontSize: 11 } : undefined} />
-            <YAxis tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 11 }} tickFormatter={format} width={72} domain={[0, 'auto']} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 12 }} minTickGap={32} label={props.axis ? { value: props.axis, position: 'insideBottom', offset: -10, fill: muted, fontSize: 12 } : undefined} />
+            <YAxis tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 12 }} tickFormatter={format} width={72} domain={[0, 'auto']} />
             {tip}
             <Area dataKey="value" type="linear" stroke={fill} strokeWidth={2} fill={fill} fillOpacity={0.1} dot={items.length < 32 ? { r: 3, fill, strokeWidth: 0 } : false} activeDot={{ r: 5, fill, stroke: 'rgb(var(--panel))', strokeWidth: 2 }} isAnimationActive={false} />
           </AreaChart>
@@ -57,8 +57,8 @@ export function Chart(props: { items: Point[]; format: (value: number) => string
         <ResponsiveContainer>
           <BarChart data={items} margin={{ top: 8, right: 8, bottom: 0, left: 8 }} barCategoryGap={2}>
             <CartesianGrid vertical={false} stroke="rgb(var(--line))" />
-            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 11 }} minTickGap={24} />
-            <YAxis tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 11 }} tickFormatter={format} width={84} />
+            <XAxis dataKey="label" tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 12 }} minTickGap={24} />
+            <YAxis tickLine={false} axisLine={false} tick={{ fill: muted, fontSize: 12 }} tickFormatter={format} width={84} />
             {tip}
             <Bar dataKey="value" fill={fill} radius={[4, 4, 0, 0]} maxBarSize={24} isAnimationActive={false} />
           </BarChart>

@@ -1,6 +1,6 @@
 /** Product library: cards or table, edit, link to videos, CSV export. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
 import { keepPreviousData, useQuery } from '@tanstack/react-query'
-import { Copy, Download, ExternalLink, EyeOff, FileUp, Film, LayoutGrid, MoreHorizontal, Package, Pencil, Percent, Plus, Rows3, Trash2, TriangleAlert } from 'lucide-react'
+import { Copy, Download, ExternalLink, EyeOff, FileUp, Film, LayoutGrid, MoreHorizontal, Package, Pencil, Percent, Rows3, Trash2, TriangleAlert } from 'lucide-react'
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Button, IconButton } from '@/components/ui/button'
@@ -81,7 +81,7 @@ export function Products({ onImport }: { onImport: () => void }) {
   const items = query.data?.items
   return (
     <div className="p-5">
-      <div className="mb-4 flex flex-wrap items-center gap-2">
+      {(!items || items.length > 0 || filtered || search) && <div className="mb-4 flex flex-wrap items-center gap-2">
         <SearchInput label="Tìm sản phẩm" className="w-full sm:w-60" value={search} onChange={(v) => (setSearch(v), setPage(1))} />
         {Boolean(meta?.categories.length) && <Select aria-label="Danh mục" className="w-44" value={category} onChange={(e) => (setCategory(e.target.value), setPage(1))} options={[['', 'Mọi danh mục'], ...meta!.categories.map((c) => [c, c] as [string, string])]} />}
         <Select aria-label="Nền tảng" className="w-40" value={network} onChange={(e) => (setNetwork(e.target.value), setPage(1))} options={[['', 'Mọi nền tảng'], ...Object.entries(meta?.networks ?? {})]} />
@@ -90,11 +90,13 @@ export function Products({ onImport }: { onImport: () => void }) {
           <Button variant="ghost" icon={Download} disabled={!query.data?.total} loading={exportAll.isPending} onClick={() => exportAll.mutate(undefined)}>Xuất CSV</Button>
           <Segmented label="Kiểu hiển thị" value={view} onChange={setView} options={[{ value: 'grid', label: 'Dạng thẻ', icon: LayoutGrid, iconOnly: true }, { value: 'list', label: 'Dạng bảng', icon: Rows3, iconOnly: true }]} />
         </div>
-      </div>
+      </div>}
       {query.error ? <ErrorState error={query.error} onRetry={() => void query.refetch()} /> : !items ? (
         <div className={GRID}>{Array.from({ length: 6 }, (_, i) => <Skeleton key={i} className="h-56 rounded-xl" />)}</div>
       ) : !items.length ? (
-        <EmptyState icon={Package} title={filtered ? 'Không có sản phẩm nào khớp' : 'Chưa có sản phẩm'} action={!filtered && <><Button variant="primary" icon={Plus} onClick={() => setEditing(empty)}>Thêm sản phẩm</Button><Button icon={FileUp} onClick={onImport}>Nhập từ tệp</Button></>}>{!filtered && 'Thêm từng sản phẩm hoặc nhập danh sách từ CSV, Excel, JSON.'}</EmptyState>
+        <EmptyState icon={Package} title={filtered ? 'Không có sản phẩm nào khớp' : 'Chưa có sản phẩm'} action={filtered
+          ? <Button onClick={() => { setNetwork(''); setCategory(''); setSearch(''); setPage(1) }}>Xóa bộ lọc</Button>
+          : <Button icon={FileUp} onClick={onImport}>Nhập từ tệp</Button>}>{!filtered && 'Thêm từng sản phẩm hoặc nhập danh sách từ CSV, Excel, JSON.'}</EmptyState>
       ) : view === 'grid' ? (
         <ul className={GRID}>
           {items.map((p) => (

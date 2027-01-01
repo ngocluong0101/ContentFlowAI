@@ -1,4 +1,5 @@
 /** Setup steps ticked from live data. Disappears once every step is done. @author: Ngoc Luong <ngocluongg0101@gmail.com> */
+import { StudioArt } from './StudioArt'
 import { Check, ChevronDown } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -17,7 +18,7 @@ interface Step {
 export function Onboarding({ data, statuses }: { data: Dashboard; statuses: Record<string, number> }) {
   const health = useHealth().data
   const quick = useQuick()
-  const [closed, setClosed] = useStored<boolean>('onboarding-closed', false)
+  const [closed, setClosed] = useStored<boolean>('onboarding-closed', true)
   if (!health) return null
   const posts = Object.entries(data.jobs ?? {}).reduce((sum, [status, count]) => (status === 'draft' ? sum : sum + count), 0) || data.scheduled + data.published
   const steps: Step[] = [
@@ -30,16 +31,28 @@ export function Onboarding({ data, statuses }: { data: Dashboard; statuses: Reco
   const done = steps.filter((s) => s.done).length
   if (done === steps.length) return null
   const next = steps.findIndex((s) => !s.done)
+  const current = steps[next]
   return (
-    <section className="mb-6 overflow-hidden rounded-xl border bg-panel shadow-card" aria-label="Thiết lập ban đầu">
-      <button type="button" aria-expanded={!closed} onClick={() => setClosed(!closed)} className="flex w-full items-center gap-4 px-5 py-3.5 text-left transition-colors hover:bg-raised/60">
-        <span className="flex-1">
-          <span className="block text-base font-semibold">Thiết lập ban đầu</span>
-          <span className="text-support text-muted">Đã xong {done}/{steps.length} bước{closed && `, tiếp theo: ${steps[next].title}`}</span>
-        </span>
-        <span className="hidden w-40 gap-1 sm:flex" aria-hidden>{steps.map((s) => <span key={s.title} className={cn('h-1.5 flex-1 rounded-full bg-raised', s.done && 'bg-good')} />)}</span>
-        <ChevronDown size={17} className={cn('text-muted transition-transform', !closed && 'rotate-180')} />
-      </button>
+    <section className="mb-5 overflow-hidden rounded-xl bg-panel shadow-card" aria-label="Thiết lập ban đầu">
+      <div className="relative isolate overflow-hidden bg-[#104c46] px-5 py-6 text-white sm:px-7">
+        <StudioArt />
+        <div className="relative md:w-[55%]">
+          <div className="flex items-center gap-3 text-xs font-medium text-[#b3ecda]">
+            Thiết lập ban đầu · {done}/{steps.length}
+            <span className="flex w-24 gap-1" aria-hidden>{steps.map(s => <span key={s.title} className={cn('h-1 flex-1 rounded-full bg-white/25', s.done && 'bg-[#87efc5]')} />)}</span>
+          </div>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight">{current.title}</h2>
+          <p className="mt-1 text-sm text-[#d3e9e5]">{current.text}.</p>
+          <div className="mt-4 flex flex-wrap items-center gap-4">
+            <Button asChild={!!current.action.to} onClick={current.action.run} className="border-transparent bg-white text-[#104c46] hover:bg-[#d3f6ea]">
+              {current.action.to ? <Link to={current.action.to}>{current.action.label}</Link> : current.action.label}
+            </Button>
+            <button type="button" aria-expanded={!closed} onClick={() => setClosed(!closed)} className="flex h-9 items-center gap-2 rounded text-support font-medium hover:underline">
+              {closed ? 'Xem các bước' : 'Thu gọn'} <ChevronDown size={16} className={cn('transition-transform', !closed && 'rotate-180')} />
+            </button>
+          </div>
+        </div>
+      </div>
       {!closed && (
         <ol className="grid gap-px border-t bg-line md:grid-cols-5">
           {steps.map((step, index) => (

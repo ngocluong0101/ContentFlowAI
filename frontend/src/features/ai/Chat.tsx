@@ -170,7 +170,7 @@ export function Chat({ video, content, onApply }: { video: Video | undefined; co
           ) : (
             <div className="mx-auto max-w-2xl px-6 py-10">
               <h2 className="text-section font-semibold">{video ? `Bắt đầu với “${video.name}”` : 'Bắt đầu từ một mẫu'}</h2>
-              <p className="mt-1.5 text-muted">{video ? 'Mẫu được điền sẵn dữ liệu của video, bạn sửa lại trước khi gửi.' : 'Chọn video ở bảng bên để mẫu được điền sẵn tiêu đề, chủ đề và transcript.'}</p>
+              <p className="mt-1.5 text-muted">{video ? 'Mẫu được điền sẵn dữ liệu của video, bạn sửa lại trước khi gửi.' : 'Chọn video làm việc để mẫu được điền sẵn tiêu đề, chủ đề và transcript.'}</p>
               <ul className="mt-5 grid gap-2 sm:grid-cols-2">
                 {!prompts && Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-16" />)}
                 {suggestions.map((p) => (
